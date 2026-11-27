@@ -135,7 +135,7 @@ Every step is done: the domain, the schema, the content, the interface, two samp
 
 1. What does the JPMorgan note pay on a rise: the digital return only, or the greater of it and a participation? *Partly settled:* the BMO note pays the digital return only and the Citigroup note the greater of the two, and the model covers both. The JPMorgan note is still to re-read.
 2. Does the Jump note have a downside buffer or absolute return, so that it can be a second sample?
-3. Is there a public note with a digital return observed on every close, or with a cap?
+3. Is there a public note with a digital return observed on every close, or with a cap? *Candidates found 27 November 2026, not yet agreed:* [digital-daily-source-search.md](digital-daily-source-search.md).
 4. Should the minimum return become a digital return with no barrier (or a barrier at 0%), so the reference has one floor concept instead of two?
 5. Should upside participation be allowed to start at a level above the initial level, so that a digital return followed by participation beyond a higher level (source 6) can be written? *Settled:* it is a term of upside participation, `measuredFrom`, with no level of its own, since the level was 100% plus the digital return in all four notes read ([participation-above-digital.md](participation-above-digital.md)).
 6. Which does the first BofA note pay above a 20% rise, its formula or its illustrative table (source 5)? *Settled:* its formula. Both preliminary supplements print a table that follows it, and the final table is the same amounts moved down one row.
