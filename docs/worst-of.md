@@ -101,7 +101,7 @@ Worst-of reads the worse of the averaged returns, +10%. Averaging the worst asse
 
 ## Open questions
 
-1. **Per-asset barriers and thresholds.** A worst-of note states a barrier as a level for each asset. On the final date the basket-level test is equivalent, but with different barrier percentages per asset it is not. Not modelled.
+1. **Per-asset barriers and thresholds.** A worst-of note states a barrier as a level for each asset. On the final date the basket-level test is equivalent, but with different barrier percentages per asset it is not. Not modelled. Andreas Blümke's *How to Invest in Structured Products* describes such barriers on a worst-of reverse convertible; no public note verified. With per-asset barriers, the asset that reaches its barrier need not be the worst, so a contract must say which fall counts (chapter 12, open question 4 of [barrier.md](barrier.md)).
 2. **A barrier observed daily on a basket.** It reads each asset's lowest close. Needs a path of levels per asset (see [observation-dates.md](observation-dates.md) and [daily-observation.md](daily-observation.md)).
 3. **Best-of in public notes.** A verified public note that pays on the best performing asset would settle whether the rule matters as a product or only as the mirror of worst-of.
 4. **Averaging order for a worst-of basket.** A public note that averages a worst-of basket would confirm or change the order above.

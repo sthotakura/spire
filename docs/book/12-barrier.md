@@ -188,6 +188,74 @@ Assumptions and limits of this version:
   above tests its upper barrier. A close exactly at either barrier does not
   reach it. Each contract states its own equality rule.
 
+## Barriers this reference does not model
+
+Two other kinds of barrier appear in the literature on structured products,
+for example in Andreas Blümke's *How to Invest in Structured Products*. Neither
+is modelled here. They are noted so that a reader who meets one knows the
+barriers above are not the only shape.
+
+**A different barrier for each asset.** A worst-of reverse convertible can
+state a barrier level for each asset, and the levels need not be the same
+percentage of each initial level. With one percentage for every asset, a
+barrier on the worst-of basket level is the same test as a barrier on each
+asset, as the [Underliers chapter](05-underliers.md) shows. With different
+percentages it is not. Take Synthetic Share A with a barrier at 60% of its
+initial level and Synthetic Share B with one at 70%, both starting at 100, the
+barrier read on the final date:
+
+```text
+A ends  B ends  Worst return  A reached?  B reached?  Single 70% barrier reached?
+65      90      −35%          no          no          yes
+75      68      −32%          no          yes         yes
+55      68      −45%          yes         yes         yes
+62      68      −38%          no          yes         yes
+```
+
+In the first row the worst asset fell 35%, but it stayed above its own barrier,
+so a note with these barriers repays principal where one with a single 70%
+barrier would not. In the second and third rows the asset that reached its
+barrier is also the worst. In the fourth it is not: B reached its barrier, but
+A fell further without reaching its own. Whether the 38% fall of the worst
+asset counts, or the 32% fall of the asset that reached its barrier, is a term
+of the contract, and this reference does not decide it.
+
+**A barrier on one asset's return against another's.** Every barrier in this
+chapter watches the asset the payment reads. A threshold can instead watch how
+one asset performs relative to another. J.P. Morgan's [Alpha Express
+certificate on the DivDAX and the DAX, 2008/13](https://gateway.mdgms.com/cdbi/file.html?ID_FILE=210755)
+reads a "Relevant Performance": 100% plus the DivDAX price index's performance
+minus the DAX performance index's, "subject to a minimum of 0%", where each
+performance is the index's closing level divided by its initial level. The
+certificate is tested each year against a threshold the terms call a
+barrier, and pays a fixed amount when the Relevant Performance is "equal to or
+above" it:
+
+```text
+Year  Threshold  Paid per 1,000 if at or above it
+1     97%        1,110, and the certificate ends
+2     94%        1,220, and the certificate ends
+3     91%        1,330, and the certificate ends
+4     88%        1,440, and the certificate ends
+5     85%        1,550; below it, 1,000 × Relevant Performance
+```
+
+If both indices fall, the DivDAX by 10% and the DAX by 20%, the Relevant
+Performance is 100% − 10% + 20% = 110%, so the certificate pays a gain although
+both indices fell. If the DivDAX rises 5% and the DAX 10%, it is 95%, short of
+the first year's 97% although both rose.
+
+In this reference's terms the thresholds are the triggers of an [automatic early
+redemption](17-reviews-and-early-redemption.md) that steps down 3 points a year.
+What is new is what they read: not one asset's level but the difference between
+two assets' returns. That difference is a rule for the underlier rather than a
+kind of barrier, and this reference does not model it.
+
+A barrier observed on one asset while the payment follows another, such as a
+share whose fall counts only if an index falls below a threshold, is a third
+reading of the phrase "a barrier relative to another asset". No public note of
+that kind has been verified.
+
 ## In the builder
 
 The [Capped barrier note](https://sthotakura.github.io/spire/?example=capped-barrier-note) has a final-date barrier at
