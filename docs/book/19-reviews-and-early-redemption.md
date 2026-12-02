@@ -4,7 +4,7 @@ Some products are tested on a series of dates through their life, not only at th
 
 ## Reviews
 
-A review schedule says how often a call is reviewed. A coupon has a schedule of its own ([Coupons](20-coupons.md)), which can be the same or not. Public notes call these dates "observation dates" or "review dates". The reference calls them reviews to keep them apart from the observations that set the initial and final levels, such as the dates averaged into a final level, and from a barrier observed on every close. In public pricing supplements the reviews are listed as dates, roughly monthly or quarterly. The reference models them as a frequency and a count: the reviews are evenly spaced through the term and numbered from 1, and the last review is the end of the term. The first review is one period in, unless a call states a later one, as the section on a period with no calls describes.
+A review schedule says how often a call is reviewed. A coupon has a schedule of its own ([Coupons](20-coupons.md)), which can be the same or not. Public notes call these dates "observation dates" or "review dates". The reference calls them reviews to keep them apart from the observations that set the initial and final levels, such as the dates averaged into a final level, and from a barrier observed on every close. In public pricing supplements the reviews are listed as dates, roughly monthly or quarterly. The reference models them as a frequency and a count: the reviews are evenly spaced through the term and numbered from 1, and the last review is the end of the term. The first review is one period in, unless a call states a later one, as the section on a period with no calls describes. An autocall can instead list the months of its reviews, as the section on calls on stated months describes.
 
 A 12-month term reviewed monthly has 12 reviews. A 36-month term reviewed quarterly has 12. The term must hold a whole number of periods: an 18-month term cannot be reviewed annually.
 
@@ -47,7 +47,7 @@ The payoff chart for a product with an autocall shows what it would pay if held 
 
 ## A trigger that steps
 
-A trigger can change as the product ages. The **trigger step** is how much the trigger changes on each review after the first, as a share of the initial level. A negative step lowers it, so that a product that has not recovered becomes easier to call: a trigger of 100% with a step of −5% is 100% on review 1, 95% on review 2, 90% on review 3, and 75% on review 6. A positive step raises it, so each review asks for more than the one before: 100% with a step of +5% is 105% on review 2 and 110% on review 3. A step of zero keeps one trigger for every review. The trigger must stay above zero, and at most 200% of the initial level, on every review that is tested. The public note read for this chapter steps down; the reference allows a step up as the same idea in the other direction.
+A trigger can change as the product ages. The **trigger step** is how much the trigger changes on each review after the first, as a share of the initial level. A negative step lowers it, so that a product that has not recovered becomes easier to call: a trigger of 100% with a step of −5% is 100% on review 1, 95% on review 2, 90% on review 3, and 75% on review 6. A positive step raises it, so each review asks for more than the one before: 100% with a step of +5% is 105% on review 2 and 110% on review 3. A step of zero keeps one trigger for every review. The step is added in percentage points of the initial level, not as a share of the trigger before it: a step of −5% takes 90% to 85%, not to 85.5%. The trigger must stay above zero, and at most 200% of the initial level, on every review that is tested. The public note read for this chapter steps down; the reference allows a step up as the same idea in the other direction.
 
 ## A call amount per year
 
@@ -68,6 +68,34 @@ Take the first example with its first review in month 6. The call then has 7 rev
 | Below 100 on reviews 1 and 2, then 100 on review 3, in month 8 | Called on review 3: principal plus 8% | 8 | 1,080 |
 
 Whatever the level does in months 1 to 5, the note cannot be called then, because it has no review. A trigger that steps moves from the first review, so a trigger of 95% that steps down by 5% is 95% in month 6 and 90% on the next review, as public notes state the threshold of each call date. The first review must leave at least one review that can call: the last but one, or the last when the final review is a call too. A call amount per year still counts the years from the start of the term, not from the first review: at 17% a year, a call on the Citigroup note's first valuation date, after a year, pays 17%. The JPMorgan note also pays a coupon every month, including the five months before its first call date. The coupon has reviews of its own, as [Coupons](20-coupons.md) explains, so those months are coupon reviews and not call reviews.
+
+## Calls on stated months
+
+Some notes state their call dates one by one, and a frequency cannot give them. One public note has a three-year term and a single call date, about a year in: "If the closing level of the underlier on the call date is greater than or equal to the starting level, the securities will be automatically called", paying principal plus 14%. If it is not called then, it runs to maturity, and "the closing level of the underlier on dates other than the call date will have no effect on whether your securities are automatically called" ([GS Finance Corp., 424B2](https://www.sec.gov/Archives/edgar/data/886982/000119312526482043/gs-20261130.htm)). Another, on three stocks, also has one call date a year into three years ([JPMorgan Chase Financial Company LLC, 424B2](https://www.sec.gov/Archives/edgar/data/19617/000121390026108070/ea0308125-01_424b2.htm)).
+
+An annual review from month 12 does not describe the first note: it adds a review in month 24 that the note does not have. So an autocall can list the **stated months** of its reviews instead of a frequency. The listed months are the call's reviews, numbered from 1 in order, and the months before the first are a non-call period. The end of the term is always the final review after them, so it is never listed: whether it is a call too is the final review's own choice, described in the next section. A trigger that steps moves once per review, however many months lie between two reviews, and a call amount per year still counts the years from the start of the term.
+
+Take the GS Finance note: principal of 1,000, a term of 36 months, one call in month 12 at 100% of the initial level, paying 14%. Not called, it pays 150% of any rise at maturity, repays principal down to 75% of the initial level, and below that loses one for one, a barrier on the final date. The initial level is 100.
+
+| Scenario | What happens | Months | Payment |
+| :--- | :--- | ---: | ---: |
+| 110 in month 12 | Called: principal plus 14% | 12 | 1,140 |
+| 95 in month 12, 120 in month 24, ends at 120 | Not called in month 12, and month 24 is not a review, so it runs to the end: 1,000 + 1,000 × 20% × 150% | 36 | 1,300 |
+| 90 in month 12, ends at 80 | Not called; above the barrier, so it repays principal | 36 | 1,000 |
+| 90 in month 12, ends at 60 | Not called; below the barrier, so it pays the fall: 1,000 × 60% | 36 | 600 |
+
+The second row is the one an annual review would get wrong: it would call the note in month 24 and pay 1,140.
+
+Stated months need not be evenly spaced. A schedule of months 6, 12 and 30 on a 36-month term, with a trigger of 100% stepping down 5% a review, a call amount of 10% a year and a final review that is a call too, has these reviews:
+
+| Review | Month | Trigger | A call pays above principal |
+| ---: | ---: | ---: | ---: |
+| 1 | 6 | 100% | 5% |
+| 2 | 12 | 95% | 10% |
+| 3 | 30 | 90% | 25% |
+| 4, the final review | 36 | 85% | 30% |
+
+Not called on reviews 1 to 3, a final level of 85 or more pays 1,300, and one below 85 pays the maturity payoff. The listed months must be whole months, rising, each listed once, and before the end of the term. This reference allows stated months on an autocall only: the public notes read with a stated call date are both autocalls.
 
 ## A call on the final review
 
@@ -277,6 +305,10 @@ public notes they are modelled on:
   so 37 reviews. It is called at or above its starting level, including on the last review, and a call pays 17%
   for each year elapsed: 1,170 after a year, up to 2,700 at the end of the term. Not called, a 40% buffer
   applies, so it repays principal down to 60% of the starting level and loses at most 60%.
+- [Autocallable barrier note with leveraged upside and a single call](https://sthotakura.github.io/spire/?example=autocallable-barrier-note-with-a-single-call):
+  three years on a synthetic index, with one call, in month 12, at or above the starting level, paying 14%.
+  Not called, it pays 150% of any rise at maturity, repays principal down to 75% of the starting level, and
+  below that loses one for one.
 - [Autocallable basket note with a buffer and a digital return](https://sthotakura.github.io/spire/?example=autocallable-basket-note-with-buffer-and-digital-return):
   an equally weighted basket of four stocks over two years, called after the first annual review if the basket is
   at or above its starting level, paying 23.72%. Not called, the final level averages five dates and a digital

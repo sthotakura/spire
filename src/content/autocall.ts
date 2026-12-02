@@ -1,7 +1,8 @@
 import { annualisedReturnOfPayments, type CouponTest, type RedemptionOutcome, type ReviewTest } from '../domain/autocall'
-import { amortizationOf, annualisedReturn, autocallOf, barrierLevelAt, callAmountAtReview, callReviewCount, couponPerReview, firstReviewMonthOf, floatingRateOf, holderPutOf, issuerCallOf, mechanismReviewCount, callsOf, monthsPerReview, reviewCount, reviewDates, scheduleReviews, triggerAtReview, type Autocall, type CallMechanism, type HolderPut, type IssuerCall, type Product, type ReviewDate } from '../domain/note'
+import { amortizationOf, annualisedReturn, autocallOf, barrierLevelAt, callAmountAtReview, callReviewCount, couponPerReview, firstReviewMonthOf, floatingRateOf, hasNonCallPeriod, holderPutOf, isExplicitSchedule, issuerCallOf, mechanismReviewCount, callsOf, monthsPerReview, reviewCount, reviewDates, scheduleReviews, triggerAtReview, type Autocall, type CallMechanism, type HolderPut, type IssuerCall, type Product, type ReviewDate } from '../domain/note'
 import type { CalculationStep } from './calculation'
 import type { FormulaLine } from './formula'
+import { statedReviewsPhrase } from './summary'
 
 const units = (value: number) => Math.abs(value).toLocaleString('en-US', { maximumFractionDigits: 2 })
 const percent = (fraction: number) => `${(fraction * 100).toFixed(1).replace(/\.0$/, '')}%`
@@ -92,7 +93,7 @@ function putFormula(holderPut: HolderPut): FormulaLine {
 function mechanismFormula(mechanism: CallMechanism, lead: string): FormulaLine {
   // The reviews start one period in unless the call states a later first review, which the rule then names.
   const first = firstReviewMonthOf(mechanism)
-  const from = first > monthsPerReview[mechanism.schedule.frequency] ? ` from month ${first}` : ''
+  const from = hasNonCallPeriod(mechanism) ? ` from month ${first}` : ''
   if (mechanism.kind === 'issuer-call') {
     return {
       lead,
@@ -104,7 +105,10 @@ function mechanismFormula(mechanism: CallMechanism, lead: string): FormulaLine {
     }
   }
   const { triggerStep, callAmountBasis, callOnFinalReview } = mechanism
-  const reviews = callOnFinalReview
+  const stated = isExplicitSchedule(mechanism.schedule) ? statedReviewsPhrase(mechanism.schedule.months) : undefined
+  const reviews = stated !== undefined
+    ? `On ${stated}${callOnFinalReview ? ' and the final review' : ''}, if `
+    : callOnFinalReview
     ? from ? `On every review${from}, if ` : 'On every review, if '
     : from ? `On a review${from} to the last but one, if ` : 'On a review before the last, if '
   return {
@@ -183,7 +187,7 @@ export function redemptionSteps(note: Product, outcome: RedemptionOutcome): Arra
   const { callAmount, callAmountBasis, callOnFinalReview } = redemption
   // With a coupon the call and the coupon can fall on different months, and with a later first review a review's number is not its
   // month, so each step says its month.
-  const withMonth = note.coupon !== undefined || firstReviewMonthOf(redemption) > monthsPerReview[redemption.schedule.frequency]
+  const withMonth = note.coupon !== undefined || isExplicitSchedule(redemption.schedule) || hasNonCallPeriod(redemption)
   const title = (test: ReviewTest) => `Review ${test.review} of ${outcome.reviews}${withMonth ? `, month ${test.month}` : ''}`
   const single = (test: ReviewTest) => ({
     title: title(test),

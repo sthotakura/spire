@@ -1,6 +1,11 @@
 import { amortizationSummary } from './amortization'
-import { amortizationOf, autocallOf, issuerCallOf, holderPutOf, downsideOf, firstReviewMonthOf, floatingRateOf, monthsPerReview, upsideOf, type CallMechanism, type Coupon, type Product, type ReviewedMechanism } from '../domain/note'
+import { amortizationOf, autocallOf, issuerCallOf, holderPutOf, downsideOf, firstReviewMonthOf, floatingRateOf, hasNonCallPeriod, isExplicitSchedule, monthsPerReview, upsideOf, type CallMechanism, type Coupon, type Product, type ReviewedMechanism } from '../domain/note'
 import type { ConceptId } from './concepts'
+
+// The stated months of a call's reviews, as the sentence and the rule name them: "the review in month 12", or "the reviews in months 6,
+// 12 and 30".
+export const statedReviewsPhrase = (months: number[]): string =>
+  months.length === 1 ? `the review in month ${months[0]}` : `the reviews in months ${months.slice(0, -1).join(', ')} and ${months.at(-1)}`
 
 export interface SummarySegment {
   text: string
@@ -123,11 +128,14 @@ export function summarize(note: Product): SummarySegment[] {
   // A holder put says when the holder may put, and that it pays what the payoff gives at that review's level.
   const redemption: SummarySegment[] = (() => {
     if (note.redemption.kind === 'bullet') return [{ text: ' that redeems ' }, { text: 'at maturity', concept: 'redemption' }]
-    const reviewing = (terms: ReviewedMechanism): SummarySegment[] => [
+    const reviewing = (terms: ReviewedMechanism): SummarySegment[] => isExplicitSchedule(terms.schedule) ? [
+      { text: ' on ' },
+      { text: statedReviewsPhrase(terms.schedule.months), concept: 'schedule' },
+    ] : [
       { text: ' on any ' },
       { text: terms.schedule?.frequency ?? 'monthly', concept: terms.kind === 'issuer-call' ? 'issuer-schedule' : terms.kind === 'holder-put' ? 'put-schedule' : 'schedule' },
       { text: ' review' },
-      ...(firstReviewMonthOf(terms) > monthsPerReview[terms.schedule.frequency] ? [{ text: ` from month ${firstReviewMonthOf(terms)}`, concept: terms.kind === 'issuer-call' ? 'issuer-first-review' as const : terms.kind === 'holder-put' ? 'put-first-review' as const : 'first-review' as const }] : []),
+      ...(hasNonCallPeriod(terms) ? [{ text: ` from month ${firstReviewMonthOf(terms)}`, concept: terms.kind === 'issuer-call' ? 'issuer-first-review' as const : terms.kind === 'holder-put' ? 'put-first-review' as const : 'first-review' as const }] : []),
     ]
     const paying = (terms: CallMechanism): SummarySegment[] => [
       { text: ', ' },
@@ -144,7 +152,7 @@ export function summarize(note: Product): SummarySegment[] {
       { text: `is at or above ${percent(autocall.trigger)} of its initial level`, concept: 'trigger' },
       ...reviewing(autocall),
       { text: ' ' },
-      { text: autocall.callOnFinalReview ? 'including the last' : 'before maturity', concept: 'final-call' },
+      { text: isExplicitSchedule(autocall.schedule) ? (autocall.callOnFinalReview ? 'and the final review' : 'only') : autocall.callOnFinalReview ? 'including the last' : 'before maturity', concept: 'final-call' },
       ...(autocall.triggerStep ? [{ text: ', the trigger ' }, { text: `${autocall.triggerStep < 0 ? 'falling' : 'rising'} ${percent(Math.abs(autocall.triggerStep))} on each later review`, concept: 'trigger-step' as const }] : []),
       ...paying(autocall),
     ]

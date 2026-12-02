@@ -169,6 +169,13 @@ export const productExamples: ReadonlyArray<readonly [string, Product]> = [
     }),
   ],
   [
+    'an autocall reviewed on one stated month, a year into a three-year term, with 150% of a rise at maturity and a 75% downside barrier',
+    note({ participations: [{ direction: 'downside', barrier: { level: 0.75, observation: 'final' }, rate: 1 }, { direction: 'upside', rate: 1.5 }] }, {
+      term: { months: 36 },
+      redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { months: [12] }, trigger: 1, callAmount: 0.14 }] },
+    }),
+  ],
+  [
     'an autocall reviewed every six months whose trigger steps down, whose call amount grows each year, and whose final review is also a call',
     note({ participations: [{ direction: 'downside', barrier: { level: 0.5, observation: 'final' }, rate: 1 }] }, {
       term: { months: 36 },

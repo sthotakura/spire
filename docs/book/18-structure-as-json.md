@@ -46,6 +46,15 @@ for monthly reviews), a `triggerStep` of 0 (one trigger on every review), a
 example leaves them out, so it is the shortest form. The reference's own
 structure states all four, so what the outline shows is also what the JSON says.
 
+An autocall's schedule can list its review months instead of a frequency. Here
+the note can be called only in month 12 of a 36-month term, and the end of the
+term is the final review after it. An autocall on stated months has no
+`firstReviewMonth`, since its first listed month is its first review:
+
+```json
+"redemption": { "kind": "early-redemption", "mechanisms": [{ "kind": "autocall", "schedule": { "months": [12] }, "trigger": 1, "callAmount": 0.14 }] }
+```
+
 An issuer call is another mechanism. It has a schedule too, and it has no trigger, because nothing tests a level. Its terms are `schedule`, `firstReviewMonth`, `callAmount` and `callAmountBasis`. Here the issuer may call quarterly from month 9:
 
 ```json

@@ -67,7 +67,7 @@ This plan covers the first useful, public, browser-only version. It records deci
 
 - Which payoff mechanics can be combined independently of wrappers? [docs/feature-map.md](docs/feature-map.md) sorts common note features into the concepts they belong to.
 - *Settled 2026-11-18:* observation dates belong to issuance, not to the product. The product keeps the shape of a schedule, because payments depend on it: final-date or daily observation, the number of averaging and lookback dates, and the frequency and first month of reviews, counted in months from the start of the term. The calendar dates, their business-day rules and postponement are issuance. The earlier question and proposal follow. When should observation and valuation schedules become explicit model concepts? A proposal models only dates on which something is observed, each on the concept that observes: the pricing and lookback dates on the initial level, and the observation dates on the final level. Issue and maturity dates belong to issuance and are left out ([docs/observation-dates.md](docs/observation-dates.md)). Dates change no payment built so far. **Daily close observation** looked like the first case that would, and section 26 built it without dates: the period is part of the definition, and a scenario states the lowest or highest close. Coupons and calls, whose conditions are observed on stated dates, are the first cases that would need dates.
-- Autocall observations are a cadence of reviews, but at least one public note has a three-year term and a single autocall observation. Deferred until more products show the need ([docs/autocall-observation-schedule.md](docs/autocall-observation-schedule.md)).
+- Autocall observations are a cadence of reviews, but two public notes, from JPMorgan and GS Finance, have a three-year term and a single autocall observation. *Settled 2026-12-02:* an autocall's schedule may list its call months, beside the recurring form (section 55, [docs/autocall-observation-schedule.md](docs/autocall-observation-schedule.md)).
 - Which terms are product economics, and which belong only to issuance?
 - How should changes to authoritative terms invalidate derived results?
 - *Settled 2026-11-18:* a capped, leveraged note with a one-for-one fall is called Outperformance too, as PLUS notes are capped. SSPA describes the Outperformance Certificate without a cap, but its glossary lists capped participation as an additional feature, not a product type ([docs/marketing-names.md](docs/marketing-names.md)).
@@ -643,6 +643,18 @@ The holder's right to end a product early, on a review the holder chooses, payin
 - **Sample.** Tracker with a holder put, from the five-year Citigroup note on an equity strategy index, with monthly puts and its factor starting at 100%. Its ⓘ links to the public LuxSE page, not to the repository's copy of the PDF. Tests check the worked examples and the filing's formula at its own strike level.
 - **Book.** A holder put section in chapter 19, covering what is not modelled: a stated put price, conditions of exercise, fees, a put on any business day, leverage, and the issuer's level-tested rights. The JSON in chapter 18 and the feature map.
 - **Not done:** a stated put price, an issuer call at current value, leverage, a put on any business day, and an open-ended term.
+
+## 55. Review an autocall on stated months
+
+An autocall whose call dates are listed one by one, such as a single call a year into a three-year term, which a frequency cannot give. The proposal, its sources and the five agreed decisions are in [docs/autocall-observation-schedule.md](docs/autocall-observation-schedule.md).
+
+- **Model.** An autocall's `schedule` is `{ "frequency" }`, as before, or `{ "months": [...] }`: the call's reviews, whole months from 1, rising, each once, before the end of the term. The end of the term is always the final review after them, and `callOnFinalReview` keeps its meaning. Stated months take no `firstReviewMonth`. The schema shows the two forms as named variants with an example.
+- **Trigger step.** Added once per review, in percentage points, whatever the months between reviews, and a final review that calls is the last in the sequence. The JSDoc, the schema and chapter 19 say so.
+- **Scope.** The autocall only. The issuer call, the holder put, the coupon and amortization keep the recurring form.
+- **Interface.** On stated months under the autocall's Reviews, with a Months row in place of First review. The sentence and the rule name the months; each calculation step names its month. The coupon's "Same as the calls" is hidden when the calls have no frequency to copy.
+- **Sample.** Autocallable barrier note with leveraged upside and a single call, from the GS Finance note on the Nasdaq-100 due 2029. Tests check its return table and its four worked examples.
+- **Book.** A section on calls on stated months in chapter 19, the trigger step in percentage points, the JSON in chapter 18.
+- **Not done:** stated months for the issuer call or the holder put, a bounded recurring schedule, and calendar dates.
 
 ## Later direction: a composable form
 

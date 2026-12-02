@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { finalCallLevel, paymentAtEnd, redemptionOutcome } from './autocall'
-import { annualisedReturn, basketLevelFrom, callReviewCount, productIssues, reviewDates, type IssuerCall, reviewCount, suggestedFrequency, validateProduct, type Autocall, type EarlyMechanism, type BasketUnderlier, type Product, type Schedule } from './note'
+import { annualisedReturn, basketLevelFrom, callReviewCount, productIssues, reviewDates, type IssuerCall, reviewCount, suggestedFrequency, validateProduct, type Autocall, type EarlyMechanism, type BasketUnderlier, type Product, type Schedule, type CallSchedule } from './note'
 import { startingProduct } from './starting-note'
 
 // Synthetic: a 12-month note on one index, reviewed monthly, called when the index is at or above its initial level.
 const autocall = (terms: Partial<Autocall> = {}): Autocall => ({ kind: 'autocall', schedule: { frequency: 'monthly' }, trigger: 1, callAmount: 0.08, ...terms })
-type Unscheduled<T> = Omit<T, 'schedule'> & { schedule?: Schedule }
+type Unscheduled<T> = Omit<T, 'schedule'> & { schedule?: CallSchedule }
 // The call's schedule belongs to the redemption. These examples state it beside the redemption, as a term of the example, and a
 // redemption that states none is reviewed monthly. A schedule given as undefined leaves the call without one.
-type Overrides = Omit<Partial<Product>, 'redemption'> & { redemption?: { kind: 'bullet' } | Unscheduled<Autocall> | Unscheduled<IssuerCall>; schedule?: Schedule }
+type Overrides = Omit<Partial<Product>, 'redemption'> & { redemption?: { kind: 'bullet' } | Unscheduled<Autocall> | Unscheduled<IssuerCall>; schedule?: CallSchedule }
 const callable = (overrides: Overrides = {}): Product => {
   const { schedule, redemption = autocall(), ...rest } = overrides
   const product = { ...startingProduct, term: { months: 12 }, ...rest }
@@ -675,5 +675,86 @@ describe('the book example', () => {
     expect(outcome.calledAtReview).toBe(calledAt)
     expect(outcome.months).toBe(months)
     expect(outcome.payment).toBeCloseTo(payment, 9)
+  })
+})
+
+// docs/autocall-observation-schedule.md: an autocall reviewed on stated months, after which the end of the term is the final review.
+describe('an autocall on stated months', () => {
+  const stated = (months: number[], terms: Partial<Autocall> = {}, term = 36) =>
+    callable({ term: { months: term }, schedule: { months }, redemption: autocall({ callAmount: 0.14, ...terms }) })
+
+  it('reviews on the listed months, then on the final review at the end of the term', () => {
+    const note = stated([12])
+    expect(validateProduct(note)).toEqual([])
+    expect(reviewDates(note)).toEqual([{ month: 12, call: 1 }, { month: 36, call: 2 }])
+    expect(callReviewCount(note)).toBe(2)
+  })
+
+  it('calls on the one stated month at or above the trigger', () => {
+    const outcome = redemptionOutcome(stated([12]), [100], { initial: 100, final: 60 })
+    expect(outcome).toMatchObject({ calledAtReview: 1, endedBy: 'autocall', months: 12 })
+    expect(outcome.payment).toBeCloseTo(1140, 9)
+  })
+
+  it('runs to maturity when the stated month is below the trigger, with no review in month 24', () => {
+    const outcome = redemptionOutcome(stated([12]), [95], { initial: 100, final: 120 })
+    expect(outcome).toMatchObject({ calledAtReview: undefined, months: 36, payment: 1000 })
+    expect(outcome.tests.map(({ month }) => month)).toEqual([12])
+    // An annual schedule from month 12 has a review in month 24 as well, which calls the same path there.
+    const annual = callable({ term: { months: 36 }, schedule: { frequency: 'annual' }, redemption: autocall({ callAmount: 0.14, firstReviewMonth: 12 }) })
+    const called = redemptionOutcome(annual, [95, 120], { initial: 100, final: 120 })
+    expect(called).toMatchObject({ calledAtReview: 2, months: 24 })
+    expect(called.payment).toBeCloseTo(1140, 9)
+  })
+
+  describe('an irregular schedule whose final review is a call too', () => {
+    // Reviews 1 to 3 in months 6, 12 and 30, and the final review, review 4, in month 36.
+    const note = stated([6, 12, 30], { trigger: 1, triggerStep: -0.05, callAmount: 0.1, callAmountBasis: 'per-year', callOnFinalReview: true })
+    const notCalled = [80, 80, 80]
+
+    it('steps the trigger once per review, additively, onto the final review', () => {
+      const round = (value: number) => Math.round(value * 1e9) / 1e9
+      expect(redemptionOutcome(note, [99, 94, 89], { initial: 100, final: 50 }).tests.map(({ month, triggerLevel, callAmount }) => [month, triggerLevel, round(callAmount)]))
+        .toEqual([[6, 100, 0.05], [12, 95, 0.1], [30, 90, 0.25], [36, 85, 0.3]])
+      expect(finalCallLevel(note, 100)).toBe(85)
+    })
+
+    it.each([[86, 1300], [85, 1300], [84, 1000]])('a final level of %i pays %i', (final, payment) => {
+      const outcome = redemptionOutcome(note, notCalled, { initial: 100, final })
+      expect(outcome.months).toBe(36)
+      expect(outcome.payment).toBeCloseTo(payment, 9)
+    })
+  })
+
+  it.each<[string, unknown, Partial<Autocall>?]>([
+    ['no month', { months: [] }],
+    ['months that fall', { months: [24, 12] }],
+    ['a month twice', { months: [12, 12] }],
+    ['month 0', { months: [0, 12] }],
+    ['a month that is not whole', { months: [6.5, 12] }],
+    ['the end of the term', { months: [12, 36] }],
+    ['a month after the end of the term', { months: [40] }],
+    ['a frequency as well', { frequency: 'annual', months: [12] }],
+  ])('rejects %s', (_, schedule) => {
+    expect(fieldsOf(callable({ term: { months: 36 }, schedule: schedule as CallSchedule, redemption: autocall() }))).toEqual(['schedule'])
+  })
+
+  it('rejects a first review month beside stated months', () => {
+    expect(fieldsOf(stated([12], { firstReviewMonth: 6 }))).toEqual(['firstReviewMonth'])
+  })
+
+  it('accepts an irregular schedule, and a call on month 1', () => {
+    expect(validateProduct(stated([6, 12, 30]))).toEqual([])
+    expect(validateProduct(stated([1]))).toEqual([])
+  })
+
+  it('is for an autocall only', () => {
+    const issuer = callable({ term: { months: 36 }, redemption: { kind: 'issuer-call', schedule: { months: [12] } as unknown as Schedule, callAmount: 0 } })
+    expect(fieldsOf(issuer)).toEqual(['schedule'])
+  })
+
+  it('keeps the trigger within its limits on every review, counted by review', () => {
+    expect(fieldsOf(stated([6, 12, 30], { trigger: 0.1, triggerStep: -0.05 }))).toEqual(['triggerStep'])
+    expect(fieldsOf(stated([6, 12, 30], { trigger: 0.15, triggerStep: -0.05 }))).toEqual([])
   })
 })

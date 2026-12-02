@@ -1,6 +1,6 @@
 # Non-call period
 
-Built, as `firstReviewMonth` on the autocall and the issuer call. It replaced `nonCallReviews`, a count of reviews at the start that could not call (see Decisions). The months before the first review are the non-call period, and the call has no review in them.
+Built, as `firstReviewMonth` on the autocall and the issuer call. An autocall on stated months has no `firstReviewMonth`: its first listed month is its first review ([autocall-observation-schedule.md](autocall-observation-schedule.md)). It replaced `nonCallReviews`, a count of reviews at the start that could not call (see Decisions). The months before the first review are the non-call period, and the call has no review in them.
 
 ## Established concepts
 

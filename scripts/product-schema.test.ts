@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import Ajv, { type ValidateFunction } from 'ajv'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { productIssues, type Autocall, type BarrierAbsoluteReturn, type IssuerCall, type DownsideParticipation, type FloatingRate, type Product, type UpsideParticipation } from '../src/domain/note'
+import { productIssues, type Autocall, type CallSchedule, type BarrierAbsoluteReturn, type IssuerCall, type DownsideParticipation, type FloatingRate, type Product, type UpsideParticipation } from '../src/domain/note'
 import { startingProduct } from '../src/domain/starting-note'
 import { sampleProducts } from '../src/content/examples'
 import { productExamples } from './product-examples'
@@ -157,6 +157,9 @@ describe('product schema', () => {
       ...[[0, false], [1, true], [1.5, false]].map(([value, ok]): [string, Product, boolean] => [`autocall first review month ${value}`, callable({ firstReviewMonth: value as number }), ok as boolean]),
       ['issuer call call amount -0.01', issuerCallable({ callAmount: -0.01 }), false], ['issuer call call amount 0', issuerCallable({ callAmount: 0 }), true],
       ...[[0, false], [1, true], [1.5, false]].map(([value, ok]): [string, Product, boolean] => [`issuer call first review month ${value}`, issuerCallable({ firstReviewMonth: value as number }), ok as boolean]),
+      ...[[0, false], [1, true], [1.5, false]].map(([value, ok]): [string, Product, boolean] => [`autocall stated month ${value}`, callable({ schedule: { months: [value as number] } }), ok as boolean]),
+      ['autocall with no stated month', callable({ schedule: { months: [] } }), false],
+      ['autocall with a frequency and stated months', callable({ schedule: { frequency: 'monthly', months: [1] } as unknown as CallSchedule }), false],
       ['autocall trigger step -0.05', callable({ triggerStep: -0.05 }), true], ['autocall trigger step 0.05', callable({ triggerStep: 0.05 }), true],
       ['autocall call amount -0.01', callable({ callAmount: -0.01 }), false], ['autocall call amount 0', callable({ callAmount: 0 }), true],
       ...[[0, false], [0.0001, true]].map(([value, ok]): [string, Product, boolean] => [`coupon rate ${value}`, withCoupon({ rate: value as number }), ok as boolean]),

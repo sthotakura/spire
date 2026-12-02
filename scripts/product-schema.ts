@@ -25,6 +25,7 @@ const rulesInValidator = [
   'A weighted basket needs a weight on each asset, adding up to 1. A worst-of or best-of basket has no weights.',
   'Each early redemption mechanism appears at most once.',
   'The term must hold a whole number of periods of each schedule: at least two for an autocall, an issuer call, a holder put or amortization, and at least one for a coupon.',
+  'Stated months, for an autocall only, rise, appear once each and come before the end of the term, and an autocall on stated months has no first review month.',
   'An autocall, an issuer call, a holder put or a contingent coupon cannot be combined with a barrier observed on every close.',
   'An adjustment factor other than 1 cannot be combined with a buffer, a barrier, a digital return, barrier absolute return or delivery.',
   'Memory needs a coupon barrier: a non-contingent coupon, which has none, is paid on every review.',

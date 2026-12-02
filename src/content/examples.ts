@@ -239,6 +239,16 @@ export const sampleGroups: SampleGroup[] = [
           coupon: { schedule: { frequency: 'quarterly' }, rate: 0.153, barrier: 0.6, memory: false },
         }),
       },
+      // The filing has one call date, about a year after the strike date, and none after it, so the call is reviewed on one stated month.
+      // Its "threshold level" pays principal at or above 75% and loses one for one below it: a barrier.
+      {
+        slug: 'autocallable-barrier-note-with-a-single-call',
+        name: 'Autocallable barrier note with leveraged upside and a single call',
+        source: { title: 'GS Finance auto-callable market linked securities with leveraged upside participation on the Nasdaq-100 Index, due 2029', url: 'https://www.sec.gov/Archives/edgar/data/886982/000119312526482043/gs-20261130.htm', note: 'The index stands as a synthetic index. The starting level is the close on a strike date two days before pricing, and the 36 months run from it. Its 75% “threshold level” works as a barrier, not a buffer.' },
+        product: product(36, { participations: [{ direction: 'downside', barrier: { level: 0.75, observation: 'final' }, rate: 1 }, { direction: 'upside', rate: 1.5 }] }, {
+          redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { months: [12] }, trigger: 1, triggerStep: 0, callAmount: 0.14, callAmountBasis: 'flat', callOnFinalReview: false }] },
+        }),
+      },
       // The filing's first call test is in month 6, so the call's first review is in month 6; its triggers of 95% to 80% are a trigger
       // of 95% there stepping down 5% a review.
       {
