@@ -23,6 +23,7 @@ import { finalCallLevel, paymentAtEnd, redemptionOutcome } from './domain/autoca
 import { type Settlement, type CouponRate, couponRateOn, floatingRateOf, referenceRateLimits, amortizationOf, deliverable, autocallOf, issuerCallOf, holderPutOf, isExplicitSchedule, barrierLevelAt, basketBreakdown, deliveryFrom, basketLevelFrom, monthsPerReview, suggestedFrequency, triggerAtReview, reviewCount, reviewDates, scheduleReviews, type ReviewedMechanism, type ReviewDate, type ReviewFrequency, basketStartingLevel, equalWeights, finalLevelFrom, initialLevelFrom, initialObservationCountOf, productIssues, observationCountOf, paymentBreakdown, upsideOf, withSubFeatures, type BarrierObservation, type BasketReturn, type Determination, type DownsideParticipation, type FinalDetermination, type InitialDetermination, type ProductIssueField, type ParticipationDirection, type Product, type Underlier, type AssetKind, type Wrapper } from './domain/note'
 import { fitLookbackObservations, fitObservations, shiftReturns, shiftToAverage } from './domain/observations'
 import { firstFeatureValues, firstLookbackMoves, firstObservationCount, startingFinalLevel, startingInitialLevel, startingProduct } from './domain/starting-note'
+import { startOver } from './start-over'
 
 const baseUrl = import.meta.env.BASE_URL
 
@@ -613,9 +614,11 @@ const addFirstMatch = () => {
 const closeOnOutsidePointer = (event: PointerEvent) => {
   if (paletteOpen.value && !paletteRoot.value?.contains(event.target as Node)) paletteOpen.value = false
   if (activeHint.value && !(event.target as Element).closest('.hint-button, .hint-text, .name-chip')) activeHint.value = null
+  if (confirmingStartOver.value && !(event.target as Element).closest('.start-over')) confirmingStartOver.value = false
 }
 const closeHintOnEscape = (event: KeyboardEvent) => {
   if (event.key === 'Escape' && activeHint.value) activeHint.value = null
+  if (event.key === 'Escape' && confirmingStartOver.value) closeStartOver()
 }
 onMounted(() => {
   document.addEventListener('pointerdown', closeOnOutsidePointer)
@@ -1663,6 +1666,12 @@ function loadProduct(product: Product) {
 }
 const route = useRoute()
 const router = useRouter()
+// The builder's state as a fresh visit has it: the terms and the scenario, taken before the address can open a sample. Start over has
+// nothing to do while the builder still shows it.
+const builderState = () => JSON.stringify([note.value, observedLevels.value, lookbackLevels.value, basketLevels.value, reviewLevelInputs.value, reviewAssetInputs.value,
+  referenceRateInputs.value, issuerCallsOn.value, holderPutsOn.value, putLevelInput.value, lowestCloseInput.value, highestCloseInput.value])
+const freshState = builderState()
+const atStart = computed(() => builderState() === freshState)
 const openSample = computed(() => sampleBySlug(route.query.example))
 // The address opens the sample it names. An address naming no sample is dropped, and the builder keeps what it shows.
 watch(() => route.query.example, (slug) => {
@@ -1673,6 +1682,26 @@ watch(() => route.query.example, (slug) => {
 watch(note, (current) => {
   if (openSample.value && !sameProduct(current, openSample.value.product)) router.replace({ query: { ...route.query, example: undefined } })
 })
+// Start over returns to square one, a fresh visit's builder. A model that differs from the starting note is lost, so it asks first.
+const confirmingStartOver = ref(false)
+const cancelStartOver = ref<HTMLButtonElement | null>(null)
+const startOverButton = ref<HTMLButtonElement | null>(null)
+const closeStartOver = () => {
+  confirmingStartOver.value = false
+  startOverButton.value?.focus()
+}
+const requestStartOver = async () => {
+  if (atStart.value) return
+  if (!sameProduct(note.value, startingProduct) && !confirmingStartOver.value) {
+    confirmingStartOver.value = true
+    await nextTick()
+    cancelStartOver.value?.focus()
+    return
+  }
+  // The address must stop naming a sample first, or the new builder would open it.
+  if (route.query.example !== undefined) await router.replace({ query: { ...route.query, example: undefined } })
+  startOver()
+}
 // The menu replaces the address rather than adding to the history, so Back leaves the builder rather than stepping through samples.
 const chooseSample = (event: Event) => {
   const slug = (event.target as HTMLSelectElement).value
@@ -1695,7 +1724,7 @@ const chooseSample = (event: Event) => {
 
       <div class="workspace">
         <section ref="outlinePanel" class="panel outline" aria-label="Product structure">
-          <header class="panel-head"><h2>Structure</h2><p>What the product is made of</p></header>
+          <header class="panel-head"><h2>Structure</h2><p>What the product is made of</p><div class="start-over"><button ref="startOverButton" type="button" class="start-over-button" :aria-disabled="atStart" aria-label="Start over" :title="atStart ? 'Start over: this is already the starting note' : 'Start over'" aria-controls="start-over-confirm" :aria-expanded="confirmingStartOver" @click="confirmingStartOver ? closeStartOver() : requestStartOver()"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3v3.5H6"/><path d="M2.9 6.5A5.5 5.5 0 1 1 3.4 11"/></svg></button><div v-if="confirmingStartOver" id="start-over-confirm" class="start-over-popover" role="alertdialog" aria-labelledby="start-over-question"><p id="start-over-question">Discard this model and go back to the starting note?</p><div class="start-over-actions"><button ref="cancelStartOver" type="button" class="start-over-action" @click="closeStartOver()">Cancel</button><button type="button" class="start-over-action danger" @click="requestStartOver">Start over</button></div></div></div></header>
           <ul class="tree">
             <li :class="['node', { sel: highlighted('wrapper') }]" :style="conceptStyle('wrapper')">
               <div class="nrow" @click="select('wrapper')" @focusin="focusRow('wrapper')">

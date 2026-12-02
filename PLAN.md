@@ -399,7 +399,7 @@ The builder and the book were two HTML pages, each with its own Vue app and its 
 - **GitHub Pages has no rewrite rules.** A direct visit to `/spire/book/05-underliers` finds no file, so Pages serves the site's `404.html`. The workflow copies `index.html` to `404.html` after the build, the app loads, and the router reads the address. Verified on the deployed site for the book and for individual chapters.
 - **Cost, accepted for now.** Those direct visits return HTTP 404 with a working page. Browsers and shared links do not mind; search engines may not index individual chapters. `/spire/` itself is a normal 200.
 - **Alternatives not taken.** Hash URLs (`#/book/…`) avoid the 404 but give ugly addresses and break the existing book link. Pre-rendering a real `index.html` per chapter at build time would give a 200 for each, and is the step to take if indexing chapters ever matters.
-- **Builder state is kept.** `AppShell.vue` wraps the routed view in `KeepAlive` (included for the builder only), so a reader's terms survive a visit to the book and back. The book is not cached.
+- **Builder state is kept.** `AppShell.vue` wraps the routed view in `KeepAlive` (included for the builder only), so a reader's terms survive a visit to the book and back. The book is not cached. Start over (section 57) replaces the kept builder with a new one.
 
 ## 32. Add worst-of and best-of baskets
 
@@ -663,6 +663,17 @@ A contingent coupon whose barrier is below the downside level, so that a final l
 - **Sample.** Autocallable contingent coupon note with a coupon barrier below the buffer, from the Citigroup note on a futures volatility-targeted index due 2031: 60 monthly coupons of 1.1667% at 70% with memory, a call at 100% in months 6 to 59, and a 15% buffer at a rate of 1. Tests check the filing's Examples 3 to 6 and the 60 coupons paid on a path between 70% and 85%.
 - **Book.** A section in chapter 20 with a table of payments at maturity across both levels, what the band means for the path, and a chart drawn from the app.
 - **Not done:** the index's volatility target and decrement, which bear on value and not on the terms, and the issuer's early redemption after a material modification event.
+
+## 57. Start over
+
+A Start over button, an icon (↺) at the right of the Structure heading, takes the builder back to square one, the starting note a fresh visit shows, whether the reader built the model or began from a sample. Reloading the page already did this, since nothing is saved between visits, but few readers would think of it.
+
+- **A new builder, not a list of reset values.** `src/start-over.ts` holds a count that keys the shell's `KeepAlive`. Raising it unmounts the kept builder and mounts a new one, so the result is a fresh load by construction, including features switched off with values changed and the scenario, and stays so as the builder gains state. Keying the builder inside `KeepAlive` with `max` 1 was tried and left each old builder deactivated in memory rather than unmounted.
+- **The address first.** A sample named in the address is removed before the new builder mounts, or it would open the sample again.
+- **Asks only when there is something to lose, without moving the page.** When the terms differ from the starting note, the icon opens a popover under it, "Discard this model and go back to the starting note?" with Cancel and Start over, and focus moves to Cancel. It overlays the outline, so nothing on the page shifts; an earlier version that replaced the button with the question in the header made the outline jump and was dropped. Escape, Cancel, a click outside or the icon again closes it. When only the scenario differs, it starts over at once.
+- **Disabled at square one.** While the terms and the scenario are as a fresh visit has them, after a reload or a Start over, the button is marked `aria-disabled`, greyed, without a hover, and does nothing. Not the `disabled` attribute, which stops mouse events in some browsers and with them its tooltip, "Start over: this is already the starting note". A link to a sample, or any change to the terms or the scenario, enables it.
+- **An icon, like Copy JSON.** Its name is in `aria-label` and `title`. A tooltip does not show on a phone, but there the popover itself says what the button does before anything is lost; only an unchanged model starts over without asking.
+- **Checked in a browser** (no component tests exist): the page after Start over has the same text as a fresh load, from a sample and after a visit to the book; opening and closing the popover leaves every element where it was; each way of closing it keeps the model; it fits at phone width; terms still survive a visit to the book; and repeated resets leave one builder listening on the document.
 
 ## Later direction: a composable form
 
