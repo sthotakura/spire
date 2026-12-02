@@ -94,7 +94,7 @@ describe('an autocall and an issuer call on one product', () => {
 
   it('says the issuer’s call never happened when the autocall came first', () => {
     const outcome = redemptionOutcome(both, [105, 90, 90], levels, { issuerCallsOnReview: 1 })
-    expect(explainRedemption(both, outcome)).toBe('The level was 105 on review 1 of 4, at or above the 100 trigger, so the product was called after 3 months and pays 1,080, 80 more than principal. The issuer’s call on its review 1 never happened: the product had already ended.')
+    expect(explainRedemption(both, outcome)).toBe('The level was 105 on review 1 of 3, at or above the 100 trigger, so the product was called after 3 months and pays 1,080, 80 more than principal. The issuer’s call on its review 1 never happened: the product had already ended.')
   })
 
   it('says the issuer called, with the issuer’s own count of reviews', () => {
@@ -115,23 +115,23 @@ describe('an autocall and an issuer call on one product', () => {
 
   it('shows the reviews tested before the issuer’s call, then the call', () => {
     const steps = redemptionSteps(both, redemptionOutcome(both, below, levels, { issuerCallsOnReview: 1 }))
-    expect(steps.map(({ title }) => title)).toEqual(['Review 1 of 4', 'Issuer call', 'Annualised return', 'If it had run to maturity'])
+    expect(steps.map(({ title }) => title)).toEqual(['Review 1 of 3', 'Issuer call', 'Annualised return', 'If it had run to maturity'])
     expect(steps[1]).toMatchObject({ value: '1,020', result: true, concept: 'issuer-call-amount' })
   })
 
   it('shows that the issuer did not call when neither ends it', () => {
-    expect(redemptionSteps(both, redemptionOutcome(both, below, levels)).map(({ title }) => title)).toEqual(['Review 1 of 4', 'Review 2 of 4', 'Review 3 of 4', 'Issuer call', 'Redemption'])
+    expect(redemptionSteps(both, redemptionOutcome(both, below, levels)).map(({ title }) => title)).toEqual(['Review 1 of 3', 'Review 2 of 3', 'Review 3 of 3', 'Issuer call', 'Redemption'])
   })
 
   it('leaves out the issuer call step when the autocall ended it', () => {
-    expect(redemptionSteps(both, redemptionOutcome(both, [105, 90, 90], levels, { issuerCallsOnReview: 1 })).map(({ title }) => title)).toEqual(['Review 1 of 4', 'Redemption', 'Annualised return', 'If it had run to maturity'])
+    expect(redemptionSteps(both, redemptionOutcome(both, [105, 90, 90], levels, { issuerCallsOnReview: 1 })).map(({ title }) => title)).toEqual(['Review 1 of 3', 'Redemption', 'Annualised return', 'If it had run to maturity'])
   })
 })
 
 describe('what a call says and does', () => {
   it('explains a call with its review, level, trigger and payment', () => {
     const outcome = redemptionOutcome(callable, [95, 105, ...Array(9).fill(90)], levels)
-    expect(explainRedemption(callable, outcome)).toBe('The level was 105 on review 2 of 12, at or above the 100 trigger, so the product was called after 2 months and pays 1,080, 80 more than principal.')
+    expect(explainRedemption(callable, outcome)).toBe('The level was 105 on review 2 of 11, at or above the 100 trigger, so the product was called after 2 months and pays 1,080, 80 more than principal.')
   })
 
   it('explains a product that was never called', () => {
@@ -158,7 +158,7 @@ describe('what a call says and does', () => {
 
   it('shows each review up to the call and then the redemption', () => {
     const steps = redemptionSteps(callable, redemptionOutcome(callable, [90, 100, ...Array(9).fill(90)], levels))
-    expect(steps.map(({ title, value }) => [title, value])).toEqual([['Review 1 of 12', 'Not called'], ['Review 2 of 12', 'Called'], ['Redemption', '1,080'], ['Annualised return', '58.69% a year'], ['If it had run to maturity', '']])
+    expect(steps.map(({ title, value }) => [title, value])).toEqual([['Review 1 of 11', 'Not called'], ['Review 2 of 11', 'Called'], ['Redemption', '1,080'], ['Annualised return', '58.69% a year'], ['If it had run to maturity', '']])
     expect(steps[2].result).toBe(true)
     // The annualised return reads the 2 months it lasted, not the term, and the heading says the steps after it were not paid.
     expect(steps[3].how).toBe('(1,080 ÷ 1,000)^(12 ÷ 2 months) − 1, over the time it lasted')
@@ -172,7 +172,7 @@ describe('what a call says and does', () => {
 
   it('groups the reviews that did not call, keeps the last on its own, then says it runs to maturity', () => {
     const steps = redemptionSteps(callable, redemptionOutcome(callable, Array(11).fill(90), levels))
-    expect(steps.map(({ title }) => title)).toEqual(['Reviews 1–10 of 12', 'Review 11 of 12', 'Redemption'])
+    expect(steps.map(({ title }) => title)).toEqual(['Reviews 1–10 of 11', 'Review 11 of 11', 'Redemption'])
     expect(steps[0]).toMatchObject({ how: 'Each level is below the trigger, 100% × initial level = 100; the review table shows each review', value: 'Not called', muted: true, concept: 'trigger' })
     expect(steps.at(-1)).toMatchObject({ title: 'Redemption', value: 'At maturity' })
   })
@@ -258,9 +258,9 @@ describe('a first review later than one period in', () => {
   it('has a step only for each review from the first, with its month', () => {
     const steps = redemptionSteps(delayed, redemptionOutcome(delayed, [90, 90, 100, 90, 90, 90], levels))
     expect(steps.map(({ title, value }) => [title, value])).toEqual([
-      ['Review 1 of 7, month 6', 'Not called'],
-      ['Review 2 of 7, month 7', 'Not called'],
-      ['Review 3 of 7, month 8', 'Called'],
+      ['Review 1 of 6, month 6', 'Not called'],
+      ['Review 2 of 6, month 7', 'Not called'],
+      ['Review 3 of 6, month 8', 'Called'],
       ['Redemption', '1,080'],
       ['Annualised return', expect.any(String)],
       ['If it had run to maturity', ''],

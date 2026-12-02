@@ -65,7 +65,7 @@ describe('the coupon in the calculation', () => {
     expect(steps.find((step) => step.title === 'Coupon on review 3 of 12, month 3')?.how).toBe('102 is at or above the coupon barrier, 70% × initial level = 70: 2 × 1,000 × 12% × 1/12 = 20, this review’s coupon and 1 coupon remembered')
     expect(steps.find((step) => step.title === 'Coupon on review 1 of 12, month 1')?.how).toBe('95 is at or above the coupon barrier, 70% × initial level = 70: 1,000 × 12% × 1/12 = 10')
     // In order of month, the coupon before the call on a month that is both. The call's first review is in month 4.
-    expect(steps.slice(0, 6).map(({ title }) => title)).toEqual(['Coupon on review 1 of 12, month 1', 'Coupon on review 2 of 12, month 2', 'Coupon on review 3 of 12, month 3', 'Coupon on review 4 of 12, month 4', 'Review 1 of 9, month 4', 'Coupon on review 5 of 12, month 5'])
+    expect(steps.slice(0, 6).map(({ title }) => title)).toEqual(['Coupon on review 1 of 12, month 1', 'Coupon on review 2 of 12, month 2', 'Coupon on review 3 of 12, month 3', 'Coupon on review 4 of 12, month 4', 'Review 1 of 8, month 4', 'Coupon on review 5 of 12, month 5'])
     expect(steps.find((step) => step.title === 'Redemption')).toMatchObject({ how: 'Called on review 2, after 5 months: principal × (1 + 0%) + coupon 20', value: '1,020' })
     expect(steps.find((step) => step.title === 'Total paid')).toMatchObject({ value: '1,050' })
   })
@@ -79,7 +79,7 @@ describe('the coupon in the calculation', () => {
     expect(steps.find((step) => step.title.startsWith('Coupons on reviews 2–4'))).toMatchObject({ how: 'Each level is below the coupon barrier, 70% × initial level = 70, so their coupons are remembered: 3 coupons unpaid; the review table shows each review', value: '0', muted: true })
     expect(steps.find((step) => step.title.startsWith('Coupons on reviews 8–10'))).toMatchObject({ how: 'Each level is at or above the coupon barrier, 70% × initial level = 70: 3 × 1,000 × 12% × 1/12 = 30; the review table shows each review', value: '30' })
     // The call reviews group on their own, placed at the month of their first review.
-    expect(steps.filter((step) => step.concept === 'trigger').map(({ title }) => title)).toEqual(['Reviews 1–7 of 9, months 4–10', 'Review 8 of 9, month 11'])
+    expect(steps.filter((step) => step.concept === 'trigger').map(({ title }) => title)).toEqual(['Reviews 1–7 of 8, months 4–10', 'Review 8 of 8, month 11'])
     expect(steps.findIndex((step) => step.title.startsWith('Reviews 1–7'))).toBe(steps.findIndex((step) => step.title.startsWith('Coupons on reviews 2–4')) + 1)
     const withoutMemory = redemptionSteps(product({ memory: false }), redemptionOutcome(product({ memory: false }), neverCalled, { initial: 100, final: 90 }))
     expect(withoutMemory.find((step) => step.title.startsWith('Coupons on reviews 2–4'))?.how).toBe('Each level is below the coupon barrier, 70% × initial level = 70, so their coupons are missed and not paid later; the review table shows each review')

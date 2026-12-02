@@ -908,7 +908,7 @@ const reviewHeading = computed(() => {
 // Whether a date is the last call review and that review is the maturity, not a call: an autocall that does not call on its final review.
 const maturityReview = (date: ReviewDate) => date.call !== undefined && date.month === note.value.term.months && !autocallOf(note.value.redemption)?.callOnFinalReview
 // What each date is a review of, for the review table: the call's review, the coupon's, or both.
-const reviewLabel = (date: ReviewDate) => [date.call === undefined ? '' : `Call ${date.call}`, couponReviewOn(date) === undefined ? '' : `Coupon ${couponReviewOn(date)}`].filter(Boolean).join(' · ')
+const reviewLabel = (date: ReviewDate) => [date.call === undefined ? '' : maturityReview(date) ? 'Maturity' : `Call ${date.call}`, couponReviewOn(date) === undefined ? '' : `Coupon ${couponReviewOn(date)}`].filter(Boolean).join(' · ')
 // The level a call review needs, as the call reads it: the trigger of that review, as a share of the initial level. None on a date that
 // is not a call review.
 const reviewTrigger = (date: ReviewDate) => {

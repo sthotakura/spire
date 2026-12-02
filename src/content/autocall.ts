@@ -17,7 +17,8 @@ export function explainRedemption(note: Product, outcome: RedemptionOutcome): st
   const autocall = autocallOf(note.redemption)
   if (outcome.endedBy === 'holder-put') return explainHolderPut(note, outcome)
   if (autocall === undefined || outcome.endedBy === 'issuer-call') return explainIssuerCall(note, outcome)
-  const { calledAtReview, tests, reviews, months, payment } = outcome
+  const { calledAtReview, tests, months, payment } = outcome
+  const reviews = callDateCount(autocall, outcome)
   const test = calledAtReview === undefined ? undefined : tests[calledAtReview - 1]
   if (test === undefined) {
     const reviewed = `No review${autocall.callOnFinalReview ? ', including the last,' : ' before the last'} was`
@@ -173,6 +174,9 @@ export function couponFormula(note: Product): FormulaLine[] {
   }]
 }
 
+// The reviews on which the autocall can call: the final review is one only when it calls, and otherwise pays the maturity payoff.
+const callDateCount = (autocall: Pick<Autocall, 'callOnFinalReview'>, outcome: RedemptionOutcome) => (autocall.callOnFinalReview ? outcome.reviews : outcome.reviews - 1)
+
 const twoDecimalPercent = (fraction: number) => `${(fraction * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`
 
 // One step for each review that was tested, and one for how the product ended. Reviews after a call are not shown: the product had
@@ -188,7 +192,8 @@ export function redemptionSteps(note: Product, outcome: RedemptionOutcome): Arra
   // With a coupon the call and the coupon can fall on different months, and with a later first review a review's number is not its
   // month, so each step says its month.
   const withMonth = note.coupon !== undefined || isExplicitSchedule(redemption.schedule) || hasNonCallPeriod(redemption)
-  const title = (test: ReviewTest) => `Review ${test.review} of ${outcome.reviews}${withMonth ? `, month ${test.month}` : ''}`
+  const callReviews = callDateCount(redemption, outcome)
+  const title = (test: ReviewTest) => `Review ${test.review} of ${callReviews}${withMonth ? `, month ${test.month}` : ''}`
   const single = (test: ReviewTest) => ({
     title: title(test),
     how: `${units(test.level)} ${test.called ? 'is at or above' : 'is below'} the trigger, ${percent(triggerAtReview(redemption, test.review))} × initial level = ${units(test.triggerLevel)}`,
@@ -203,7 +208,7 @@ export function redemptionSteps(note: Product, outcome: RedemptionOutcome): Arra
       ? `the trigger, ${percent(triggerAtReview(redemption, first.review))} × initial level = ${units(first.triggerLevel)}`
       : `its trigger, from ${units(first.triggerLevel)} to ${units(last.triggerLevel)}`
     return {
-      title: `Reviews ${first.review}–${last.review} of ${outcome.reviews}${withMonth ? `, months ${first.month}–${last.month}` : ''}`,
+      title: `Reviews ${first.review}–${last.review} of ${callReviews}${withMonth ? `, months ${first.month}–${last.month}` : ''}`,
       how: `Each level is below ${trigger}; the review table shows each review`,
       value: 'Not called',
       muted: true,

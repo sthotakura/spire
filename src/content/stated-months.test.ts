@@ -39,7 +39,7 @@ describe('the single-call autocall sample', () => {
 
   it('says the month of each review in the calculation', () => {
     const outcome = redemptionOutcome(note, [75], { initial: 100, final: 120 })
-    expect(redemptionSteps(note, outcome)[0].title).toBe('Review 1 of 2, month 12')
+    expect(redemptionSteps(note, outcome)[0].title).toBe('Review 1 of 1, month 12')
     expect(explainRedemption(note, outcome)).not.toBe('')
   })
 
@@ -57,5 +57,29 @@ describe('several stated months with a call on the final review', () => {
   it('lists the months and the final review', () => {
     expect(text(summarize(several))).toContain('on the reviews in months 6, 12 and 30 and the final review')
     expect(text(redemptionFormula(several)[0].segments)).toMatch(/^On the reviews in months 6, 12 and 30 and the final review, if /)
+  })
+})
+
+// Calls in months 12 to 72 of an 84-month term. The final review pays the maturity payoff, so the note has six call dates, not seven,
+// unless the final review calls too.
+describe('the count of call reviews on stated months', () => {
+  const stated = (callOnFinalReview: boolean): Product => ({
+    ...note,
+    term: { months: 84 },
+    redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { months: [12, 24, 36, 48, 60, 72] }, trigger: 1, triggerStep: 0, callAmount: 0.23, callAmountBasis: 'flat', callOnFinalReview }] },
+  })
+  const notCalled = [90, 90, 90, 90, 90, 90]
+
+  it('counts six when the final review pays the maturity payoff', () => {
+    const product = stated(false)
+    const titles = redemptionSteps(product, redemptionOutcome(product, notCalled, { initial: 100, final: 110 })).map(({ title }) => title)
+    expect(titles.slice(0, 2)).toEqual(['Reviews 1–5 of 6, months 12–60', 'Review 6 of 6, month 72'])
+    expect(explainRedemption(product, redemptionOutcome(product, [90, 105, 90, 90, 90, 90], { initial: 100, final: 110 }))).toMatch(/^The level was 105 on review 2 of 6,/)
+  })
+
+  it('counts seven when the final review calls too', () => {
+    const product = stated(true)
+    const titles = redemptionSteps(product, redemptionOutcome(product, notCalled, { initial: 100, final: 90 })).map(({ title }) => title)
+    expect(titles.slice(0, 2)).toEqual(['Reviews 1–6 of 7, months 12–72', 'Review 7 of 7, month 84'])
   })
 })
