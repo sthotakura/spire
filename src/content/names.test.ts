@@ -359,11 +359,18 @@ describe('names for a call and a coupon', () => {
   })
 
   it('calls a note with a contingent coupon a contingent coupon note, and says when it has memory', () => {
-    expect(namesWith({ participations: [down(1)] }, { coupon })).toEqual(['Contingent coupon note'])
+    expect(namesWith({ participations: [down(1)] }, { coupon })).toEqual(['Contingent coupon note', 'Coupon barrier note'])
     const [plain] = marketingNames(withTerms({}, { coupon }))
     expect(plain.reason).not.toContain('With memory')
     const [remembered] = marketingNames(withTerms({}, { coupon: { ...coupon!, memory: true } }))
     expect(remembered.reason).toContain('With memory')
+  })
+
+  it('names the coupon barrier beside the contingent coupon, under the issuer title, and states its level', () => {
+    const barrierName = marketingNames(withTerms({}, { coupon })).find(({ name }) => name === 'Coupon barrier note')!
+    expect(barrierName.vocabulary).toBe('Issuer title')
+    expect(barrierName.concepts).toEqual(['coupon'])
+    expect(barrierName.reason).toContain('the coupon barrier, 70% of the initial level')
   })
 
   it('does not add the maturity caveat to the names for the call and the coupon', () => {
@@ -372,8 +379,8 @@ describe('names for a call and a coupon', () => {
 
   it('calls an unprotected autocall with a coupon and a downside barrier, and no upside, an Express certificate', () => {
     const names = marketingNames(withTerms({ participations: [barrierDown] }, { redemption: autocall, coupon }))
-    expect(names.map(({ name }) => name)).toEqual(['Autocallable note', 'Contingent coupon note', 'Express certificate'])
-    expect(names[2].concepts).toEqual(['redemption'])
+    expect(names.map(({ name }) => name)).toEqual(['Autocallable note', 'Contingent coupon note', 'Coupon barrier note', 'Express certificate'])
+    expect(names[3].concepts).toEqual(['redemption'])
   })
 
   it('gives no Express name without the autocall, the coupon or the barrier, with a buffer, upside or protection', () => {
@@ -525,7 +532,7 @@ describe('marketing names for a barrier on downside participation', () => {
   it('gives no such name to a capped, protected or buffered note, or one with a coupon, a call or a digital return', () => {
     expect(names(barriered({ cap: 0.2 }))).toEqual(['Capped participation'])
     expect(names(barriered({ protection: 0.9 }))).toEqual(['Partially principal-protected note'])
-    expect(names({ ...barriered(), coupon: { schedule: { frequency: 'quarterly' }, rate: 0.08, barrier: 0.7, memory: false }, term: { months: 36 } })).toEqual(['Contingent coupon note'])
+    expect(names({ ...barriered(), coupon: { schedule: { frequency: 'quarterly' }, rate: 0.08, barrier: 0.7, memory: false }, term: { months: 36 } })).toEqual(['Contingent coupon note', 'Coupon barrier note'])
     expect(names({ ...barriered(), redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { frequency: 'annual' }, trigger: 1, callAmount: 0.1 }] } })).toEqual(['Autocallable note'])
     expect(names({ ...barriered(), payoff: { ...barriered().payoff, digitalReturn: { amount: 0.2, barrier: { level: 0.9, observation: 'final' } } } })).toEqual(['Digital return note'])
   })

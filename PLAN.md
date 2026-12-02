@@ -675,6 +675,14 @@ A Start over button, an icon (↺) at the right of the Structure heading, takes 
 - **An icon, like Copy JSON.** Its name is in `aria-label` and `title`. A tooltip does not show on a phone, but there the popover itself says what the button does before anything is lost; only an unchanged model starts over without asking.
 - **Checked in a browser** (no component tests exist): the page after Start over has the same text as a fresh load, from a sample and after a visit to the book; opening and closing the popover leaves every element where it was; each way of closing it keeps the model; it fits at phone width; terms still survive a visit to the book; and repeated resets leave one builder listening on the document.
 
+## 58. Name the coupon barrier
+
+A Coupon barrier note chip beside Contingent coupon note, under the same rule, since in the model a coupon is contingent exactly when it has a barrier. The source is RBC's Auto-Callable Contingent Coupon Barrier Notes (CUSIP 78012KWE3, 2016), where "Barrier" is always the coupon's and the level on principal is the Trigger Level. Only that part of the title is shown: still no combined name.
+
+- **Names.** Vocabulary `Issuer title`; the reason states the coupon barrier as a percentage of the initial level, and the chip highlights the coupon. Rules and source in [docs/call-and-coupon-names.md](docs/call-and-coupon-names.md) and [docs/marketing-names.md](docs/marketing-names.md).
+- **Book.** A sentence in chapter 1's paragraph on marketing names.
+- **Not done:** the RBC note as a sample; the document read is preliminary, with a range for the coupon rate.
+
 ## Later direction: a composable form
 
 Eventually the outline should become a composable form, where the reader builds a note by dragging concepts into place. The model already suits this: the note is composed from small named parts rather than one universal object, the outline has the same shape as the Structure JSON, and each concept has its own row, colour and highlights. The form would be another way to edit the same tree. It is worth building once there are enough concepts to arrange; it is not planned yet.

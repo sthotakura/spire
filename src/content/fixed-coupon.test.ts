@@ -92,10 +92,11 @@ describe('a fixed coupon in the chart labels', () => {
 })
 
 describe('the names of a note with a fixed coupon', () => {
-  it('gives no contingent coupon name, no Express certificate, and keeps the autocall and Yield Enhancement', () => {
+  it('gives no contingent coupon or coupon barrier name, no Express certificate, and keeps the autocall and Yield Enhancement', () => {
     const names = marketingNames(product()).map(({ name }) => name)
     expect(names).toContain('Autocallable note')
     expect(names).not.toContain('Contingent coupon note')
+    expect(names).not.toContain('Coupon barrier note')
     expect(names).not.toContain('Express certificate')
     expect(productCategory(product())).toBe('Yield Enhancement')
   })

@@ -399,6 +399,14 @@ function callAndCouponNames(note: Product): MarketingName[] {
       reason: `A coupon is paid on each coupon review where the underlier is at or above the coupon barrier, and missed below it.${coupon.memory ? ' With memory, a missed coupon is paid later, with the next coupon that meets the barrier.' : ''} US offering documents call it contingent interest, contingent income or a contingent coupon; the Swiss taxonomy calls it a conditional coupon.`,
       concepts: ['coupon'],
     })
+    // The same coupon under the part of an issuer's title that names it: RBC's Auto-Callable Contingent Coupon Barrier Notes, where
+    // "Barrier" is always the coupon's and the level on principal is the Trigger Level. No combined name, so only that part is shown.
+    names.push({
+      name: 'Coupon barrier note',
+      vocabulary: 'Issuer title',
+      reason: `A coupon is paid only on a coupon review where the underlier is at or above the coupon barrier, ${percentText(coupon.barrier)} of the initial level. Some issuers put the coupon barrier in the title, beside the call and the contingent coupon.`,
+      concepts: ['coupon'],
+    })
   }
 
   // The Swiss Express-Barrier-Certificate: coupons in place of upside, an autocall, and a barrier below which the holder bears the fall.

@@ -66,7 +66,8 @@ underlier, so a call or a coupon rules them out. Names that describe the
 payment at maturity, such as “buffered note”, still apply, and their reason
 says that a call can end the product earlier or that a coupon is paid as well.
 The call and the coupon have names of their own: “autocallable note”,
-“callable note” and “contingent coupon note”. A note that shares a rise at more
+“callable note” and “contingent coupon note”. One issuer puts the coupon’s
+threshold in its title, so a contingent coupon is also a “coupon barrier note”. A note that shares a rise at more
 than 100% is a “leveraged participation note”, a name that describes only the
 upside. It is also sold under issuers’ own titles: “PLUS”, “accelerated return
 note” and “return enhanced note”, whose filings lose principal one for one on a
