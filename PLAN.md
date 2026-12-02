@@ -656,6 +656,14 @@ An autocall whose call dates are listed one by one, such as a single call a year
 - **Book.** A section on calls on stated months in chapter 19, the trigger step in percentage points, the JSON in chapter 18.
 - **Not done:** stated months for the issuer call or the holder put, a bounded recurring schedule, and calendar dates.
 
+## 56. Add a sample with a coupon barrier below the buffer
+
+A contingent coupon whose barrier is below the downside level, so that a final level between the two pays the last coupon beside a loss. Every earlier coupon sample put the coupon barrier at or above the downside level. The model already holds it, so this adds no term.
+
+- **Sample.** Autocallable contingent coupon note with a coupon barrier below the buffer, from the Citigroup note on a futures volatility-targeted index due 2031: 60 monthly coupons of 1.1667% at 70% with memory, a call at 100% in months 6 to 59, and a 15% buffer at a rate of 1. Tests check the filing's Examples 3 to 6 and the 60 coupons paid on a path between 70% and 85%.
+- **Book.** A section in chapter 20 with a table of payments at maturity across both levels, what the band means for the path, and a chart drawn from the app.
+- **Not done:** the index's volatility target and decrement, which bear on value and not on the terms, and the issuer's early redemption after a material modification event.
+
 ## Later direction: a composable form
 
 Eventually the outline should become a composable form, where the reader builds a note by dragging concepts into place. The model already suits this: the note is composed from small named parts rather than one universal object, the outline has the same shape as the Structure JSON, and each concept has its own row, colour and highlights. The form would be another way to edit the same tree. It is worth building once there are enough concepts to arrange; it is not planned yet.

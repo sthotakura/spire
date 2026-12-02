@@ -134,6 +134,36 @@ describe('the quarterly autocallable contingent coupon note without memory', () 
   })
 })
 
+// The Citigroup note due 2031, as published: 60 monthly coupon reviews at 70% with memory, call reviews in months 6 to 59, and an 85%
+// buffer threshold, on the filing's hypothetical initial level of 100. These read the sample itself and the filing's Examples 3 to 6.
+describe('the autocallable contingent coupon note with a coupon barrier below the buffer', () => {
+  const { product } = sampleBySlug('autocallable-contingent-coupon-note-with-a-coupon-barrier-below-the-buffer')!
+  // Each review between the coupon barrier and the trigger, so every coupon is paid on its own date and the note is never called.
+  const uncalled = Array.from({ length: 59 }, () => 80)
+
+  it('tests a coupon on months 1 to 60, and a call on months 6 to 59 only', () => {
+    const outcome = redemptionOutcome(product, uncalled, { initial: 100, final: 100 })
+    expect(outcome.coupons.map(({ month }) => month)).toEqual(Array.from({ length: 60 }, (_, index) => index + 1))
+    expect(outcome.tests.map(({ month }) => month)).toEqual(Array.from({ length: 54 }, (_, index) => index + 6))
+  })
+
+  it.each([[110, 1011.667], [78, 941.667], [20, 350]])('pays the filing\'s amount at maturity at a final level of %s: %s', (final, payment) => {
+    expect(redemptionOutcome(product, uncalled, { initial: 100, final }).payment).toBeCloseTo(payment, 3)
+  })
+
+  it('pays principal, the coupon and one remembered coupon, 1,023.334, when called in month 6 after missing month 5', () => {
+    const outcome = redemptionOutcome(product, [80, 80, 80, 80, 45, 110, ...uncalled.slice(6)], { initial: 100, final: 100 })
+    expect(outcome).toMatchObject({ calledAtReview: 1, months: 6 })
+    expect(outcome.payment).toBeCloseTo(1023.334, 3)
+  })
+
+  it('pays all 60 coupons, 700.02, and a loss at maturity when every level is between 70% and 85%', () => {
+    const outcome = redemptionOutcome(product, Array.from({ length: 59 }, () => 75), { initial: 100, final: 78 })
+    expect(outcome.coupons.reduce((sum, { paid }) => sum + paid, 0)).toBeCloseTo(700.02, 6)
+    expect(outcome.payment).toBeCloseTo(941.667, 3)
+  })
+})
+
 // The Citigroup Global Markets Funding Luxembourg notes, CGMFL213839: a five-year tracker the holder may put. The pricing supplement's
 // Schedule 1 pays CA × Max[0, 1 + Index(t) × (1 − 0.80%) ÷ Strike Level − 1], with Strike Level = Index(0) × (1 + 0.80%), at maturity and
 // on a put alike. These read the sample itself, and the worked examples of docs/holder-put.md.

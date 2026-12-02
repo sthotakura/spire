@@ -69,7 +69,7 @@ In the public notes read for this chapter a call pays principal and the coupon a
 
 If the product is not called, the last review pays the maturity payoff with its coupon: a contingent coupon if the final level is at or above the coupon barrier, a fixed coupon whatever the final level.
 
-The coupon barrier is its own level, apart from the trigger and from the downside barrier or buffer of the payoff. In the 70% note the coupon barrier and the downside barrier are both 70%. In the 50% note the downside barrier is lower, at 40%, so a final level between 40% and 50% repays principal and pays no coupon.
+The coupon barrier is its own level, apart from the trigger and from the downside barrier or buffer of the payoff. In the 70% note the coupon barrier and the downside barrier are both 70%. In the 50% note the downside barrier is lower, at 40%, so a final level between 40% and 50% repays principal and pays no coupon. The order can also run the other way: a coupon barrier below the downside level leaves a band where the last review pays its coupon beside a loss, as the next section's buffered note shows.
 
 ## Worked example: a contingent coupon
 
@@ -133,6 +133,23 @@ The payoff chart draws what the product pays at the end of its term, if no earli
 When the coupon barrier equals the downside barrier, the two steps are at the same level and add up. With quarterly reviews over a year, an 11.50% coupon (28.75 a review) and both barriers at 70%, a final level just below 70 pays 699.90 and a final level of 70 pays 1,028.75, as the 70% note's table of payments shows.
 
 ![A note with 100% downside participation, a 70% downside barrier and an 11.5% contingent coupon at a 70% barrier: below 70% the payment follows the fall, and at 70% it jumps to principal plus the last coupon](charts/contingent-coupon.svg)
+
+When the coupon barrier is below the downside level, the two steps part, and between them the last coupon is paid beside a loss. A five-year note with monthly reviews pays 1.1667% of principal, 11.667, on each review at or above 70%, with memory, and has a 15% buffer at a rate of 1, so its buffer threshold is 85%. Not called, with the earlier coupons paid:
+
+| Final level | Payoff | Last coupon | Paid at the end |
+| ---: | ---: | ---: | ---: |
+| 110 | 1,000 | 11.667 | 1,011.667 |
+| 85 | 1,000 | 11.667 | 1,011.667 |
+| 78 | 1,000 + 1,000 × (−22% + 15%) = 930 | 11.667 | 941.667 |
+| 70 | 1,000 + 1,000 × (−30% + 15%) = 850 | 11.667 | 861.667 |
+| 69.99 | 849.90 | 0 | 849.90 |
+| 20 | 1,000 + 1,000 × (−80% + 15%) = 350 | 0 | 350 |
+
+From 85 down to 70 the payoff loses 1% of principal for each 1% of fall past the buffer while the last coupon is still paid, and below 70 the coupon stops too. The line bends at the buffer threshold and steps down by one coupon at the coupon barrier.
+
+The band says more about the path than about the end. Each coupon reads its own review, so a level that stays between 70% and 85% for all five years without reaching the trigger pays all 60 coupons, 700.02 in all, the last with a payoff of 930 at a final level of 78. Over the term that is 1,630.02 for 1,000, though the payoff alone has lost 70. A level below 70% on a review pays no coupon there, and with memory it is paid later only if a later review is at or above 70%; a final level below 85% costs principal whatever the coupons were. The table shows contractual payments under these levels, not what the note is worth or how likely any path is.
+
+![The buffered note with a coupon barrier below the buffer: 100% downside participation past a 15% buffer and a 14% contingent coupon paid monthly at a 70% barrier; the line bends at 85% and steps down by the last coupon at 70%](charts/coupon-barrier-below-buffer.svg)
 
 A fixed coupon has no barrier, so the last coupon is added at every final level. The line keeps the shape of the payoff and sits one coupon higher.
 
@@ -210,6 +227,12 @@ modelled on, on synthetic indices:
   but not a call. The coupon barrier and the downside barrier are both 60%: at
   maturity, a final level at 60% pays 1,038.25, principal and the last coupon,
   and one just below it pays just under 600.
+- [Autocallable contingent coupon note with a coupon barrier below the buffer](https://sthotakura.github.io/spire/?example=autocallable-contingent-coupon-note-with-a-coupon-barrier-below-the-buffer):
+  five years of monthly reviews, a coupon of 1.1667% a month (about 14% a
+  year) at a 70% barrier with memory, a call at 100% in months 6 to 59, and a
+  15% buffer at a rate of 1. Month 60 is a coupon review but not a call. The
+  coupon barrier is below the 85% buffer threshold: at maturity, a final level
+  of 78 pays 941.667, a loss with the last coupon, and one of 20 pays 350.
 - [Worst-of fixed coupon autocallable note](https://sthotakura.github.io/spire/?example=worst-of-fixed-coupon-autocallable-note):
   a fixed coupon of 11.72% a year paid every quarter for 18 months on the worst
   of three indices, a call from month 6 at 95% stepping down 5% a review to

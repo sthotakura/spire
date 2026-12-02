@@ -239,6 +239,19 @@ export const sampleGroups: SampleGroup[] = [
           coupon: { schedule: { frequency: 'quarterly' }, rate: 0.153, barrier: 0.6, memory: false },
         }),
       },
+      // The filing's coupon barrier, 70%, is below its buffer threshold, 85%, so a final level between them pays the last coupon beside a
+      // loss. Its call dates are its valuation dates from month 6 to month 59, so month 60 is not a call. Its coupon is 1.1667% a month,
+      // which this takes as 12 × 1.1667% a year, so that its examples are paid to the cent.
+      {
+        slug: 'autocallable-contingent-coupon-note-with-a-coupon-barrier-below-the-buffer',
+        name: 'Autocallable contingent coupon note with a coupon barrier below the buffer',
+        source: { title: 'Citigroup Global Markets Holdings autocallable contingent coupon equity linked securities on a futures volatility-targeted index, due 2031', url: 'https://www.sec.gov/Archives/edgar/data/200245/000191870426037010/form424b2.htm', note: 'The filing is a preliminary pricing supplement. Its underlier is an index of equity futures that targets a volatility of 40% and deducts 6% a year, shown here as a synthetic strategy index. Its coupon is 1.1667% a month, about 14% a year.' },
+        product: product(60, { participations: [{ direction: 'downside', buffer: 0.15, rate: 1 }] }, {
+          redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { frequency: 'monthly' }, trigger: 1, firstReviewMonth: 6, triggerStep: 0, callAmount: 0, callAmountBasis: 'flat', callOnFinalReview: false }] },
+          coupon: { schedule: { frequency: 'monthly' }, rate: 0.140004, barrier: 0.7, memory: true },
+          underlier: { kind: 'single', components: [{ asset: { kind: 'strategy-index', name: 'Synthetic Strategy Index' } }], determination: { initial: { kind: 'given', level: 100 }, final: { kind: 'final-date' } } },
+        }),
+      },
       // The filing has one call date, about a year after the strike date, and none after it, so the call is reviewed on one stated month.
       // Its "threshold level" pays principal at or above 75% and loses one for one below it: a barrier.
       {
