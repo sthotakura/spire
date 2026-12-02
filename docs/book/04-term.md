@@ -27,7 +27,7 @@ calculation assumes principal at the start and one payment at the end, with
 no intervening cash flows, fees, or taxes. It does not predict what the product
 will pay or establish an issuer's quoted yield convention. A product that pays
 on several dates uses the same idea for each payment, as
-[Coupons](20-coupons.md) explains.
+[Coupons](17-coupons.md) explains.
 
 ## Scope
 

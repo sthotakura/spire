@@ -84,4 +84,4 @@ Rounding down to whole shares, with cash for the fraction at the final level; an
 
 ## Related concepts
 
-[Buffer](11-buffer.md) and [Barrier](12-barrier.md) decide when the holder bears a fall. [Underliers](05-underliers.md) explains the worst-of basket. [Coupons](20-coupons.md) explains the fixed coupon. [Structured products](01-what-is-a-structured-product.md) explains the names.
+[Buffer](11-buffer.md) and [Barrier](12-barrier.md) decide when the holder bears a fall. [Underliers](05-underliers.md) explains the worst-of basket. [Coupons](17-coupons.md) explains the fixed coupon. [Structured products](01-what-is-a-structured-product.md) explains the names.

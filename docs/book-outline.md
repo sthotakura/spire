@@ -30,13 +30,13 @@ remain working research and design records. Reader-facing chapters belong in
 | 13. Absolute return | Draft | [Read chapter](book/13-absolute-return.md) | [Absolute return](absolute-return.md), [Barrier absolute return](barrier-absolute-return.md) |
 | 14. Market-linked deposits | Draft | [Read chapter](book/14-market-linked-deposits.md) | [Deposit](deposit.md) |
 | 15. Combining payoff features | Draft | [Read chapter](book/15-combining-features.md) | [Feature map](feature-map.md) |
-| 16. Worked synthetic examples | Draft | [Read chapter](book/16-worked-examples.md) | [Milestone 1](milestone-1.md) |
-| 17. Payoff diagrams and scenarios | Draft | [Read chapter](book/17-diagrams-and-scenarios.md) | [Payoff chart](payoff-chart.md) |
-| 18. The structure as JSON | Draft | [Read chapter](book/18-structure-as-json.md) | [Underlier model](underlier-model.md) |
-| 19. Reviews and early redemption | Draft | [Read chapter](book/19-reviews-and-early-redemption.md) | [Observation dates](observation-dates.md), [Non-call period](non-call-period.md), [Autocall observation schedule](autocall-observation-schedule.md), [Early redemption rights](early-redemption-rights.md), [Holder put](holder-put.md), [Amortization](amortization.md) |
-| 20. Coupons | Draft | [Read chapter](book/20-coupons.md) | [Fixed coupon](coupon.md), [Contingent coupon](contingent-coupon.md), [Floating coupon](floating-coupon.md), [Cash-flow result](cash-flow-result.md) |
-| 21. Boundaries of the reference | Draft | [Read chapter](book/21-boundaries.md) | [README](../README.md) |
-| 22. Settlement | Draft | [Read chapter](book/22-settlement.md) | [Settlement](settlement.md), [Names for a call and a coupon](call-and-coupon-names.md) |
+| 16. Reviews and early redemption | Draft | [Read chapter](book/16-reviews-and-early-redemption.md) | [Observation dates](observation-dates.md), [Non-call period](non-call-period.md), [Autocall observation schedule](autocall-observation-schedule.md), [Early redemption rights](early-redemption-rights.md), [Holder put](holder-put.md), [Amortization](amortization.md) |
+| 17. Coupons | Draft | [Read chapter](book/17-coupons.md) | [Fixed coupon](coupon.md), [Contingent coupon](contingent-coupon.md), [Floating coupon](floating-coupon.md), [Cash-flow result](cash-flow-result.md) |
+| 18. Settlement | Draft | [Read chapter](book/18-settlement.md) | [Settlement](settlement.md), [Names for a call and a coupon](call-and-coupon-names.md) |
+| 19. Worked synthetic examples | Draft | [Read chapter](book/19-worked-examples.md) | [Milestone 1](milestone-1.md) |
+| 20. Payoff diagrams and scenarios | Draft | [Read chapter](book/20-diagrams-and-scenarios.md) | [Payoff chart](payoff-chart.md) |
+| 21. The structure as JSON | Draft | [Read chapter](book/21-structure-as-json.md) | [Underlier model](underlier-model.md) |
+| 22. Boundaries of the reference | Draft | [Read chapter](book/22-boundaries.md) | [README](../README.md) |
 
 Draft means reader-facing text exists and is available in the book view; it
 does not mean editorial review is complete. Determination and deposits have

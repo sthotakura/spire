@@ -12,7 +12,7 @@ instalments during the term, and nothing is left at maturity.
 
 In this book's synthetic bullet note, there is one payment at scheduled
 maturity and no early call. This example pays no coupons along the way, though
-a bullet note can ([Coupons](20-coupons.md)). The payment
+a bullet note can ([Coupons](17-coupons.md)). The payment
 can be above, at, or below principal, depending on the maturity payoff rules.
 
 For example, a three-year note with principal of 1,000 and 100% upside
@@ -30,7 +30,7 @@ right to redeem under stated terms. These are distinct from bullet redemption.
 Their payment amounts and observation conditions must be read from the contract.
 In SPIRe a call pays principal plus the call amount, and the reviews that can
 call come from the product's review schedule. If no review calls, the note
-reaches its end and pays the maturity payoff. SPIRe models the autocall and the issuer call: [Reviews and early redemption](19-reviews-and-early-redemption.md)
+reaches its end and pays the maturity payoff. SPIRe models the autocall and the issuer call: [Reviews and early redemption](16-reviews-and-early-redemption.md)
 explains the reviews, the trigger, the call amount, a trigger that steps, a call on the final review, and an issuer call, which is the issuer's choice in a scenario.
 It also models amortization, which repays part of the principal on each review
 and ends nothing early, and the same chapter explains it.

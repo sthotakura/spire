@@ -12,7 +12,7 @@ Notes call a non-contingent coupon at a fixed rate a **fixed coupon**. The fixed
 
 A fixed coupon is paid on every coupon review until the product ends, whatever the underlier does. No level is read for it. One public note pays "a quarterly coupon at an annual rate of 11.72%" on each coupon payment date unless it has been redeemed early ([Morgan Stanley Finance LLC, 424B2](https://www.sec.gov/Archives/edgar/data/1666268/000095010319017010/dp117426_424b2-ps2983.htm)). Each coupon is the rate a year times the months between reviews, divided by 12: about 29.30 a quarter on 1,000.
 
-The reference states a fixed coupon with two terms: the **rate**, a share of principal a year, and its **reviews**. It has no coupon barrier and no memory, since no review can miss. On an amortizing note the rate is a share of the principal still outstanding, so the coupon falls as principal is repaid ([Reviews and early redemption](19-reviews-and-early-redemption.md#amortization)).
+The reference states a fixed coupon with two terms: the **rate**, a share of principal a year, and its **reviews**. It has no coupon barrier and no memory, since no review can miss. On an amortizing note the rate is a share of the principal still outstanding, so the coupon falls as principal is repaid ([Reviews and early redemption](16-reviews-and-early-redemption.md#amortization)).
 
 A fixed coupon does not protect principal. In the public fixed coupon notes read for this chapter, the holder receives every coupon and can still lose most of the principal at the end of the term: one pays 536.05 on 1,000, half the principal and its last coupon of 36.05, when the worst of its stocks ends at half its initial level ([Barclays Bank PLC, 424B2](https://www.sec.gov/Archives/edgar/data/312070/000095010326010923/dp250300_424b2-9273ms.htm)). The coupon is high because the holder bears that loss. Both issuers describe each coupon, for tax purposes, as partly interest and partly a premium for an option the holder has in effect sold: the right to hand the holder the fall in the underlier. That is how the issuers characterise the payment, not a price; the reference does not price anything.
 
@@ -65,7 +65,7 @@ A contingent coupon and an autocall test different levels. The call trigger is u
 
 When the two have different reviews, the dates are taken in order of month. A coupon review that falls on the date of a call pays with the call. A call on a date that is not a coupon review pays principal and any call amount, and the coupons tested before it have been paid on their own dates. With a monthly coupon and a quarterly call, a call in month 6 pays the month 6 coupon with it; with a quarterly coupon and a monthly call, a call in month 4 pays no coupon, the month 3 coupon having been paid already.
 
-In the public notes read for this chapter a call pays principal and the coupon and nothing more, so the call amount described in [Reviews and early redemption](19-reviews-and-early-redemption.md) is zero. The reference still allows a call amount beside a coupon, since the two are coherent together.
+In the public notes read for this chapter a call pays principal and the coupon and nothing more, so the call amount described in [Reviews and early redemption](16-reviews-and-early-redemption.md) is zero. The reference still allows a call amount beside a coupon, since the two are coherent together.
 
 If the product is not called, the last review pays the maturity payoff with its coupon: a contingent coupon if the final level is at or above the coupon barrier, a fixed coupon whatever the final level.
 
@@ -192,11 +192,11 @@ The figure also has limits:
 
 ## Underliers and other features
 
-- **A basket** is read as its basket level, as the call is. For a worst-of basket, a contingent coupon is paid only if every asset is at or above the barrier, which is the worst asset at or above it. The note in [Reviews and early redemption](19-reviews-and-early-redemption.md) on two funds pays its coupon this way. A fixed coupon reads no level, on a basket or otherwise.
+- **A basket** is read as its basket level, as the call is. For a worst-of basket, a contingent coupon is paid only if every asset is at or above the barrier, which is the worst asset at or above it. The note in [Reviews and early redemption](16-reviews-and-early-redemption.md) on two funds pays its coupon this way. A fixed coupon reads no level, on a basket or otherwise.
 - **Averaging** is allowed. The last review reads the averaged final level, as the maturity payment does.
 - **A trigger that steps down** below the coupon barrier can call the product on a review that misses its coupon. The reference then pays principal and any call amount, with no coupon on that review, and remembered coupons are lost. No public note read states this case.
 - **A bullet note** with a contingent coupon reads a level on each coupon review and nothing else, and pays the last coupon with its maturity payment. With a fixed coupon it reads no level before the final date.
-- **An issuer call** with a contingent coupon reads a level on each coupon review; the issuer's decision reads none, and neither does a fixed coupon. A call on a coupon review pays principal, any call amount and that review's coupon, as the issuer call notes in [Reviews and early redemption](19-reviews-and-early-redemption.md) do.
+- **An issuer call** with a contingent coupon reads a level on each coupon review; the issuer's decision reads none, and neither does a fixed coupon. A call on a coupon review pays principal, any call amount and that review's coupon, as the issuer call notes in [Reviews and early redemption](16-reviews-and-early-redemption.md) do.
 - **Lookback** is allowed, on the assumption that the lookback period ends before the first coupon review, as with an autocall. The coupon barrier is then a share of the lookback level.
 - **A barrier observed on every close** is not available with a contingent coupon, for the reason it is not with an autocall: the levels on the coupon reviews are closes that the one lowest or highest close a scenario states would have to agree with. A fixed coupon reads no level, so a bullet note with one can have such a barrier. No public note with the combination was read; the two parts are each defined, and the coupon is paid whatever the closes do.
 
@@ -247,7 +247,7 @@ modelled on, on synthetic indices:
   quarter is set in the review table.
 - [Callable contingent coupon note](https://sthotakura.github.io/spire/?example=callable-contingent-coupon-note): a
   coupon reviewed monthly on a note the issuer may call quarterly, as described
-  in [Reviews and early redemption](19-reviews-and-early-redemption.md).
+  in [Reviews and early redemption](16-reviews-and-early-redemption.md).
 
 ## Assumptions and sources
 
@@ -260,7 +260,7 @@ modelled on, on synthetic indices:
 
 ## What is not modelled
 
-A floating rate on a contingent coupon, a fixed rate for an initial period followed by a floating one, interest counted on actual days (Actual/360), a coupon without a floor, a fixed and a contingent coupon on one product, a coupon barrier that steps, a coupon barrier set differently for each asset, and payment dates. A coupon is always paid in cash, even on a product that delivers shares at the end of its term ([Settlement](22-settlement.md)).
+A floating rate on a contingent coupon, a fixed rate for an initial period followed by a floating one, interest counted on actual days (Actual/360), a coupon without a floor, a fixed and a contingent coupon on one product, a coupon barrier that steps, a coupon barrier set differently for each asset, and payment dates. A coupon is always paid in cash, even on a product that delivers shares at the end of its term ([Settlement](18-settlement.md)).
 
 ## Related concepts
 

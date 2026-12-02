@@ -59,16 +59,16 @@ point is the fixed return just beyond it. If a barrier is observed on every
 close, a dashed flat line at the fixed return shows the payment had a close gone
 beyond a barrier earlier.
 
-With a [coupon](20-coupons.md), the chart shows the payment at the end of the
+![Absolute return in both directions between barriers at 80% and 125%, with a 2% conditional return, at a final level of 110](charts/barrier-absolute-return.svg)
+
+## A product with reviews
+
+For a product with an autocall, the chart still plots payment against the final level, which is what the product pays if no earlier review called it. Reviews are shown in a table beside the calculation, not on the chart. When the last review is also a call, the line jumps at its trigger to principal plus the call amount, so an upside participation with a high trigger draws as a shark fin. [Reviews and early redemption](16-reviews-and-early-redemption.md) explains both.
+
+With a [coupon](17-coupons.md), the chart shows the payment at the end of the
 term, which includes the last review's coupon when the final level is at or
 above the coupon barrier. A fixed coupon has no barrier: the last coupon is
 added at every level, so the line moves up by one coupon.
-
-![Absolute return in both directions between barriers at 80% and 125%, with a 2% conditional return, at a final level of 110](charts/barrier-absolute-return.svg)
-
-## A product that can be called
-
-For a product with an autocall, the chart still plots payment against the final level, which is what the product pays if no earlier review called it. Reviews are shown in a table beside the calculation, not on the chart. When the last review is also a call, the line jumps at its trigger to principal plus the call amount, so an upside participation with a high trigger draws as a shark fin. [Reviews and early redemption](19-reviews-and-early-redemption.md) explains both.
 
 An amortizing note has no payoff chart. None of its payments reads the final
 level, so the line would be flat; the payments table shows each instalment

@@ -13,10 +13,10 @@ SPIRe describes a product as several separate concepts:
 
 - **Wrapper:** the contractual form, such as a note or deposit.
 - **Redemption:** when the product ends, and whether it pays the maturity payoff or a call amount, or repays principal in instalments.
-- **Coupon:** any payment made on reviews during the term, fixed or contingent.
 - **Term:** the scheduled length of the product, as a duration.
 - **Underlier:** what the product reads, and how its change is determined.
 - **Payoff:** the rules that turn that change into the contractual maturity payment.
+- **Coupon:** any payment made on reviews during the term, fixed or contingent.
 - **Settlement:** whether the product pays in cash or delivers shares of the underlier.
 
 Keeping these parts separate matters. A note can have bullet redemption and be
@@ -90,7 +90,7 @@ a “reverse convertible” when that starts below a
 strike, and a “barrier reverse convertible” when it waits for a barrier. Some
 issuers use these names on notes that pay only cash; this reference shows them only
 where shares are delivered, which the
-[Settlement](22-settlement.md) chapter explains. A strike below the initial level appears here as a
+[Settlement](18-settlement.md) chapter explains. A strike below the initial level appears here as a
 buffer and a rate: a strike of 80% is a 20% buffer at a rate of 1 ÷ 0.8. An unprotected
 autocall that pays contingent coupons instead of a share in a rise, with a
 downside barrier, is what the Swiss taxonomy calls an Express certificate. A note whose downside barrier leaves

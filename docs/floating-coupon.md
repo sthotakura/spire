@@ -4,7 +4,7 @@ Proposed on 26 November 2026, revised on 27 November 2026 after a review, agreed
 
 ## What it means
 
-A coupon has two independent terms: when it is paid, and its rate ([book chapter 20](book/20-coupons.md)). A **floating rate** is not known when the product is issued. For each period it is the level of a **reference rate** over that period, plus a **spread**, a fixed number of percentage points a year that can be negative. A **floor**, or minimum interest rate, stops the coupon rate falling below a level; a **cap**, or maximum interest rate, stops it rising above one. Both apply to the whole coupon rate, the reference rate plus the spread, not to the reference rate alone.
+A coupon has two independent terms: when it is paid, and its rate ([book chapter 17](book/17-coupons.md)). A **floating rate** is not known when the product is issued. For each period it is the level of a **reference rate** over that period, plus a **spread**, a fixed number of percentage points a year that can be negative. A **floor**, or minimum interest rate, stops the coupon rate falling below a level; a **cap**, or maximum interest rate, stops it rising above one. Both apply to the whole coupon rate, the reference rate plus the spread, not to the reference rate alone.
 
 The reference rate in all three notes read is **SOFR**, the Secured Overnight Financing Rate, an overnight rate published each business day. A coupon period is longer than a day, so the notes compound the daily rates over the period into one rate a year, and set it at the end of the period: the coupon is known only shortly before it is paid. Older notes used LIBOR, a rate for a term such as three months that was known at the start of the period; it has been discontinued.
 
