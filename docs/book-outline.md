@@ -26,17 +26,18 @@ remain working research and design records. Reader-facing chapters belong in
 | 9. Principal protection | Draft | [Read chapter](book/09-principal-protection.md) | [Participation and protection](participation-and-protection.md) |
 | 10. Cap | Draft | [Read chapter](book/10-cap.md) | [Absolute return](absolute-return.md), [Upside barrier](upside-barrier.md) |
 | 11. Buffer | Draft | [Read chapter](book/11-buffer.md) | [Buffer](buffer.md) |
-| 12. Barrier | Draft | [Read chapter](book/12-barrier.md) | [Barrier](barrier.md), [Upside barrier](upside-barrier.md), [Daily observation](daily-observation.md), [Digital return](digital-return.md), [Upside participation above a digital return](participation-above-digital.md) |
+| 12. Barrier | Draft | [Read chapter](book/12-barrier.md) | [Barrier](barrier.md), [Upside barrier](upside-barrier.md), [Daily observation](daily-observation.md) |
 | 13. Absolute return | Draft | [Read chapter](book/13-absolute-return.md) | [Absolute return](absolute-return.md), [Barrier absolute return](barrier-absolute-return.md) |
-| 14. Market-linked deposits | Draft | [Read chapter](book/14-market-linked-deposits.md) | [Deposit](deposit.md) |
-| 15. Combining payoff features | Draft | [Read chapter](book/15-combining-features.md) | [Feature map](feature-map.md) |
-| 16. Reviews and early redemption | Draft | [Read chapter](book/16-reviews-and-early-redemption.md) | [Observation dates](observation-dates.md), [Non-call period](non-call-period.md), [Autocall observation schedule](autocall-observation-schedule.md), [Early redemption rights](early-redemption-rights.md), [Holder put](holder-put.md), [Amortization](amortization.md) |
-| 17. Coupons | Draft | [Read chapter](book/17-coupons.md) | [Fixed coupon](coupon.md), [Contingent coupon](contingent-coupon.md), [Floating coupon](floating-coupon.md), [Cash-flow result](cash-flow-result.md) |
-| 18. Settlement | Draft | [Read chapter](book/18-settlement.md) | [Settlement](settlement.md), [Names for a call and a coupon](call-and-coupon-names.md) |
-| 19. Worked synthetic examples | Draft | [Read chapter](book/19-worked-examples.md) | [Milestone 1](milestone-1.md) |
-| 20. Payoff diagrams and scenarios | Draft | [Read chapter](book/20-diagrams-and-scenarios.md) | [Payoff chart](payoff-chart.md) |
-| 21. The structure as JSON | Draft | [Read chapter](book/21-structure-as-json.md) | [Underlier model](underlier-model.md) |
-| 22. Boundaries of the reference | Draft | [Read chapter](book/22-boundaries.md) | [README](../README.md) |
+| 14. Digital return | Draft | [Read chapter](book/14-digital-return.md) | [Digital return](digital-return.md), [Upside participation above a digital return](participation-above-digital.md) |
+| 15. Market-linked deposits | Draft | [Read chapter](book/15-market-linked-deposits.md) | [Deposit](deposit.md) |
+| 16. Combining payoff features | Draft | [Read chapter](book/16-combining-features.md) | [Feature map](feature-map.md) |
+| 17. Reviews and early redemption | Draft | [Read chapter](book/17-reviews-and-early-redemption.md) | [Observation dates](observation-dates.md), [Non-call period](non-call-period.md), [Autocall observation schedule](autocall-observation-schedule.md), [Early redemption rights](early-redemption-rights.md), [Holder put](holder-put.md), [Amortization](amortization.md) |
+| 18. Coupons | Draft | [Read chapter](book/18-coupons.md) | [Fixed coupon](coupon.md), [Contingent coupon](contingent-coupon.md), [Floating coupon](floating-coupon.md), [Cash-flow result](cash-flow-result.md) |
+| 19. Settlement | Draft | [Read chapter](book/19-settlement.md) | [Settlement](settlement.md), [Names for a call and a coupon](call-and-coupon-names.md) |
+| 20. Worked synthetic examples | Draft | [Read chapter](book/20-worked-examples.md) | [Milestone 1](milestone-1.md) |
+| 21. Payoff diagrams and scenarios | Draft | [Read chapter](book/21-diagrams-and-scenarios.md) | [Payoff chart](payoff-chart.md) |
+| 22. The structure as JSON | Draft | [Read chapter](book/22-structure-as-json.md) | [Underlier model](underlier-model.md) |
+| 23. Boundaries of the reference | Draft | [Read chapter](book/23-boundaries.md) | [README](../README.md) |
 
 Draft means reader-facing text exists and is available in the book view; it
 does not mean editorial review is complete. Determination and deposits have

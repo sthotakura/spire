@@ -29,7 +29,7 @@ before any floor. At a 150% downside rate, it reduces principal by 30%, giving
 
 A rise is measured from the initial level. Beside a digital return it can instead
 be measured from the digital return, so the rate applies only to the rise beyond
-that level. The [Barrier chapter](12-barrier.md) compares the two.
+that level. The [Digital return chapter](14-digital-return.md) compares the two.
 
 ## Taking the whole move both ways
 
@@ -48,7 +48,7 @@ In the synthetic model, upside only means a fall leaves principal unchanged.
 Downside only means a rise leaves principal unchanged. Selecting both uses each
 rate in its own direction. A flat return pays principal unless another feature,
 such as the minimum return a deposit can have (see the [Market-linked deposits
-chapter](14-market-linked-deposits.md)), raises the payment.
+chapter](15-market-linked-deposits.md)), raises the payment.
 
 ## Assumptions
 

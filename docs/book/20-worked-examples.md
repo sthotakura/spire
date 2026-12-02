@@ -53,7 +53,7 @@ initial level, a final level of 90 would pay 900 from participation alone, but t
 digital barrier is met, so the payment is at least 1,260. A final level of 70,
 exactly at the barrier, also pays 1,260; 69.9 does not meet it and pays 699. A rise
 to 150 pays 1,500, because participation then pays more than the floor. The
-[Barrier chapter](12-barrier.md) has the full set of levels.
+[Digital return chapter](14-digital-return.md) has the full set of levels.
 
 ## Observe a barrier on every close
 
@@ -104,5 +104,5 @@ A deposit repays principal in full, so these examples use no downside
 participation or protection term. With 100% upside participation and a 30% cap,
 a 60% rise pays 1,300 and a 50% fall pays 1,000. Adding a 5.25% minimum return
 makes a 2% rise pay 1,052.50 instead of 1,020. The
-[Market-linked deposits chapter](14-market-linked-deposits.md) has the full set
+[Market-linked deposits chapter](15-market-linked-deposits.md) has the full set
 of levels.

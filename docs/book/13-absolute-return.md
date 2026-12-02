@@ -124,7 +124,7 @@ terms of the public note it is modelled on:
   the worst of two indices, 125% of a rise, and a 70% downside barrier read on
   the final date with 50% absolute return. A 5% fall pays 1,025.
 - [Dual directional buffered note with an upside payment](https://sthotakura.github.io/spire/?example=dual-directional-buffered-jump-note):
-  a 53% digital return at the initial level beside 100% of a rise, so a rise
+  a 53% [digital return](14-digital-return.md) at the initial level beside 100% of a rise, so a rise
   pays the greater of the two, and a 20% buffer with 100% absolute return. A 20%
   rise pays 1,530, an 80% rise 1,800, a 5% fall 1,050 and a 95% fall 250.
 - [Barrier absolute return note](https://sthotakura.github.io/spire/?example=barrier-absolute-return-note): barriers

@@ -87,7 +87,7 @@ Which review the issuer calls on is not in the structure. It is a scenario, like
 
 A bullet product's `redemption` is `{ "kind": "bullet" }`, with no schedule. Any
 redemption can also state an `adjustmentFactor`, which is 1 when absent: see
-[Redemption behaviour](03-redemption.md). The chapter on [reviews and early redemption](16-reviews-and-early-redemption.md)
+[Redemption behaviour](03-redemption.md). The chapter on [reviews and early redemption](17-reviews-and-early-redemption.md)
 explains the terms.
 
 A coupon is a key of its own, beside the redemption and the payoff, with its own
@@ -112,7 +112,7 @@ term, so it is not in the structure:
 "coupon": { "schedule": { "frequency": "quarterly" }, "rate": { "reference": "Synthetic overnight rate", "spread": 0.0275, "floor": 0 } }
 ```
 
-The chapter on [coupons](17-coupons.md) explains the terms.
+The chapter on [coupons](18-coupons.md) explains the terms.
 
 Amortization is a mechanism of early redemption too, with its own schedule and
 its method, `"level-payment"`. It needs a fixed coupon on the same schedule, and

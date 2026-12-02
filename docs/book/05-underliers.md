@@ -119,7 +119,7 @@ level a scenario states and does not model any of these.
 
 What a fund adds is that its shares can be delivered. A note on an index can only
 pay cash, but a note on a fund can hand over fund shares by the same rule as a
-stock's, as the [Settlement](18-settlement.md) chapter explains. Offering
+stock's, as the [Settlement](19-settlement.md) chapter explains. Offering
 documents treat the two alike: one covers "an underlying common stock or ...
 shares of an exchange traded fund" under one name, and computes the shares
 delivered the same way for either. Where they differ is in what happens to the

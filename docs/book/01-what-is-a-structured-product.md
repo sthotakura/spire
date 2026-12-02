@@ -90,7 +90,7 @@ a “reverse convertible” when that starts below a
 strike, and a “barrier reverse convertible” when it waits for a barrier. Some
 issuers use these names on notes that pay only cash; this reference shows them only
 where shares are delivered, which the
-[Settlement](18-settlement.md) chapter explains. A strike below the initial level appears here as a
+[Settlement](19-settlement.md) chapter explains. A strike below the initial level appears here as a
 buffer and a rate: a strike of 80% is a 20% buffer at a rate of 1 ÷ 0.8. An unprotected
 autocall that pays contingent coupons instead of a share in a rise, with a
 downside barrier, is what the Swiss taxonomy calls an Express certificate. A note whose downside barrier leaves

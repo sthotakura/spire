@@ -1,6 +1,6 @@
 # Digital return
 
-Built, as proposed below except for the departures listed under *As built*. It was the one feature missing to reproduce two public worst-of notes (Citigroup and BMO), which are now samples ([sample-products.md](sample-products.md)). The work is recorded in section 37 of [PLAN.md](../PLAN.md); the reader-facing explanation is a section of the [Barrier chapter](book/12-barrier.md).
+Built, as proposed below except for the departures listed under *As built*. It was the one feature missing to reproduce two public worst-of notes (Citigroup and BMO), which are now samples ([sample-products.md](sample-products.md)). The work is recorded in section 37 of [PLAN.md](../PLAN.md); the reader-facing explanation is the [Digital return chapter](book/14-digital-return.md).
 
 ## Domain meaning
 

@@ -63,9 +63,9 @@ beyond a barrier earlier.
 
 ## A product with reviews
 
-For a product with an autocall, the chart still plots payment against the final level, which is what the product pays if no earlier review called it. Reviews are shown in a table beside the calculation, not on the chart. When the last review is also a call, the line jumps at its trigger to principal plus the call amount, so an upside participation with a high trigger draws as a shark fin. [Reviews and early redemption](16-reviews-and-early-redemption.md) explains both.
+For a product with an autocall, the chart still plots payment against the final level, which is what the product pays if no earlier review called it. Reviews are shown in a table beside the calculation, not on the chart. When the last review is also a call, the line jumps at its trigger to principal plus the call amount, so an upside participation with a high trigger draws as a shark fin. [Reviews and early redemption](17-reviews-and-early-redemption.md) explains both.
 
-With a [coupon](17-coupons.md), the chart shows the payment at the end of the
+With a [coupon](18-coupons.md), the chart shows the payment at the end of the
 term, which includes the last review's coupon when the final level is at or
 above the coupon barrier. A fixed coupon has no barrier: the last coupon is
 added at every level, so the line moves up by one coupon.

@@ -1,6 +1,6 @@
 # Settlement
 
-Agreed and built on 4 November 2026, for stocks. The model calculates what a payment is worth. A term on the product says whether, where the holder bears a fall, that arrives as shares of the underlier. It changes an earlier decision that settlement belongs with issuance. The reader-facing chapter is [book/18-settlement.md](book/18-settlement.md).
+Agreed and built on 4 November 2026, for stocks. The model calculates what a payment is worth. A term on the product says whether, where the holder bears a fall, that arrives as shares of the underlier. It changes an earlier decision that settlement belongs with issuance. The reader-facing chapter is [book/19-settlement.md](book/19-settlement.md).
 
 ## What it means
 
