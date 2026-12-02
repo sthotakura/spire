@@ -639,6 +639,42 @@ describe('issuer titles for a rise shared at more than 100%', () => {
     expect(of('worst-of-dual-directional-barrier-note')).toEqual(['Dual directional trigger PLUS'])
     expect(of('lookback-barrier-note')).toContain('Accelerated barrier note')
     expect(of('dual-directional-buffered-note')).toEqual([])
+    expect(of('dual-directional-buffered-jump-note')).toEqual(['Dual directional buffered Jump securities'])
+  })
+})
+
+// Morgan Stanley's Dual Directional Buffered Jump Securities, No. 19,075: an upside payment of 53% at or above the initial level, the rise
+// one for one, a fall within a 20% buffer paid as a gain at 100%, and one for one past it.
+describe('the Jump title', () => {
+  const name = 'Dual directional buffered Jump securities'
+  const jump = (participations: Participation[] = [{ direction: 'downside', rate: 1, buffer: 0.2, absoluteReturn: { rate: 1 } }, up(1)], payoff: Partial<Product['payoff']> = {}, terms: Partial<Product> = {}): Product =>
+    ({ ...noteWith({}), payoff: { participations, digitalReturn: { amount: 0.53, barrier: { level: 1, observation: 'final' } }, ...payoff }, ...terms })
+  const has = (item: Product) => marketingNames(item).some((each) => each.name === name)
+
+  it('names the filing’s shape, with its upside payment, buffer and absolute return in the reason', () => {
+    const title = marketingNames(jump()).find((each) => each.name === name)!
+    expect(title.vocabulary).toBe('Issuer title')
+    expect(title.reason).toContain('the greater of the rise, one for one, and a fixed return of 53%')
+    expect(title.reason).toContain('A fall within the 20% buffer is paid as a gain, 100% of its size')
+    expect(title.concepts).toEqual(['digital-return', 'upside', 'buffer', 'absolute-return'])
+  })
+
+  it('pays the filing’s examples: 1,530 at +20%, 1,800 at +80%, 1,050 at −5%, 250 at −95%', () => {
+    for (const [final, payment] of [[120, 1530], [180, 1800], [95, 1050], [5, 250]]) expect(paymentBreakdown(jump(), { initial: 100, final }).payment).toBeCloseTo(payment, 9)
+  })
+
+  it('is not given to a leveraged rise, which the filing does not have', () => {
+    expect(has(jump([{ direction: 'downside', rate: 1, buffer: 0.2, absoluteReturn: { rate: 1 } }, up(1.5)]))).toBe(false)
+  })
+
+  it('needs the whole shape: a digital return at the initial level, a buffer with absolute return, and nothing more', () => {
+    expect(has(jump([{ direction: 'downside', rate: 1, buffer: 0.2 }, up(1)]))).toBe(false)
+    expect(has(jump([{ direction: 'downside', rate: 1, barrier: { level: 0.8, observation: 'final' }, absoluteReturn: { rate: 1 } }, up(1)]))).toBe(false)
+    expect(has(jump([{ direction: 'downside', rate: 1, buffer: 0.2, absoluteReturn: { rate: 1 } }]))).toBe(false)
+    expect(has(jump([{ direction: 'downside', rate: 1, buffer: 0.2, absoluteReturn: { rate: 1 } }, { direction: 'upside', rate: 1, cap: 0.6 }]))).toBe(false)
+    expect(has(jump(undefined, { digitalReturn: { amount: 0.53, barrier: { level: 0.9, observation: 'final' } } }))).toBe(false)
+    expect(has(jump(undefined, { principalProtection: 1 }))).toBe(false)
+    expect(has(jump(undefined, {}, { coupon: { schedule: { frequency: 'quarterly' }, rate: 0.05 } }))).toBe(false)
   })
 })
 

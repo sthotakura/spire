@@ -175,6 +175,14 @@ export const sampleGroups: SampleGroup[] = [
           underlier: { ...single(), components: [{ asset: { kind: 'fund', name: 'Synthetic Fund' } }] },
         }),
       },
+      // The filing's upside payment, paid at or above the initial level as the least a rise pays, is a digital return at a 100% barrier
+      // beside a rise shared one for one. Within its 20% buffer a fall is paid as a gain, and past it lost one for one.
+      {
+        slug: 'dual-directional-buffered-jump-note',
+        name: 'Dual directional buffered note with an upside payment',
+        source: { title: 'Morgan Stanley Dual Directional Buffered Jump Securities, No. 19,075', url: 'https://www.morganstanley.com/structuredinvestments/docs/prospectus/prelim/ProspectusRed61781LYB0.pdf', note: 'The filing is a preliminary pricing supplement, and its upside payment was to be set at pricing between 53% and 55%; this takes 53%, as its examples do. Its underlier, an S&P 500 futures excess return index, stands as a synthetic index.' },
+        product: product(60, { participations: [{ direction: 'downside', buffer: 0.2, absoluteReturn: { rate: 1 }, rate: 1 }, { direction: 'upside', rate: 1 }], digitalReturn: { amount: 0.53, barrier: { level: 1, observation: 'final' } } }),
+      },
     ],
   },
   {

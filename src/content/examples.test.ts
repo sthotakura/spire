@@ -134,6 +134,15 @@ describe('the quarterly autocallable contingent coupon note without memory', () 
   })
 })
 
+// Morgan Stanley's Dual Directional Buffered Jump Securities, No. 19,075, at the 53% upside payment of its examples. These read the sample.
+describe('the dual directional buffered note with an upside payment', () => {
+  const { product } = sampleBySlug('dual-directional-buffered-jump-note')!
+
+  it.each([[120, 1530], [180, 1800], [100, 1530], [95, 1050], [80, 1200], [79.99, 999.9], [5, 250], [0, 200]])('at a final level of %s pays %s', (final, payment) => {
+    expect(paymentBreakdown(product, { initial: 100, final }).payment).toBeCloseTo(payment, 9)
+  })
+})
+
 // The Citigroup note due 2031, as published: 60 monthly coupon reviews at 70% with memory, call reviews in months 6 to 59, and an 85%
 // buffer threshold, on the filing's hypothetical initial level of 100. These read the sample itself and the filing's Examples 3 to 6.
 describe('the autocallable contingent coupon note with a coupon barrier below the buffer', () => {

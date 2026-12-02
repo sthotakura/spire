@@ -244,9 +244,33 @@ export function marketingNames(note: Product): MarketingName[] {
     return caveat ? { ...name, reason: `${name.reason} ${caveat}` } : name
   })
   const factorNote = adjustmentFactorNote(note)
-  const rateNames = [...maturityNames, ...leveragedUpsideNames(note)].map((name) =>
+  const rateNames = [...maturityNames, ...leveragedUpsideNames(note), ...jumpNames(note)].map((name) =>
     factorNote && (name.concepts.includes('upside') || name.concepts.includes('downside')) ? { ...name, reason: `${name.reason} ${factorNote}` } : name)
   return [...rateNames, ...callAndCouponNames(note)]
+}
+
+// Morgan Stanley's Jump title, for a fixed return paid at or above the initial level as the least a rise pays, with the rise shared one for
+// one. The one filing read, Dual Directional Buffered Jump Securities No. 19,075, also pays a fall within a buffer as a gain and loses one
+// for one past it, so only that whole shape is named; the filing calls the fixed return an "upside payment". See docs/marketing-names.md.
+function jumpNames(note: Product): MarketingName[] {
+  const { payoff } = note
+  const digital = payoff.digitalReturn
+  const upside = upsideOf(note)
+  const downside = downsideOf(note)
+  if (note.wrapper !== 'note' || note.redemption.kind !== 'bullet' || note.coupon !== undefined || note.settlement === 'delivery') return []
+  if (digital === undefined || digital.barrier.level !== 1 || digital.barrier.observation !== 'final' || !(Number.isFinite(digital.amount) && digital.amount > 0)) return []
+  if (payoff.minimumReturn !== undefined || payoff.barrierAbsoluteReturn !== undefined || (payoff.principalProtection !== undefined && payoff.principalProtection !== 0)) return []
+  if (upside === undefined || upside.rate !== 1 || upside.cap !== undefined || upside.barrier !== undefined || upside.measuredFrom === 'digital-return') return []
+  if (downside === undefined || downside.rate !== 1 || downside.barrier !== undefined || downside.absoluteReturn === undefined || !isRate(downside.absoluteReturn.rate)) return []
+  const { buffer } = downside
+  if (buffer === undefined || !Number.isFinite(buffer) || buffer <= 0 || buffer >= 1) return []
+  const amount = (digital.amount * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })
+  return [{
+    name: 'Dual directional buffered Jump securities',
+    vocabulary: 'Issuer title',
+    reason: `At or above the initial level the payment is principal plus the greater of the rise, one for one, and a fixed return of ${amount}%. A fall within the ${percentText(buffer)} buffer is paid as a gain, ${percentText(downside.absoluteReturn.rate)} of its size, and a larger one costs principal one for one past the buffer. Morgan Stanley uses the title, and calls the fixed return an upside payment.`,
+    concepts: ['digital-return', 'upside', 'buffer', 'absolute-return'],
+  }]
 }
 
 // Issuer titles for a rise shared at more than 100%. The plain titles describe the upside, so they apply whatever the fall does, and a note

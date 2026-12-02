@@ -73,6 +73,9 @@ note” and “return enhanced note”, whose filings lose principal one for one
 fall; “buffered PLUS” and “buffered return enhanced note” with a buffer; “trigger
 PLUS”, “accelerated barrier note” and “enhanced return note” with a barrier. Beside
 a fixed return at a 100% barrier it is a “leveraged market-linked step up note”.
+That fixed return with a rise shared one for one is not leverage: one issuer
+calls it an “upside payment” and titles a note with it, a buffer and absolute
+return on a fall “dual directional buffered Jump securities”.
 With a fall followed one for one, and no protection, buffer or barrier, it is what
 the Swiss taxonomy calls an outperformance certificate. This reference shows that
 name whether or not the rise is capped, since the taxonomy treats a cap as a
