@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
@@ -21,5 +22,6 @@ export default defineConfig({
   plugins: [vue(), productSchema()],
   define: {
     __BUILD_TIMESTAMP__: JSON.stringify(new Date().toISOString()),
+    __BUILD_COMMIT__: JSON.stringify(execSync('git rev-parse HEAD').toString().trim()),
   },
 })

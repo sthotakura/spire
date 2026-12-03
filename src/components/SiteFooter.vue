@@ -5,6 +5,7 @@ const buildTimestamp = new Intl.DateTimeFormat('en-GB', {
   timeStyle: 'short',
   timeZone: 'UTC',
 }).format(new Date(buildTimestampIso))
+const buildCommit = __BUILD_COMMIT__
 </script>
 
 <template>
@@ -12,5 +13,7 @@ const buildTimestamp = new Intl.DateTimeFormat('en-GB', {
     Built by <a href="https://www.linkedin.com/in/sureshthotakura/" target="_blank" rel="noopener noreferrer">Suresh Thotakura</a>
     <span aria-hidden="true">·</span>
     Build: <time :datetime="buildTimestampIso">{{ buildTimestamp }} UTC</time>
+    <span aria-hidden="true">·</span>
+    Commit: <a :href="`https://github.com/sthotakura/spire/commit/${buildCommit}`" target="_blank" rel="noopener noreferrer"><code>{{ buildCommit.slice(0, 7) }}</code></a>
   </footer>
 </template>
