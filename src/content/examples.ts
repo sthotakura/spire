@@ -380,6 +380,41 @@ export const sampleGroups: SampleGroup[] = [
     ],
   },
   {
+    label: 'Range accrual notes',
+    samples: [
+      // The coupon accrues on each day the 10-Year CMT Rate is at or below 5.00%; the share of days in range is a scenario input here,
+      // under a synthetic name. The note reads no underlier, so the synthetic index changes nothing.
+      {
+        slug: 'callable-range-accrual-note',
+        name: 'Callable range accrual note',
+        source: { title: 'JPMorgan Chase Financial callable range accrual notes linked to the 10-Year CMT Rate, due 2046', url: 'https://www.sec.gov/Archives/edgar/data/1665650/000121390026006269/ea0273634-01_424b2.htm', note: 'The note runs 20 years; the reference accepts terms up to 120 months, so this sample runs ten, with the same quarterly coupon and issuer call. Its first year pays a fixed 10.25% a year, and the range accrual starts after it; this accrues from the first quarter. A day is in range when the 10-Year CMT Rate is at or below 5.00%, read on business days, carried over other days and frozen five business days before each payment: the share of each quarter’s days in range is set in the review table. Maturity pays principal. The note reads no underlier, so the synthetic index here changes nothing.' },
+        product: product(120, { participations: [] }, {
+          redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { frequency: 'quarterly' }, firstReviewMonth: 12, callAmount: 0, callAmountBasis: 'flat' }] },
+          coupon: { schedule: { frequency: 'quarterly' }, rate: 0.1025, accrual: { reference: 'Synthetic 10-year rate', upperBound: 0.05 } },
+        }),
+      },
+      // The same 10-Year CMT Rate, accruing on business days within 0.00% to 5.20%; the share of days in range is a scenario input here.
+      {
+        slug: 'callable-range-accrual-note-from-year-three',
+        name: 'Callable range accrual note from year three',
+        source: { title: 'BofA Finance callable range accrual notes linked to the 10-Year CMT Rate, due 2036', url: 'https://www.sec.gov/Archives/edgar/data/70858/000191870426013583/form424b2.htm', note: 'A day is in range when the 10-Year CMT Rate is at or above 0.00% and at or below 5.20%; the share of each quarter’s days in range is set in the review table. The note counts U.S. Government Securities Business Days, not calendar days, and fixes the rate from the third such day before each payment. One passage of the filing gives the upper bound as 5.00%; every other gives 5.20%, which this takes. Maturity pays principal. The note reads no underlier, so the synthetic index here changes nothing.' },
+        product: product(120, { participations: [] }, {
+          redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { frequency: 'quarterly' }, firstReviewMonth: 36, callAmount: 0, callAmountBasis: 'flat' }] },
+          coupon: { schedule: { frequency: 'quarterly' }, rate: 0.088, accrual: { reference: 'Synthetic 10-year rate', upperBound: 0.052, lowerBound: 0 } },
+        }),
+      },
+      // CORRA, an overnight rate, accruing on calendar days within 2.00% to 3.30%; the share of days in range is a scenario input here.
+      {
+        slug: 'range-accrual-note-on-an-overnight-rate',
+        name: 'Range accrual note on an overnight rate',
+        source: { title: 'The Bank of Nova Scotia CORRA linked range accrual deposit notes (CAD), due 2027', url: 'https://www.scotiabank.com/content/dam/scotiabank/canada/en/documents/about/investors-shareholders/funding-programs/CA06418Y6F08.pdf', note: 'Final terms of 18 June 2025, at $100 a note; this takes 1,000. A day is in range when CORRA is at or above 2.00% and at or below 3.30%; the share of each quarter’s days in range is set in the review table. Every calendar day counts, a day that is not a business day takes the rate of the business day before, and each day reads CORRA from two business days earlier. The notes are not insured deposits, so they are a note here. No call; principal is repaid at maturity. The note reads no underlier, so the synthetic index here changes nothing.' },
+        product: product(24, { participations: [] }, {
+          coupon: { schedule: { frequency: 'quarterly' }, rate: 0.039, accrual: { reference: 'Synthetic overnight rate', upperBound: 0.033, lowerBound: 0.02 } },
+        }),
+      },
+    ],
+  },
+  {
     label: 'Puttable notes',
     samples: [
       {

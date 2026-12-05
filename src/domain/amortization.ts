@@ -50,8 +50,8 @@ export function levelPaymentSchedule(principal: number, ratePerPeriod: number, r
 // not amortize, or its terms do not give a schedule.
 export function amortizationSchedule(note: Product): Instalment[] {
   const amortization = amortizationOf(note.redemption)
-  // Amortization needs a fixed rate, so that every instalment is the same amount.
-  const rate = note.coupon === undefined ? undefined : fixedRateOf(note.coupon)
+  // Amortization needs a fixed rate paid in full, so that every instalment is the same amount.
+  const rate = note.coupon === undefined || note.coupon.accrual !== undefined ? undefined : fixedRateOf(note.coupon)
   if (amortization === undefined || rate === undefined) return []
   const reviews = scheduleReviews(note.term, amortization.schedule)
   if (reviews === undefined) return []

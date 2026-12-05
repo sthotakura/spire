@@ -267,6 +267,9 @@ export interface DeterminedLevels {
   // For a floating coupon, the reference rate for the last coupon review, at the end of the term, as a rate a year. The rates for the
   // reviews before it are given to redemptionOutcome, as the levels of the reviews before the last are.
   lastReferenceRate?: number
+  // For a range accrual coupon, the share of the last coupon period's days on which the reference was in range, from 0 to 1. The shares
+  // for the reviews before it are given to redemptionOutcome, as the levels of the reviews before the last are.
+  lastAccrualShare?: number
 }
 
 /**
@@ -613,12 +616,43 @@ export type FixedRate = number
 /** The coupon's rate a year: fixed, the same on every review, or floating, reset on each review from a reference rate. */
 export type CouponRate = FixedRate | FloatingRate
 
+// See docs/range-accrual.md.
+/**
+ * The condition of a range accrual coupon: a day of a coupon period is in range when the reference is at or below the upper bound and,
+ * with a lower bound, at or above that too, and the period pays its coupon in proportion to the share of its days in range. The share for each coupon review is part of a scenario:
+ * which days count, and the level the reference takes on days it is not published, are day counting, which belongs to issuing the note,
+ * not to the product. This reference allows a range accrual only on a coupon at a fixed rate, with no barrier.
+ */
+export interface RangeAccrual {
+  /**
+   * The name of the reference whose level decides which days are in range, such as a Treasury rate, which must not be blank. It is a
+   * label: the share of days in range is given by a scenario, not read from market data.
+   * @pattern \S
+   */
+  reference: string
+  /**
+   * The level, as a rate a year and a fraction, at or below which a day is in range. This reference accepts −5% to 20%; that is a limit
+   * of this reference, not of the product type.
+   * @minimum -0.05
+   * @maximum 0.2
+   */
+  upperBound: number
+  /**
+   * The level, as a rate a year and a fraction, at or above which a day is in range, below the upper bound. Absent, a day is in range
+   * however low the reference is. This reference accepts −5% to 20%; that is a limit of this reference, not of the product type.
+   * @minimum -0.05
+   * @maximum 0.2
+   */
+  lowerBound?: number
+}
+
 // See docs/contingent-coupon.md and docs/coupon.md.
 /**
  * Interest paid on each review of the coupon's own schedule, including those before a call's first review and the last, until the
- * product ends. With a barrier the coupon is contingent: a review pays only when the underlier's level is at or above it. Without one
- * the coupon is fixed: every review pays, whatever the underlier does, and no level is read for it. A product called on a date that is
- * also a coupon review pays that review's coupon with the call, if the review pays one.
+ * product ends. With a barrier the coupon is contingent: a review pays only when the underlier's level is at or above it. With an
+ * accrual it is a range accrual: a review pays in proportion to the days of its period that a reference was in range. With neither the
+ * coupon is non-contingent: every review pays, whatever the underlier does, and no level is read for it. A product called on a date that
+ * is also a coupon review pays that review's coupon with the call, if the review pays one.
  */
 export interface Coupon {
   /**
@@ -647,6 +681,11 @@ export interface Coupon {
    * @default false
    */
   memory?: boolean
+  /**
+   * The range of a range accrual coupon: each review pays principal × rate × the share of its period's days in range × the months
+   * between reviews ÷ 12. Absent for a coupon that pays in full, on every review or on those that meet its barrier.
+   */
+  accrual?: RangeAccrual
 }
 
 /**
@@ -677,8 +716,8 @@ export interface Product {
    */
   redemption: Redemption
   /**
-   * A coupon on each review of its own schedule, with any redemption: fixed, paid on every review, or contingent, paid on a review that
-   * meets its barrier.
+   * A coupon on each review of its own schedule, with any redemption: non-contingent, paid on every review; contingent, paid on a review
+   * that meets its barrier; or a range accrual, paid in proportion to the days of each period in range.
    */
   coupon?: Coupon
   /**
@@ -1021,7 +1060,7 @@ function amortizationIssues(note: Product, amortization: Amortization): ProductI
   if (amortization.method !== 'level-payment') issues.push({ field: 'mechanisms', message: 'Amortization is by level payment.' })
   if (mechanismsOf(note.redemption).length > 1) issues.push({ field: 'mechanisms', message: 'Amortization cannot be combined with an autocall, an issuer call or a holder put in this reference.' })
   const { coupon } = note
-  if (coupon === undefined || coupon.barrier !== undefined || fixedRateOf(coupon) === undefined) issues.push({ field: 'coupon', message: 'Amortization needs a non-contingent coupon at a fixed rate: each instalment pays the coupon on the outstanding principal and repays principal with the rest, as one level amount.' })
+  if (coupon === undefined || coupon.barrier !== undefined || coupon.accrual !== undefined || fixedRateOf(coupon) === undefined) issues.push({ field: 'coupon', message: 'Amortization needs a non-contingent coupon at a fixed rate: each instalment pays the coupon on the outstanding principal and repays principal with the rest, as one level amount.' })
   else if (schedule !== undefined && coupon.schedule?.frequency !== schedule.frequency) issues.push({ field: 'couponSchedule', message: 'Amortization pays its instalments on the coupon reviews, so the coupon needs the same schedule.' })
   const { payoff } = note
   if (payoff.participations.length || payoff.principalProtection !== undefined || payoff.digitalReturn !== undefined || payoff.barrierAbsoluteReturn !== undefined || payoff.minimumReturn !== undefined) {
@@ -1050,6 +1089,7 @@ function couponIssues(note: Product): ProductIssue[] {
     // Floating says how the rate is set and contingent when the coupon is paid, so the two could combine; no note read has both.
     if (coupon.barrier !== undefined) issues.push({ field: 'coupon', message: 'A floating rate is available only on a non-contingent coupon in this reference.' })
   }
+  if (coupon.accrual !== undefined) issues.push(...rangeAccrualIssues(coupon, coupon.accrual))
   if (coupon.barrier === undefined) {
     // A fixed coupon is paid on every review, so none is missed and there is nothing to remember.
     if (coupon.memory) issues.push({ field: 'coupon', message: 'Memory needs a coupon barrier: a fixed coupon is paid on every review, so none is missed.' })
@@ -1060,6 +1100,22 @@ function couponIssues(note: Product): ProductIssue[] {
   // Lookback is allowed on the assumption that the lookback period ends before the first coupon review, as for an autocall.
   const observations = [downsideOf(note)?.barrier, upsideOf(note)?.barrier, payoff.barrierAbsoluteReturn?.lowerBarrier, payoff.barrierAbsoluteReturn?.upperBarrier]
   if (observations.some((barrier) => barrier?.observation === 'daily-close')) issues.push({ field: 'couponSchedule', message: 'A barrier observed on every close cannot be combined with a coupon: the levels on the coupon reviews are closes that the lowest and highest close would have to agree with.' })
+  return issues
+}
+
+// The terms of a range accrual. It is the third way a coupon is paid, so it takes no barrier; and like a floating rate it could combine
+// with one, but no note read has a floating range accrual (docs/range-accrual.md).
+function rangeAccrualIssues(coupon: Coupon, accrual: RangeAccrual): ProductIssue[] {
+  const issues: ProductIssue[] = []
+  if (typeof accrual.reference !== 'string' || !accrual.reference.trim()) issues.push({ field: 'coupon', message: 'A range accrual needs the name of its reference.' })
+  if (!Number.isFinite(accrual.upperBound) || accrual.upperBound < referenceRateLimits.min || accrual.upperBound > referenceRateLimits.max) issues.push({ field: 'coupon', message: 'The upper bound of a range accrual must be between −5% and 20% a year.' })
+  if (accrual.lowerBound !== undefined) {
+    if (!Number.isFinite(accrual.lowerBound) || accrual.lowerBound < referenceRateLimits.min || accrual.lowerBound > referenceRateLimits.max) issues.push({ field: 'coupon', message: 'The lower bound of a range accrual must be between −5% and 20% a year.' })
+    // A range of one level is coherent but no note read has one; equal bounds are most likely a slip.
+    else if (Number.isFinite(accrual.upperBound) && accrual.lowerBound >= accrual.upperBound) issues.push({ field: 'coupon', message: 'The lower bound of a range accrual must be below its upper bound.' })
+  }
+  if (coupon.barrier !== undefined) issues.push({ field: 'coupon', message: 'A range accrual coupon has no barrier: it is paid in proportion to the days in range, not on a review that meets a level.' })
+  if (floatingRateOf(coupon) !== undefined) issues.push({ field: 'coupon', message: 'A range accrual is available only at a fixed rate in this reference.' })
   return issues
 }
 
@@ -1127,10 +1183,21 @@ export function couponRateOn(rate: CouponRate, referenceRate?: number): number {
   return rate.cap === undefined ? floored : Math.min(rate.cap, floored)
 }
 
+// The share of a period's days that a range accrual pays for: the scenario's share for a range accrual, which it needs, from 0 to 1, and
+// 1 for any other coupon, which pays in full. A share outside 0 to 1 is not a share of days, so it is refused here, where every payment
+// reads it, as well as by redemptionOutcome.
+export function accrualShareOn(coupon: Coupon, accrualShare?: number): number {
+  if (coupon.accrual === undefined) return 1
+  if (accrualShare === undefined || !Number.isFinite(accrualShare)) throw new Error('A range accrual needs the share of days in range for the review.')
+  if (accrualShare < 0 || accrualShare > 1) throw new Error('Each share of days in range must be between 0% and 100%.')
+  return accrualShare
+}
+
 // The coupon a review pays, when it meets the barrier or for a non-contingent coupon always, as an amount: principal × the review's rate
-// × the months between coupon reviews ÷ 12. A floating rate needs the review's reference rate.
-export const couponPerReview = (note: Product, referenceRate?: number): number =>
-  note.coupon?.schedule === undefined ? 0 : (note.principalAmount * couponRateOn(note.coupon.rate, referenceRate) * monthsPerReview[note.coupon.schedule.frequency]) / 12
+// × the months between coupon reviews ÷ 12, and for a range accrual × the share of the period's days in range. A floating rate needs the
+// review's reference rate, and a range accrual the review's share.
+export const couponPerReview = (note: Product, referenceRate?: number, accrualShare?: number): number =>
+  note.coupon?.schedule === undefined ? 0 : (note.principalAmount * couponRateOn(note.coupon.rate, referenceRate) * accrualShareOn(note.coupon, accrualShare) * monthsPerReview[note.coupon.schedule.frequency]) / 12
 
 // Scenario limits of this reference on a reference rate: −5% to 20% a year.
 export const referenceRateLimits = { min: -0.05, max: 0.2 }

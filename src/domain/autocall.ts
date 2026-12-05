@@ -19,7 +19,8 @@ export const couponBarrierLevel = (note: Product, initialLevel: number): number 
 // review is a call and the final level is at or above its trigger, principal plus the call amount. With a contingent coupon, a final
 // level at or above the coupon barrier adds the last review's own coupon; coupons remembered from earlier reviews depend on the path, so
 // they are left out. A non-contingent coupon adds the last coupon at every level; a floating one at the last review's reference rate,
-// `levels.lastReferenceRate`. This is the payment the payoff chart draws against the final
+// `levels.lastReferenceRate`, and a range accrual at the last period's share of days in range, `levels.lastAccrualShare`. This is the
+// payment the payoff chart draws against the final
 // level. It equals the maturity payment when the final review is not a call and there is no coupon.
 export function paymentAtEnd(note: Product, levels: DeterminedLevels): number {
   // An amortizing product's last instalment does not depend on the final level.
@@ -28,7 +29,7 @@ export function paymentAtEnd(note: Product, levels: DeterminedLevels): number {
   const autocall = autocallOf(note.redemption)
   const call = finalCallLevel(note, levels.initial)
   const couponBarrier = couponBarrierLevel(note, levels.initial)
-  const coupon = note.coupon !== undefined && (couponBarrier === undefined || levels.final >= couponBarrier) ? couponPerReview(note, levels.lastReferenceRate) : 0
+  const coupon = note.coupon !== undefined && (couponBarrier === undefined || levels.final >= couponBarrier) ? couponPerReview(note, levels.lastReferenceRate, levels.lastAccrualShare) : 0
   if (autocall !== undefined && call !== undefined && levels.final >= call) {
     return note.principalAmount * (1 + callAmountAtReview(autocall, note.term.months)) + coupon
   }
@@ -68,6 +69,8 @@ interface CouponPayment {
   rate: number
   // For a floating rate, the review's reference rate a year, as the scenario gives it.
   referenceRate?: number
+  // For a range accrual, the share of the period's days in range, from 0 to 1, as the scenario gives it.
+  accrualShare?: number
   // What the review pays in coupons, as an amount.
   paid: number
   // With memory, the coupons missed so far and not yet paid, after this review. Zero without memory, since a missed coupon is lost.
@@ -121,7 +124,8 @@ export interface RedemptionOutcome {
   instalments?: Instalment[]
 }
 
-// What the scenario chooses and states beyond the levels: the issuer's call, the holder's put, and a floating coupon's reference rates.
+// What the scenario chooses and states beyond the levels: the issuer's call, the holder's put, a floating coupon's reference rates and a
+// range accrual's shares of days in range.
 export interface ScenarioChoices {
   // The number of the issuer call's review the issuer calls on, or undefined when it does not call.
   issuerCallsOnReview?: number
@@ -130,6 +134,8 @@ export interface ScenarioChoices {
   holderPut?: { review: number; level?: number }
   // The reference rates a year for each coupon review before the last, in order, for a floating coupon.
   referenceRates?: number[]
+  // The share of days in range, from 0 to 1, for each coupon review before the last, in order, for a range accrual coupon.
+  accrualShares?: number[]
 }
 
 // How a product ends in a scenario, and what its coupon pays. `reviewLevels` are the levels of the underlier on each date before the
@@ -159,8 +165,11 @@ export interface ScenarioChoices {
 // A floating coupon's rate on each review comes from its reference rate. `referenceRates` are the reference rates a year for each coupon
 // review before the last, in order, and `levels.lastReferenceRate` the last one's, as the review levels and the final level are. The
 // scenario gives every review's rate, but only those up to the date the product ends are read: a rate after a call changes nothing.
+//
+// A range accrual coupon pays each review in proportion to the share of its period's days in range: `choices.accrualShares` for the
+// reviews before the last and `levels.lastAccrualShare` for the last, read in the same way as the reference rates.
 export function redemptionOutcome(note: Product, reviewLevels: number[], levels: DeterminedLevels, choices: ScenarioChoices = {}): RedemptionOutcome {
-  const { issuerCallsOnReview, holderPut: putChoice, referenceRates } = choices
+  const { issuerCallsOnReview, holderPut: putChoice, referenceRates, accrualShares } = choices
   const errors = validateProduct(note)
   if (errors.length) throw new Error(errors.join(' '))
   const reviews = callReviewCount(note)!
@@ -177,6 +186,7 @@ export function redemptionOutcome(note: Product, reviewLevels: number[], levels:
   if (issuerCallsOnReview !== undefined && issuerCall === undefined) throw new Error('Only an issuer call is called by the issuer.')
   if (putChoice !== undefined && holderPut === undefined) throw new Error('Only a holder put is put by the holder.')
   const allRates = referenceRatesOf(note, referenceRates, levels.lastReferenceRate)
+  const allShares = accrualSharesOf(note, accrualShares, levels.lastAccrualShare)
   // An amortizing product reads no level, so the payoff's levels are not checked, and is not called: it pays its instalments to the end of the term.
   const instalments = amortizationSchedule(note)
   if (instalments.length) {
@@ -232,7 +242,7 @@ export function redemptionOutcome(note: Product, reviewLevels: number[], levels:
   const couponReviews = note.coupon?.barrier === undefined
     ? (note.coupon === undefined ? [] : scheduleReviews(note.term, note.coupon.schedule) ?? []).filter(({ month }) => month <= months)
     : dates.flatMap((date, index) => (date.coupon !== undefined && date.month <= months ? [{ review: date.coupon, month: date.month, level: levelOn(index) }] : []))
-  const coupons = couponTests(note, couponReviews, levels.initial, allRates)
+  const coupons = couponTests(note, couponReviews, levels.initial, allRates, allShares)
   const ending = coupons.find((test) => test.month === months)?.paid ?? 0
   const earlier = coupons.filter((test) => test.month < months && test.paid > 0).map(({ month, paid }): Payment => ({ month, coupon: paid, redemption: 0, amount: paid }))
   const endedBy = called === undefined ? undefined : called === issuerChoice ? 'issuer-call' as const : called === holderChoice ? 'holder-put' as const : 'autocall' as const
@@ -272,10 +282,25 @@ function referenceRatesOf(note: Product, before: number[] | undefined, last: num
   return rates
 }
 
+// Every coupon review's share of days in range, in order, for a range accrual: those before the last and the last. Undefined for any other
+// coupon, which takes none. Each is from 0 to 1.
+function accrualSharesOf(note: Product, before: number[] | undefined, last: number | undefined): number[] | undefined {
+  if (note.coupon?.accrual === undefined) {
+    if (before !== undefined || last !== undefined) throw new Error('Only a range accrual coupon reads shares of days in range.')
+    return undefined
+  }
+  const count = scheduleReviews(note.term, note.coupon.schedule)!.length
+  if (before === undefined || before.length !== count - 1 || last === undefined) throw new Error(`Expected a share of days in range for each of the ${count} coupon reviews.`)
+  const shares = [...before, last]
+  if (shares.some((share) => !Number.isFinite(share) || share < 0 || share > 1)) throw new Error('Each share of days in range must be between 0% and 100%.')
+  return shares
+}
+
 // The coupon on each of its reviews, in order, from its level. A review at or above the barrier pays its coupon and, with memory, every
 // coupon missed before it; a review below it pays nothing, and with memory its coupon is remembered. Every review of a non-contingent
-// coupon pays: a floating one at its own review's rate, from `referenceRates`, numbered as the coupon's reviews.
-function couponTests(note: Product, reviews: Array<{ review: number; month: number; level?: number }>, initialLevel: number, referenceRates?: number[]): CouponTest[] {
+// coupon pays: a floating one at its own review's rate, from `referenceRates`, numbered as the coupon's reviews, and a range accrual in
+// proportion to its review's share of days in range, from `accrualShares`.
+function couponTests(note: Product, reviews: Array<{ review: number; month: number; level?: number }>, initialLevel: number, referenceRates?: number[], accrualShares?: number[]): CouponTest[] {
   const { coupon } = note
   if (coupon === undefined) return []
   const barrierLevel = coupon.barrier === undefined ? undefined : barrierLevelAt(coupon.barrier, initialLevel)
@@ -287,8 +312,9 @@ function couponTests(note: Product, reviews: Array<{ review: number; month: numb
     const coupons = met ? 1 + remembered : 0
     remembered = met ? 0 : coupon.memory ? remembered + 1 : 0
     const referenceRate = referenceRates?.[review - 1]
+    const accrualShare = accrualShares?.[review - 1]
     const rate = couponRateOn(coupon.rate, referenceRate)
-    return { review, month, ...read, met, coupons, rate, ...(referenceRate === undefined ? {} : { referenceRate }), paid: coupons * couponPerReview(note, referenceRate), remembered }
+    return { review, month, ...read, met, coupons, rate, ...(referenceRate === undefined ? {} : { referenceRate }), ...(accrualShare === undefined ? {} : { accrualShare }), paid: coupons * couponPerReview(note, referenceRate, accrualShare), remembered }
   })
 }
 

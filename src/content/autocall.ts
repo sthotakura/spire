@@ -2,7 +2,7 @@ import { annualisedReturnOfPayments, type CouponTest, type RedemptionOutcome, ty
 import { amortizationOf, annualisedReturn, autocallOf, barrierLevelAt, callAmountAtReview, callReviewCount, couponPerReview, firstReviewMonthOf, floatingRateOf, hasNonCallPeriod, holderPutOf, isExplicitSchedule, issuerCallOf, mechanismReviewCount, callsOf, monthsPerReview, reviewCount, reviewDates, scheduleReviews, triggerAtReview, type Autocall, type CallMechanism, type HolderPut, type IssuerCall, type Product, type ReviewDate } from '../domain/note'
 import type { CalculationStep } from './calculation'
 import type { FormulaLine } from './formula'
-import { statedReviewsPhrase } from './summary'
+import { rangePhrase, statedReviewsPhrase } from './summary'
 
 const units = (value: number) => Math.abs(value).toLocaleString('en-US', { maximumFractionDigits: 2 })
 const percent = (fraction: number) => `${(fraction * 100).toFixed(1).replace(/\.0$/, '')}%`
@@ -145,6 +145,21 @@ export function couponFormula(note: Product): FormulaLine[] {
       ],
     }]
   }
+  const { accrual } = note.coupon
+  if (accrual !== undefined) {
+    return [{
+      lead: 'Coupon',
+      segments: [
+        { text: 'On each ' },
+        { text: 'coupon review', concept: 'coupon-schedule' },
+        { text: ' until it ends, pay ' },
+        { text: 'Principal × Rate × Days in range ÷ Days in the period × Months between coupon reviews ÷ 12', concept: 'coupon' },
+        { text: ', whatever the level, where ' },
+        { text: `a day is in range when ${accrual.lowerBound === undefined ? '' : `${ratePercent(accrual.lowerBound)} ≤ `}${accrual.reference.trim() || 'the reference'} ≤ ${ratePercent(accrual.upperBound)}`, concept: 'coupon' },
+        { text: '. A coupon review on the date the product ends pays with it' },
+      ],
+    }]
+  }
   if (note.coupon.barrier === undefined) {
     return [{
       lead: 'Coupon',
@@ -276,9 +291,13 @@ function couponEntries(note: Product, outcome: RedemptionOutcome): Array<{ month
   const { barrier: couponBarrier } = coupon
   // A floating coupon's reviews group only while the reference rate stays the same, so a group is one working repeated: reviews at
   // different reference rates can pay the same coupon at a floor or a cap, and grouped they would all read as the first one's rate.
-  const keyOf = (test: CouponTest) => (test.coupons > 1 ? undefined : test.met ? `paid ${test.referenceRate ?? ''}` : 'missed')
-  // What a non-contingent coupon's step says before its working: fixed, or the review's floating rate and how it came about.
-  const unconditional = (test: CouponTest) => (test.referenceRate === undefined ? 'Fixed' : `Floating at ${floatingRateWorking(note, test)}`)
+  // A range accrual's reviews group in the same way, while the share of days in range stays the same.
+  const keyOf = (test: CouponTest) => (test.coupons > 1 ? undefined : test.met ? `paid ${test.referenceRate ?? ''} ${test.accrualShare ?? ''}` : 'missed')
+  // What a non-contingent coupon's step says before its working: fixed, the review's floating rate and how it came about, or the share
+  // of a range accrual's days in range.
+  const unconditional = (test: CouponTest) => test.accrualShare !== undefined
+    ? `Range accrual, ${ratePercent(test.accrualShare)} of the days in range`
+    : test.referenceRate === undefined ? 'Fixed' : `Floating at ${floatingRateWorking(note, test)}`
   const grouped = (run: CouponTest[]): Omit<CalculationStep, 'n'> => {
     const [first, last] = [run[0], run.at(-1)!]
     const title = `Coupons on reviews ${first.review}–${last.review} of ${count}, months ${first.month}–${last.month}`
@@ -329,11 +348,12 @@ export interface ReviewRow {
 
 // The rows of the review table: each date a level is read on, ending with the last, which reads the final level, and each review of a
 // non-contingent coupon that falls between them, which reads no level and has no place. A product with no date that reads a level has
-// no table, unless its coupon floats: each of its reviews takes a reference rate, so the table lists them, the last at the end of the term.
+// no table, unless its coupon floats or accrues: each of its reviews takes a reference rate or a share of days in range, so the table
+// lists them, the last at the end of the term.
 export function reviewTableRows(note: Product): ReviewRow[] {
   const dates = reviewDates(note)
   const { coupon } = note
-  const floats = coupon !== undefined && floatingRateOf(coupon) !== undefined
+  const floats = coupon !== undefined && (floatingRateOf(coupon) !== undefined || coupon.accrual !== undefined)
   if (!dates.length && !floats) return []
   const read: ReviewRow[] = dates.map((date, index) => (index < dates.length - 1 ? { date, index } : { date, final: true }))
   const months = new Set(dates.map(({ month }) => month))
@@ -374,10 +394,11 @@ export function floatingRateWorking(note: Product, test: CouponTest): string {
 // 9.5833 a review, and 2 × 9.58 is 19.16, not the 19.17 paid. The rate is shown to eight decimals of a percent, every decimal the
 // interface accepts; a finer rate, which only a structure can state, is marked as approximate. The review table and the calculation
 // both show it, so they read the same.
-// A floating coupon is worked out at the review's own rate, from its reference rate.
-function couponWorking(note: Product, test: Pick<CouponTest, 'rate' | 'referenceRate'>, count: number): string {
+// A floating coupon is worked out at the review's own rate, from its reference rate, and a range accrual with its share of days in range.
+function couponWorking(note: Product, test: Pick<CouponTest, 'rate' | 'referenceRate' | 'accrualShare'>, count: number): string {
   if (note.coupon === undefined) return ''
-  return `${count > 1 ? `${count} × ` : ''}${units(note.principalAmount)} × ${ratePercent(test.rate)} × ${monthsPerReview[note.coupon.schedule.frequency]}/12 = ${units(count * couponPerReview(note, test.referenceRate))}`
+  const share = test.accrualShare === undefined ? '' : ` × ${ratePercent(test.accrualShare)}`
+  return `${count > 1 ? `${count} × ` : ''}${units(note.principalAmount)} × ${ratePercent(test.rate)}${share} × ${monthsPerReview[note.coupon.schedule.frequency]}/12 = ${units(count * couponPerReview(note, test.referenceRate, test.accrualShare))}`
 }
 
 // Everything paid over the product's life: the coupons on the reviews before it ended, and the payment on the review it ended on.
@@ -444,6 +465,12 @@ export function explainCoupons(note: Product, outcome: RedemptionOutcome): strin
     const capped = outcome.coupons.filter((test) => test.referenceRate !== undefined && floating.cap !== undefined && test.rate === floating.cap && test.referenceRate + floating.spread > floating.cap).length
     const bounds = [floored ? `the floor held ${floored === 1 ? 'one' : floored} at ${ratePercent(floating.floor)}` : '', capped ? `the cap held ${capped === 1 ? 'one' : capped} at ${ratePercent(floating.cap!)}` : ''].filter(Boolean).join(' and ')
     return `It paid its floating coupon on ${tested === 1 ? 'the one coupon review' : `each of the ${tested} coupon reviews`} it lasted for, whatever the underlier did, each at its own reference rate${bounds ? `; ${bounds}` : ''}: ${units(paid)} in coupons.${total}`
+  }
+  if (coupon.accrual !== undefined) {
+    const full = outcome.coupons.filter((test) => test.accrualShare === 1).length
+    const none = outcome.coupons.filter((test) => test.accrualShare === 0).length
+    const counts = [full ? `${full === tested ? 'every one' : full} paid in full, every day in range` : '', none ? `${none === tested ? 'every one' : none} paid nothing, no day in range` : ''].filter(Boolean).join(', and ')
+    return `It paid its range accrual coupon on ${tested === 1 ? 'the one coupon review' : `each of the ${tested} coupon reviews`} it lasted for, whatever the underlier did, in proportion to the days ${coupon.accrual.reference.trim() || 'the reference'} was ${rangePhrase(coupon.accrual, ratePercent)}${counts ? `; ${counts}` : ''}: ${units(paid)} in coupons.${total}`
   }
   if (coupon.barrier === undefined || first.barrierLevel === undefined) return `It paid its fixed coupon on ${tested === 1 ? 'the one coupon review' : `each of the ${tested} coupon reviews`} it lasted for, whatever the underlier did: ${units(paid)} in coupons.${total}`
   const barrier = units(first.barrierLevel)

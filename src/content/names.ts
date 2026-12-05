@@ -1,5 +1,6 @@
 import { amortizationOf, autocallOf, downsideOf, fixedRateOf, holderPutOf, issuerCallOf, upsideOf, type Product } from '../domain/note'
 import type { ConceptId } from './concepts'
+import { rangePhrase } from './summary'
 
 export interface MarketingName {
   name: string
@@ -26,6 +27,10 @@ export function productCategory(note: Product): ProductCategory | undefined {
   if (protection !== undefined && Number.isFinite(protection) && protection > 0) return 'Capital Protection'
   // An amortizing note reads no underlier: it is fixed-rate debt, which the Swiss taxonomy does not place (docs/amortization.md).
   if (amortizationOf(note.redemption) !== undefined) return undefined
+  // A range accrual reads a reference, not the underlier, so with a payoff that only repays principal nothing reads the underlier: it is
+  // rate-linked debt, which the Swiss taxonomy does not place either (docs/range-accrual.md).
+  const { payoff } = note
+  if (note.coupon?.accrual !== undefined && !payoff.participations.length && payoff.principalProtection === undefined && payoff.digitalReturn === undefined && payoff.barrierAbsoluteReturn === undefined && payoff.minimumReturn === undefined) return undefined
   if (note.wrapper === 'deposit' && isRate(upside)) return 'Capital Protection'
   // A coupon in place of upside, fixed or contingent, as in the Swiss Express and reverse convertible types, with or without a call.
   if (note.wrapper === 'note' && note.coupon !== undefined && upside === undefined) return 'Yield Enhancement'
@@ -47,7 +52,10 @@ function maturityOnlyNote(note: Product, name: string): string {
     const listed = early.length > 2 ? `${early.slice(0, -1).join(', ')} or ${early.at(-1)}` : early.join(' or ')
     parts.push(`The name describes the payment at maturity; ${listed} can end the product earlier.`)
   }
-  if (note.coupon !== undefined) parts.push(note.coupon.barrier === undefined ? `The name does not cover the ${fixedRateOf(note.coupon) === undefined ? 'floating coupon, paid on every coupon review at its reference rate' : 'fixed coupon, paid on every coupon review'}.` : 'The name does not cover the contingent coupon, paid on the reviews that meet its barrier.')
+  if (note.coupon !== undefined) {
+    parts.push(note.coupon.accrual !== undefined ? 'The name does not cover the range accrual coupon, paid on every coupon review in proportion to the days in range.'
+      : note.coupon.barrier === undefined ? `The name does not cover the ${fixedRateOf(note.coupon) === undefined ? 'floating coupon, paid on every coupon review at its reference rate' : 'fixed coupon, paid on every coupon review'}.` : 'The name does not cover the contingent coupon, paid on the reviews that meet its barrier.')
+  }
   if (note.payoff.digitalReturn !== undefined && name !== 'Digital return note') parts.push('The name does not cover the digital return, a fixed return paid as a minimum at or above its barrier.')
   return parts.join(' ')
 }
@@ -409,6 +417,17 @@ function callAndCouponNames(note: Product): MarketingName[] {
     })
   }
 
+  // A range accrual coupon, in the titles of three public notes: JPMorgan's Callable Range Accrual Notes, BofA's 10-Year CMT Rate-Linked
+  // Range Accrual Notes and Scotiabank's Range Accrual Deposit Notes (docs/range-accrual.md).
+  if (coupon?.accrual !== undefined) {
+    names.push({
+      name: 'Range accrual note',
+      vocabulary: 'Issuer title',
+      reason: `The coupon accrues only for the days of each period that ${coupon.accrual.reference.trim() || 'the reference'} is in range, ${rangePhrase(coupon.accrual, percentText)}: a period entirely in range pays the full coupon, and one entirely out of range pays nothing. Issuers put the name in the title of such notes.`,
+      concepts: ['coupon'],
+    })
+  }
+
   // The Swiss Express-Barrier-Certificate: coupons in place of upside, an autocall, and a barrier below which the holder bears the fall.
   // Without a barrier the Swiss type's maturity payment is unverified, so a buffer or no downside feature gets no Express name. Its
   // coupon "depends on conditions", so a fixed coupon gets none either.
@@ -426,9 +445,9 @@ function callAndCouponNames(note: Product): MarketingName[] {
   }
 
   // The Swiss Reverse Convertible (1220) and Barrier Reverse Convertible (1230): a fixed coupon in place of upside, and shares or their
-  // value below a strike. A floating coupon is not the fixed coupon both describe, so it gets neither. Both need delivery: the sources also allow cash, but a name for converting into shares would mislead on a product
+  // value below a strike. A floating or range accrual coupon is not the fixed coupon both describe, so it gets neither. Both need delivery: the sources also allow cash, but a name for converting into shares would mislead on a product
   // this reference states as paying cash. The rules and sources are in docs/call-and-coupon-names.md.
-  if (note.settlement === 'delivery' && coupon !== undefined && coupon.barrier === undefined && fixedRateOf(coupon) !== undefined && unprotected && upsideOf(note) === undefined && note.payoff.barrierAbsoluteReturn === undefined && note.payoff.digitalReturn === undefined && downside !== undefined && downside.absoluteReturn === undefined) {
+  if (note.settlement === 'delivery' && coupon !== undefined && coupon.barrier === undefined && coupon.accrual === undefined && fixedRateOf(coupon) !== undefined && unprotected && upsideOf(note) === undefined && note.payoff.barrierAbsoluteReturn === undefined && note.payoff.digitalReturn === undefined && downside !== undefined && downside.absoluteReturn === undefined) {
     const settled = 'Otherwise it delivers shares of the underlier, worth the payment shown on the final date.'
     const strike = 1 - (downside.buffer ?? 0)
     // A strike below the initial level pays principal × final ÷ strike, which is a buffer at a rate of 1 ÷ strike. The tolerance lets a rate

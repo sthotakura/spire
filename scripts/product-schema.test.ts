@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import Ajv, { type ValidateFunction } from 'ajv'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { productIssues, type Autocall, type CallSchedule, type BarrierAbsoluteReturn, type IssuerCall, type DownsideParticipation, type FloatingRate, type Product, type UpsideParticipation } from '../src/domain/note'
+import { productIssues, type Autocall, type CallSchedule, type BarrierAbsoluteReturn, type IssuerCall, type DownsideParticipation, type FloatingRate, type Product, type RangeAccrual, type UpsideParticipation } from '../src/domain/note'
 import { startingProduct } from '../src/domain/starting-note'
 import { sampleProducts } from '../src/content/examples'
 import { productExamples } from './product-examples'
@@ -62,6 +62,7 @@ const digital = (amount: number, level: number, payoff: Partial<Product['payoff'
 const issuerCallable =(terms: Partial<IssuerCall>): Product => ({ ...base, term: { months: 12 }, redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { frequency: 'monthly' }, callAmount: 0.02, ...terms }] } })
 const callable = (terms: Partial<Autocall>): Product => ({ ...base, term: { months: 12 }, redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { frequency: 'monthly' }, trigger: 1, callAmount: 0.08, ...terms }] } })
 const withCoupon = (terms: { rate?: number; barrier?: number }): Product => ({ ...base, term: { months: 12 }, coupon: { schedule: { frequency: 'quarterly' }, rate: 0.1, barrier: 0.7, ...terms } })
+const withAccrual = (terms: Partial<RangeAccrual>, coupon: { barrier?: number } = {}): Product => ({ ...base, term: { months: 12 }, coupon: { schedule: { frequency: 'quarterly' }, rate: 0.08, accrual: { reference: 'Synthetic 10-year rate', upperBound: 0.05, ...terms }, ...coupon } })
 const withFloating = (terms: Partial<FloatingRate>, coupon: { barrier?: number } = {}): Product => ({ ...base, term: { months: 12 }, coupon: { schedule: { frequency: 'quarterly' }, rate: { reference: 'Synthetic overnight rate', spread: 0.0275, floor: 0, ...terms }, ...coupon } })
 const determined = (determination: Extract<Product['underlier'], { kind: 'single' }>['determination']) => ({ ...base, underlier: { ...(base.underlier as object), determination } }) as Product
 const basket = (levels: number[], names = ['Index A', 'Index B'], weights?: number[]): Product => ({
@@ -169,6 +170,9 @@ describe('product schema', () => {
       ...[[-0.01, false], [0, true], [0.2, true], [0.21, false]].map(([value, ok]): [string, Product, boolean] => [`floating floor ${value}`, withFloating({ floor: value as number }), ok as boolean]),
       ...[[0, true], [0.2, true], [0.21, false]].map(([value, ok]): [string, Product, boolean] => [`floating cap ${value}`, withFloating({ cap: value as number }), ok as boolean]),
       ['a blank reference rate name', withFloating({ reference: ' ' }), false],
+      ...[[-0.051, false], [-0.05, true], [0.2, true], [0.201, false]].map(([value, ok]): [string, Product, boolean] => [`range accrual upper bound ${value}`, withAccrual({ upperBound: value as number }), ok as boolean]),
+      ['a blank range accrual reference name', withAccrual({ reference: ' ' }), false],
+      ...[[-0.051, false], [-0.05, true], [0.02, true], [0.201, false]].map(([value, ok]): [string, Product, boolean] => [`range accrual lower bound ${value}`, withAccrual({ lowerBound: value as number, upperBound: 0.2 }), ok as boolean]),
     ]
 
     it.each(cases)('%s', (_, product, expected) => {
@@ -193,6 +197,9 @@ describe('product schema', () => {
       ['an annual coupon schedule over a term of 18 months', { ...withCoupon({}), term: { months: 18 }, coupon: { schedule: { frequency: 'annual' }, rate: 0.1, barrier: 0.7 } } as Product],
       ['a floating rate with its cap below its floor', withFloating({ floor: 0.03, cap: 0.02 })],
       ['a floating rate on a contingent coupon', withFloating({}, { barrier: 0.7 })],
+      ['a range accrual on a contingent coupon', withAccrual({}, { barrier: 0.7 })],
+      ['a range accrual with its lower bound at its upper bound', withAccrual({ lowerBound: 0.05 })],
+      ['a range accrual at a floating rate', { ...withAccrual({}), coupon: { ...withAccrual({}).coupon!, rate: { reference: 'Synthetic overnight rate', spread: 0, floor: 0 } } } as Product],
       ['memory on a fixed coupon', { ...withCoupon({}), coupon: { schedule: { frequency: 'quarterly' }, rate: 0.1, memory: true } } as Product],
       ['barrier absolute return with lookback', { ...bothWays({}), underlier: determined({ initial: { kind: 'lookback', observationCount: 3 }, final: { kind: 'final-date' } }).underlier } as Product],
     ])('%s', (_, product) => {

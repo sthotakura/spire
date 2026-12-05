@@ -138,7 +138,7 @@ export function lineStages(note: Product, b: PaymentBreakdown, levels: Determine
   }
   if (note.coupon !== undefined) {
     const barrier = couponBarrierLevel(note, levels.initial)
-    const last = couponPerReview(note, levels.lastReferenceRate)
+    const last = couponPerReview(note, levels.lastReferenceRate, levels.lastAccrualShare)
     if (barrier === undefined || levels.final >= barrier) settled += last / principal
     add('Paid at maturity', 'coupon', `Adds the last review’s coupon, ${formatAmount(last)}${barrier === undefined ? '' : `, at or above the coupon barrier, ${formatAmount(barrier)}`}`)
   }
@@ -155,7 +155,7 @@ export function scenarioAside(note: Product, levels: DeterminedLevels, outcome?:
   // put's level it can differ from what the put pays; the aside then says what the line adds.
   if (outcome?.endedBy === 'holder-put' && outcome.put !== undefined) {
     const { level, breakdown } = outcome.put
-    const atLevel = { initial: levels.initial, final: level, lastReferenceRate: levels.lastReferenceRate }
+    const atLevel = { initial: levels.initial, final: level, lastReferenceRate: levels.lastReferenceRate, lastAccrualShare: levels.lastAccrualShare }
     const onLine = paymentAtEnd(note, atLevel)
     const call = finalCallLevel(note, levels.initial)
     const barrier = couponBarrierLevel(note, levels.initial)

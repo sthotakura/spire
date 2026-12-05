@@ -19,10 +19,13 @@ function scenario(note: Product, final: number, review: number, issuerCallsOnRev
   // A floating coupon reads a reference rate on each of its reviews: 4% a year on each here.
   const floats = note.coupon !== undefined && floatingRateOf(note.coupon) !== undefined
   const rates = floats ? Array<number>(scheduleReviews(note.term, note.coupon!.schedule)!.length - 1).fill(0.04) : undefined
-  const levels: DeterminedLevels = { initial, final: finalLevel, ...closes, ...(floats ? { lastReferenceRate: 0.04 } : {}) }
+  // A range accrual reads a share of days in range on each of its reviews: 80% on each here.
+  const accrues = note.coupon?.accrual !== undefined
+  const shares = accrues ? Array<number>(scheduleReviews(note.term, note.coupon!.schedule)!.length - 1).fill(0.8) : undefined
+  const levels: DeterminedLevels = { initial, final: finalLevel, ...closes, ...(floats ? { lastReferenceRate: 0.04 } : {}), ...(accrues ? { lastAccrualShare: 0.8 } : {}) }
   const b = paymentBreakdown(note, levels)
   const reads = reviewDates(note).length > 0 || (issuerCallOf(note.redemption) !== undefined && note.coupon !== undefined)
-  const outcome = note.redemption.kind !== 'bullet' || note.coupon ? redemptionOutcome(note, reads ? reviewDates(note).slice(0, -1).map(() => review * initial / 100) : [], levels, { issuerCallsOnReview, referenceRates: rates }) : undefined
+  const outcome = note.redemption.kind !== 'bullet' || note.coupon ? redemptionOutcome(note, reads ? reviewDates(note).slice(0, -1).map(() => review * initial / 100) : [], levels, { issuerCallsOnReview, referenceRates: rates, accrualShares: shares }) : undefined
   const maturity = calculationSteps(note, b, observed, initialObservations, basket)
   const titles = outcome ? [...redemptionSteps(note, outcome), ...maturity, ...couponClosingSteps(note, outcome)].map(({ title }) => title) : maturity.map(({ title }) => title)
   return { initial, levels, b, outcome, titles, stages: lineStages(note, b, levels) }

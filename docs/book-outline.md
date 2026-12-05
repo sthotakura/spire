@@ -32,7 +32,7 @@ remain working research and design records. Reader-facing chapters belong in
 | 15. Market-linked deposits | Draft | [Read chapter](book/15-market-linked-deposits.md) | [Deposit](deposit.md) |
 | 16. Combining payoff features | Draft | [Read chapter](book/16-combining-features.md) | [Feature map](feature-map.md) |
 | 17. Reviews and early redemption | Draft | [Read chapter](book/17-reviews-and-early-redemption.md) | [Observation dates](observation-dates.md), [Non-call period](non-call-period.md), [Autocall observation schedule](autocall-observation-schedule.md), [Early redemption rights](early-redemption-rights.md), [Holder put](holder-put.md), [Amortization](amortization.md) |
-| 18. Coupons | Draft | [Read chapter](book/18-coupons.md) | [Fixed coupon](coupon.md), [Contingent coupon](contingent-coupon.md), [Floating coupon](floating-coupon.md), [Cash-flow result](cash-flow-result.md) |
+| 18. Coupons | Draft | [Read chapter](book/18-coupons.md) | [Fixed coupon](coupon.md), [Contingent coupon](contingent-coupon.md), [Floating coupon](floating-coupon.md), [Range accrual](range-accrual.md), [Cash-flow result](cash-flow-result.md) |
 | 19. Settlement | Draft | [Read chapter](book/19-settlement.md) | [Settlement](settlement.md), [Names for a call and a coupon](call-and-coupon-names.md) |
 | 20. Worked synthetic examples | Draft | [Read chapter](book/20-worked-examples.md) | [Milestone 1](milestone-1.md) |
 | 21. Payoff diagrams and scenarios | Draft | [Read chapter](book/21-diagrams-and-scenarios.md) | [Payoff chart](payoff-chart.md) |
@@ -43,7 +43,7 @@ Draft means reader-facing text exists and is available in the book view; it
 does not mean editorial review is complete. Determination and deposits have
 their own chapters because each needs an explanation beyond the overview of
 underliers and wrappers. The Coupons chapter covers when a coupon is paid and its rate, the fixed,
-contingent and floating coupons, and how a return a year reads payments on
+contingent, floating and range accrual coupons, and how a return a year reads payments on
 several dates.
 
 ## Chapter standard

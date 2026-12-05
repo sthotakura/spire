@@ -112,6 +112,18 @@ term, so it is not in the structure:
 "coupon": { "schedule": { "frequency": "quarterly" }, "rate": { "reference": "Synthetic overnight rate", "spread": 0.0275, "floor": 0 } }
 ```
 
+A range accrual adds an `accrual` beside a fixed rate: the name of its reference
+and the upper bound of its range, as a rate a year, with any lower bound beside it. The share of each period's
+days in range is not a term, so it is not in the structure either:
+
+```json
+"coupon": { "schedule": { "frequency": "quarterly" }, "rate": 0.1025, "accrual": { "reference": "Synthetic 10-year rate", "upperBound": 0.05 } }
+```
+
+```json
+"coupon": { "schedule": { "frequency": "quarterly" }, "rate": 0.039, "accrual": { "reference": "Synthetic overnight rate", "upperBound": 0.033, "lowerBound": 0.02 } }
+```
+
 The chapter on [coupons](18-coupons.md) explains the terms.
 
 Amortization is a mechanism of early redemption too, with its own schedule and

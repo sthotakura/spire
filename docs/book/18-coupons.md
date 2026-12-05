@@ -1,12 +1,12 @@
 # Coupons
 
-A **coupon** is a payment made to the holder during a product's life, on its reviews, separate from the repayment of principal. This chapter explains the kinds the reference models: the **fixed coupon**, paid on every review whatever the underlier does; the **contingent coupon**, paid only on reviews that meet a condition, with the **memory** feature that some contingent coupons add; and the **floating coupon**, paid on every review at a rate reset from a reference rate. A product has one coupon. The reference gives the coupon its own reviews, so it goes with any redemption: a bullet note, an autocall or an issuer call. Amortization needs a fixed coupon.
+A **coupon** is a payment made to the holder during a product's life, on its reviews, separate from the repayment of principal. This chapter explains the kinds the reference models: the **fixed coupon**, paid on every review whatever the underlier does; the **contingent coupon**, paid only on reviews that meet a condition, with the **memory** feature that some contingent coupons add; the **floating coupon**, paid on every review at a rate reset from a reference rate; and the **range accrual** coupon, paid on every review in proportion to the days a reference stayed within a range. A product has one coupon. The reference gives the coupon its own reviews, so it goes with any redemption: a bullet note, an autocall or an issuer call. Amortization needs a fixed coupon.
 
 ## When it is paid, and its rate
 
-Two separate terms describe a coupon. The first is **when it is paid**. A **non-contingent** coupon, also called unconditional, is paid on every review. A **contingent** coupon is paid only on reviews that meet a condition. The second is **its rate**. A **fixed** rate is set in the terms. A **floating** rate is reset each period from a reference rate plus or minus a spread, sometimes with a floor or a cap. One public note pays compounded SOFR plus a spread ([BofA Finance LLC, 424B2](https://www.sec.gov/Archives/edgar/data/1682472/000191870425003048/form424b2.htm)). Older notes used LIBOR, which has been discontinued.
+Two separate terms describe a coupon. The first is **when it is paid**. A **non-contingent** coupon, also called unconditional, is paid on every review. A **contingent** coupon is paid only on reviews that meet a condition. A **range accrual** coupon is paid on every review, but only for the share of the period's days on which a condition held. The second is **its rate**. A **fixed** rate is set in the terms. A **floating** rate is reset each period from a reference rate plus or minus a spread, sometimes with a floor or a cap. One public note pays compounded SOFR plus a spread ([BofA Finance LLC, 424B2](https://www.sec.gov/Archives/edgar/data/1682472/000191870425003048/form424b2.htm)). Older notes used LIBOR, which has been discontinued.
 
-Notes call a non-contingent coupon at a fixed rate a **fixed coupon**. The fixed coupon is non-contingent and the contingent coupon is not; both have a fixed rate. The floating coupon below is non-contingent at a floating rate. A floating rate could also be paid only when a condition holds, but no note read for this chapter does that, so the reference allows a floating rate only on a non-contingent coupon. In the builder the Coupon has a Paid when row, Non-contingent or Contingent, and a Rate row, Fixed or Floating.
+Notes call a non-contingent coupon at a fixed rate a **fixed coupon**. The fixed coupon is non-contingent and the contingent coupon is not; both have a fixed rate. The floating coupon below is non-contingent at a floating rate. A floating rate could also be paid only when a condition holds, but no note read for this chapter does that, so the reference allows a floating rate only on a non-contingent coupon. For the same reason it allows a range accrual only at a fixed rate. In the builder the Coupon has a Type row, Non-contingent, Contingent or Range accrual, which says when and how much a review pays, and a Rate row, Fixed or Floating.
 
 ## A fixed coupon
 
@@ -58,6 +58,24 @@ Drawn against the reference rate, the coupon rate is flat at the floor, rises on
 ![Coupon rate of a floating coupon at the reference rate plus 2.75% a year, with a 0% floor and a 7% cap, and four quarterly reviews](charts/floating-coupon-rate.svg)
 
 SOFR, the Secured Overnight Financing Rate, is an overnight rate published each business day. A coupon period is longer than a day, so the notes compound the daily rates over the period into one rate a year, and set it a couple of business days before the period ends: the coupon is known only shortly before it is paid. How the rate is compounded and observed changes what is paid. The reference does not model that: a scenario states the rate the period ended up with, for each review, as it states a level for each review of a contingent coupon. The reference rate is a name, and its levels are the scenario's, not market data.
+
+## A range accrual
+
+A range accrual coupon is tested on every day of the period, not on one review date. A day is **in range** when a reference is within a range stated in the terms; each review then pays principal × rate × the share of the period's days in range × months between reviews ÷ 12. A period entirely in range pays the full coupon, and one entirely out of range pays nothing. A contingent coupon is all or nothing on its review; a range accrual pays in proportion, so it never misses in whole and has no memory.
+
+One public note pays, after a first year at a fixed rate, 10.25% a year for each day the 10-Year Treasury constant maturity rate, the CMT rate, is "equal to or less than 5.00%" ([JPMorgan Chase Financial Company LLC, 424B2](https://www.sec.gov/Archives/edgar/data/1665650/000121390026006269/ea0273634-01_424b2.htm)). Its examples are for a period of 90 days:
+
+| Days in range | Interest rate for the period | Coupon on $1,000 for a quarter |
+| ---: | ---: | ---: |
+| 81 of 90 | 10.25% × 81 ÷ 90 = 9.225% | $23.0625 |
+| 90 of 90 | 10.25% | $25.625 |
+| 0 of 90 | 0.00% | $0 |
+
+The holder is in effect paid a high coupon for bearing the risk that the rate rises above the bound. The note repays principal at maturity whatever the rate does, and reads no equity. The issuer may call it on any quarterly payment date after the first year, at principal plus that quarter's coupon. An issuer is most likely to call when the coupon is expensive to pay, while the rate stays in range, so the holder tends to keep the note when its coupon has fallen.
+
+The rate is read on business days, and a day it is not published takes the level of the business day before. For the last five business days before each payment the rate is frozen at the level of the day before them. These rules decide which days count. They belong to issuing and calculating the note, not to the product, which says only what is counted: the days in range against its bounds. The reference leaves them out, and a scenario states the share of each period's days in range that the counting produced, as it states the reference rate of a floating coupon. The reference is a name, and the bound is a term the scenario's share counts against, not market data the reference reads.
+
+A range can also have a **lower bound**. Two more public notes count a day only when the rate is within two levels, inclusive at both ends: "greater than or equal to 0.00% and less than or equal to 5.20%" on the 10-year CMT rate ([BofA Finance LLC, 424B2](https://www.sec.gov/Archives/edgar/data/70858/000191870426013583/form424b2.htm)), and "greater than or equal to 2.00% and less than or equal to 3.30%" on CORRA, a Canadian overnight rate ([The Bank of Nova Scotia, final terms](https://www.scotiabank.com/content/dam/scotiabank/canada/en/documents/about/investors-shareholders/funding-programs/CA06418Y6F08.pdf)). With a lower bound a fall can stop the coupon accruing as surely as a rise: the holder is paid for the rate staying in a band. The reference states an upper bound, read at or below, and an optional lower bound, read at or above. A range on an equity index is not modelled.
 
 ## The coupon and the call
 
@@ -125,6 +143,20 @@ A synthetic note with principal of 1,000, a term of two years, quarterly coupon 
 | 8 | 24 | 3.00% | 5.75% | 14.375 |
 
 Each coupon is 1,000 × coupon rate × 3 ÷ 12. Not called, with the worst index at 75, the note pays 1,000 + 14.375 at the end and 79.375 in coupons in all, 1,079.375. With the worst index at 50 it pays 500 + 14.375 at the end. If the issuer calls in month 6, the note pays 1,000 + 14.375 then, after 16.875 in month 3, and the rates the scenario states for later reviews are not read. A cap of 6% would pay 15.00 in month 3, at 6.00% in place of 6.75%, and the other reviews as before.
+
+## Worked example: a range accrual
+
+A synthetic note with principal of 1,000, a term of ten years and quarterly coupon reviews. The coupon is 8% a year, accruing on each day a synthetic 10-year rate is at or below 5%. The issuer may call on any quarterly review from month 12, and the note repays principal at maturity. The scenario states the share of each quarter's days in range:
+
+| Review | Month | Days in range | Coupon |
+| ---: | ---: | ---: | ---: |
+| 1 | 3 | 100% | 20.00 |
+| 2 | 6 | 90% (81 of 90) | 18.00 |
+| 3 | 9 | 50% | 10.00 |
+| 4 | 12 | 0% | 0.00 |
+| 5 | 15 | 100% | 20.00 |
+
+Each coupon is 1,000 × 8% × share × 3 ÷ 12. If the issuer calls in month 15, the note pays 1,000 + 20.00 then, after 48.00 in months 3 to 9; month 12 pays nothing, so it is not a payment date. In all it pays 1,068. The shares the scenario states for later quarters are not read.
 
 ## Seen against the final level
 
@@ -245,6 +277,20 @@ modelled on, on synthetic indices:
   the reference rate + 2.75% a year, at least 0%, an issuer call on any
   quarterly review, and a downside barrier at 60%. The reference rate for each
   quarter is set in the review table.
+- [Callable range accrual note](https://sthotakura.github.io/spire/?example=callable-range-accrual-note):
+  the JPMorgan note, over ten years in place of twenty. A coupon each quarter
+  of 10.25% a year × the share of days the reference rate is at or below 5%,
+  from the first quarter, an issuer call on any quarterly review from month
+  12, and principal at maturity. The share of each quarter's days in range is
+  set in the review table.
+- [Callable range accrual note from year three](https://sthotakura.github.io/spire/?example=callable-range-accrual-note-from-year-three):
+  the BofA note. Ten years, a coupon each quarter of 8.80% a year × the share
+  of business days the 10-year rate is within 0.00% to 5.20%, and an issuer
+  call on any quarterly review from month 36.
+- [Range accrual note on an overnight rate](https://sthotakura.github.io/spire/?example=range-accrual-note-on-an-overnight-rate):
+  the Scotiabank note. Two years with no call, a coupon each quarter of 3.90%
+  a year × the share of days an overnight rate is within 2.00% to 3.30%, and
+  principal at maturity.
 - [Callable contingent coupon note](https://sthotakura.github.io/spire/?example=callable-contingent-coupon-note): a
   coupon reviewed monthly on a note the issuer may call quarterly, as described
   in [Reviews and early redemption](17-reviews-and-early-redemption.md).
@@ -254,13 +300,14 @@ modelled on, on synthetic indices:
 - The coupon, its barrier read at or above, memory and the call that pays principal plus the coupon follow four public auto-callable contingent interest notes: the 50% note with memory, the 70% note without it, a note on two funds at 80% with memory ([JPMorgan Chase Financial Company LLC, 424B2](https://www.sec.gov/Archives/edgar/data/19617/000121390026108339/ea0308243-01_424b2.htm)), and a note on three indices at 83.5% without memory ([JPMorgan Chase Financial Company LLC, 424B2](https://www.sec.gov/Archives/edgar/data/19617/000121390026112963/ea0309828-01_424b2.htm)).
 - The coupon has its own schedule. The four contingent notes use one list of review dates for both. A fixed coupon note lists its coupon payment dates and its call dates separately, but each call falls on a coupon date from the sixth month on, so the call is a monthly schedule from month 6 beside a monthly coupon ([BofA Finance LLC, 424B2](https://www.sec.gov/Archives/edgar/data/70858/000148105723007689/form424b2.htm)). An issuer callable contingent coupon note does review its coupon monthly and can be called only quarterly ([BofA Finance LLC, 424B2](https://www.sec.gov/Archives/edgar/data/1682472/000148105724004907/form424b2.htm)).
 - The fixed coupon, paid on every review until a call or the end of the term and with the payment on the review the product ends, follows three public fixed coupon autocallable notes on the worst of several stocks: the 11.72% note, a monthly note at 12.90% a year or more ([Morgan Stanley Finance LLC, 424B2](https://www.sec.gov/Archives/edgar/data/1666268/000183988224003876/ms997_424b2-02307.htm)), and the note that pays 536.05 at half its initial level. A fourth, monthly at 14.50% a year, is described in the next point. In all four the coupon and the call share one schedule, and a call pays principal plus that review's coupon and nothing more.
-- The coupon on a review is the rate a year times the months between reviews, divided by 12. The reference does not round it; public notes state a rounded amount. Two of the fixed coupon notes state a 30/360 day count, which over whole months gives the same amount.
+- The coupon on a review is the rate a year times the months between reviews, divided by 12. The reference does not round it; public notes state a rounded amount, which is a matter of calculating the note rather than of the product. Two of the fixed coupon notes state a 30/360 day count, which over whole months gives the same amount.
 - The floating coupon, its floor applied to the reference rate plus the spread, and the call that pays principal plus that review's coupon follow the Citi note; the two Morgan Stanley notes show a cap and a floor with no cap. All three were read through a summarising fetch tool, and the Citi coupon table was checked against the filing's text. The scenario's reference rate is the rate for the whole period, after its compounding; Citi and the 6.00%-then-floating Morgan Stanley note count 30/360, which over whole months is months ÷ 12.
+- The range accrual, read at or below its bound, and the call that pays principal plus that quarter's coupon follow the JPMorgan note, read through a summarising fetch tool. Its formula is printed as an image; the reference follows its three worked examples, Variable Days ÷ Actual Days of the period times the full rate. The note pays a fixed 10.25% for its first year before the accrual starts; the sample accrues from the first quarter.
 - The reviews are evenly spaced whole numbers of months, and payments are made at the review. Public notes pay a few days after. The Citi note's first period, from settlement, is two days longer than a quarter; its own examples take a quarter.
 
 ## What is not modelled
 
-A floating rate on a contingent coupon, a fixed rate for an initial period followed by a floating one, interest counted on actual days (Actual/360), a coupon without a floor, a fixed and a contingent coupon on one product, a coupon barrier that steps, a coupon barrier set differently for each asset, and payment dates. A coupon is always paid in cash, even on a product that delivers shares at the end of its term ([Settlement](19-settlement.md)).
+A floating rate on a contingent coupon, a fixed rate for an initial period followed by a floating one or a range accrual, a range accrual with a lower bound only, on an equity index, at a floating rate or on two references at once (a dual range accrual), interest counted on actual days (Actual/360), a coupon without a floor, a fixed and a contingent coupon on one product, a coupon barrier that steps, a coupon barrier set differently for each asset, and payment dates. A coupon is always paid in cash, even on a product that delivers shares at the end of its term ([Settlement](19-settlement.md)).
 
 ## Related concepts
 

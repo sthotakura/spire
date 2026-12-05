@@ -1,5 +1,5 @@
 import { amortizationSummary } from './amortization'
-import { amortizationOf, autocallOf, issuerCallOf, holderPutOf, downsideOf, firstReviewMonthOf, floatingRateOf, hasNonCallPeriod, isExplicitSchedule, monthsPerReview, upsideOf, type CallMechanism, type Coupon, type Product, type ReviewedMechanism } from '../domain/note'
+import { amortizationOf, autocallOf, issuerCallOf, holderPutOf, downsideOf, firstReviewMonthOf, floatingRateOf, hasNonCallPeriod, isExplicitSchedule, monthsPerReview, upsideOf, type CallMechanism, type Coupon, type Product, type RangeAccrual, type ReviewedMechanism } from '../domain/note'
 import type { ConceptId } from './concepts'
 
 // The stated months of a call's reviews, as the sentence and the rule name them: "the review in month 12", or "the reviews in months 6,
@@ -15,6 +15,11 @@ export interface SummarySegment {
 const percent = (fraction: number) => Number.isFinite(fraction) ? `${(fraction * 100).toFixed(1).replace(/\.0$/, '')}%` : '—'
 // Weights and minimum returns are stated to two decimal places of a percent, such as 33.34% or 5.25%.
 const weightPercent = (fraction: number) => Number.isFinite(fraction) ? `${(fraction * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%` : '—'
+
+// The days a range accrual counts, in words: "at or below 5%", or with a lower bound "at or above 2% and at or below 3.3%". Each caller
+// formats the rates as its own text does.
+export const rangePhrase = (accrual: RangeAccrual, format: (fraction: number) => string): string =>
+  `${accrual.lowerBound === undefined ? '' : `at or above ${format(accrual.lowerBound)} and `}at or below ${format(accrual.upperBound)}`
 const amount = (value: number) => Number.isFinite(value) ? value.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '—'
 
 // Describes a note in plain words. Segments with a concept name the part of the note they describe.
@@ -174,7 +179,7 @@ export function summarize(note: Product): SummarySegment[] {
     const floating = floatingRateOf(coupon)
     if (floating === undefined) {
       const rate = coupon.rate as number
-      return `a ${coupon.barrier === undefined ? 'fixed ' : ''}coupon of ${weightPercent(rate)} a year${months === undefined ? '' : ` (${weightPercent((rate * months) / 12)} a review)`}`
+      return `a ${coupon.accrual !== undefined ? 'range accrual ' : coupon.barrier === undefined ? 'fixed ' : ''}coupon of ${weightPercent(rate)} a year${months === undefined ? '' : ` (${weightPercent((rate * months) / 12)} a review)`}`
     }
     const spread = floating.spread < 0 ? ` minus ${weightPercent(-floating.spread)}` : floating.spread > 0 ? ` plus ${weightPercent(floating.spread)}` : ''
     const bounds = `at least ${weightPercent(floating.floor)}${floating.cap === undefined ? '' : ` and at most ${weightPercent(floating.cap)}`}`
@@ -190,7 +195,9 @@ export function summarize(note: Product): SummarySegment[] {
     { text: couponPhrase(coupon, couponMonths), concept: 'coupon' },
     { text: ' on each ' },
     { text: coupon.schedule?.frequency ?? 'monthly', concept: 'coupon-schedule' },
-    ...(coupon.barrier === undefined
+    ...(coupon.accrual !== undefined
+      ? [{ text: ` review, in proportion to the days ${coupon.accrual.reference.trim() || 'the reference'} is ${rangePhrase(coupon.accrual, weightPercent)}.` }]
+      : coupon.barrier === undefined
       ? [{ text: ' review, whatever the underlier does.' }]
       : [
           { text: ' review ' },

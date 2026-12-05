@@ -205,3 +205,61 @@ describe('the tracker with a holder put', () => {
     }
   })
 })
+
+// The JPMorgan callable range accrual note's examples of the interest rate for a 90-day period: 81, 90 and 0 days in range give 9.225%,
+// 10.25% and 0.00% a year, paid for a quarter on 1,000 under 30/360.
+describe('the callable range accrual note', () => {
+  const { product } = sampleBySlug('callable-range-accrual-note')!
+  const coupons = (share: number) => redemptionOutcome(product, [], { initial: 100, final: 100, lastAccrualShare: share }, { accrualShares: Array<number>(39).fill(share) }).coupons
+
+  it('has 40 quarterly coupon reviews, and reads no level', () => {
+    expect(coupons(1)).toHaveLength(40)
+    expect(reviewDates(product)).toEqual([])
+  })
+
+  it.each([[81, 23.0625], [90, 25.625], [0, 0]])('%s of 90 days in range pays %s a quarter', (days, coupon) => {
+    expect(coupons(days / 90).every(({ paid }) => Math.abs(paid - coupon) < 1e-9)).toBe(true)
+  })
+
+  it('pays principal plus that quarter\'s coupon when the issuer calls, from month 12', () => {
+    const called = redemptionOutcome(product, [], { initial: 100, final: 100, lastAccrualShare: 1 }, { issuerCallsOnReview: 1, accrualShares: Array<number>(39).fill(1) })
+    expect(called).toMatchObject({ months: 12, endedBy: 'issuer-call' })
+    expect(called.payment).toBeCloseTo(1025.625, 9)
+  })
+})
+
+// The BofA callable range accrual note's table for a period of 66 U.S. Government Securities Business Days: 0, 15, 30, 45, 60 and 66
+// accrual days give 0%, 2%, 4%, 6%, 8% and 8.8% a year, here paid for a quarter on 1,000 under 30/360.
+describe('the callable range accrual note from year three', () => {
+  const { product } = sampleBySlug('callable-range-accrual-note-from-year-three')!
+  const coupons = (share: number) => redemptionOutcome(product, [], { initial: 100, final: 100, lastAccrualShare: share }, { accrualShares: Array<number>(39).fill(share) }).coupons
+
+  it.each([[0, 0], [15, 0.02], [30, 0.04], [45, 0.06], [60, 0.08], [66, 0.088]])('%s of 66 accrual days pays %s a year', (days, annualRate) => {
+    expect(coupons(days / 66).every(({ paid }) => Math.abs(paid - (1000 * annualRate) / 4) < 1e-9)).toBe(true)
+  })
+
+  it('can be called first in month 36, at principal plus that quarter\'s coupon', () => {
+    const called = redemptionOutcome(product, [], { initial: 100, final: 100, lastAccrualShare: 1 }, { issuerCallsOnReview: 1, accrualShares: Array<number>(39).fill(1) })
+    expect(called.months).toBe(36)
+    expect(called.payment).toBeCloseTo(1022, 9)
+  })
+})
+
+// The Bank of Nova Scotia CORRA range accrual deposit notes' examples on $100: 92 of 92 days pays $0.9750, 58 of 93 pays $0.6080 and 0 of
+// 91 pays $0.00, at 3.90% a year for 90/360 of a year. The sample takes 1,000, so ten times each. The filing prints the second rounded down
+// to four decimals: 100 × 3.90% × 58/93 × 90/360 is 0.60806.
+describe('the range accrual note on an overnight rate', () => {
+  const { product } = sampleBySlug('range-accrual-note-on-an-overnight-rate')!
+  const paid = (share: number) => redemptionOutcome(product, [], { initial: 100, final: 100, lastAccrualShare: share }, { accrualShares: Array<number>(7).fill(share) })
+
+  it.each([[92, 92, 9.75], [58, 93, 6.080645], [0, 91, 0]])('%s of %s days in range pays %s a quarter on 1,000', (days, of, coupon) => {
+    expect(paid(days / of).coupons.every(({ paid: amount }) => Math.abs(amount - coupon) < 1e-6)).toBe(true)
+  })
+
+  it('pays eight quarterly coupons and principal at maturity, with no call', () => {
+    const outcome = paid(1)
+    expect(outcome.coupons).toHaveLength(8)
+    expect(outcome.payment).toBeCloseTo(1009.75, 9)
+    expect(outcome.totalPaid).toBeCloseTo(1078, 9)
+  })
+})

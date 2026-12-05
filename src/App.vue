@@ -53,7 +53,11 @@ const hints = {
   'final-call': 'The last review is the end of the term. It pays the maturity payoff, or it is a call too: a level at or above the trigger on that review pays principal plus the call amount in place of the maturity payoff. With an upside participation, a trigger above the initial level draws the payoff as a shark fin: it climbs, then drops to the call amount.',
   coupon: 'Interest paid on the coupon’s own reviews. Two terms describe it: when it is paid, on every review or only on those that meet a condition, and its rate. It is paid or tested on each of its own reviews, including those in a call’s non-call period and the last, until the product ends. A call on a date that is also a coupon review pays principal plus that review’s coupon.',
   'coupon-schedule': 'How often the coupon is paid, or for a contingent coupon tested. The coupon has its own reviews, apart from the call’s: they can be the same, or the coupon can be reviewed more often, such as monthly beside a quarterly call. Same as the calls copies the call’s frequency once; changing either later does not change the other.',
-  'coupon-condition': 'Non-contingent: the coupon is paid on every review, whatever the underlier does. It is also called unconditional; with a fixed rate, notes call it a fixed coupon. Contingent: the coupon is paid only on a review where the underlier is at or above the coupon barrier, and missed below it.',
+  'coupon-condition': 'How much each review pays, apart from the rate. Non-contingent: the coupon is paid on every review, whatever the underlier does. It is also called unconditional; with a fixed rate, notes call it a fixed coupon. Contingent: the coupon is paid only on a review where the underlier is at or above the coupon barrier, and missed below it. Range accrual: the coupon accrues for each day of the period that a reference, such as a Treasury rate, is in range, and a review pays the full coupon times the share of the period’s days in range.',
+  'accrual-reference': 'The reference a range accrual reads on every day of a coupon period, such as a 10-year Treasury rate. It is a name here: the share of each period’s days in range is part of the scenario, set in the review table, not market data.',
+  'accrual-range': 'At or below a level: a day is in range when the reference is at or below the upper bound, however low it is. Between two levels: it must also be at or above the lower bound, so a fall can stop the coupon accruing as surely as a rise. Both bounds count the level itself as in range.',
+  'accrual-lower': 'A day is in range only when the reference is at or above this level, as well as at or below the upper bound. It must be below the upper bound.',
+  'accrual-bound': 'A day is in range when the reference is at or below this level, and at or above any lower bound. A period entirely in range pays the full coupon, and one entirely out of range pays nothing. Days the reference is not published usually take the level of the business day before, and some notes freeze it for a few days before each payment; the share in the scenario is after those rules.',
   'coupon-rate': 'The coupon as a rate a year, a share of principal. Each review pays its share: 12% a year on monthly reviews is 1% of principal a review. A fixed rate is set in the terms. A floating rate is reset each period from a reference rate, such as SOFR, plus or minus a spread, sometimes with a floor or a cap; older notes used LIBOR, which has been discontinued.',
   'reference-rate': 'The rate a floating coupon is reset from on each review, such as SOFR, an overnight rate compounded over each period. It is a name here: its level on each review is part of the scenario, set in the review table, not market data.',
   'coupon-spread': 'A rate a year added to the reference rate on every review to give the coupon rate. A negative spread is subtracted.',
@@ -204,8 +208,14 @@ const callOnFinal = ref(false)
 // A coupon on its own reviews, and when it is paid: non-contingent, on every review, or contingent, on a review at or above its
 // barrier. Its terms keep their last values while it is off, and the barrier and memory theirs while it is non-contingent.
 const couponSelected = ref(false)
-const couponCondition = ref<'non-contingent' | 'contingent'>('non-contingent')
+const couponCondition = ref<'non-contingent' | 'contingent' | 'range-accrual'>('non-contingent')
 const contingentCoupon = computed(() => couponSelected.value && couponCondition.value === 'contingent')
+// A range accrual pays each review in proportion to the days its reference was in range. Its terms keep their values while it is off.
+const rangeAccrualCoupon = computed(() => couponSelected.value && couponCondition.value === 'range-accrual')
+const accrualReference = ref('Synthetic 10-year rate')
+const accrualBoundPercent = ref(5)
+const accrualLowerWanted = ref(false)
+const accrualLowerPercent = ref(0)
 const settlementKind = ref<Settlement>('cash')
 const couponRatePercent = ref(firstFeatureValues.coupon)
 const couponBarrierPercent = ref(firstFeatureValues.couponBarrier)
@@ -274,6 +284,9 @@ const reviewLevelInputs = ref<Record<number, number>>({})
 // The reference rate a year, in percent, for each review of a floating coupon, by month. A review not set by hand takes the starting rate.
 const referenceRateInputs = ref<Record<number, number>>({})
 const startingReferenceRatePercent = 4
+// The share of days in range, in percent, for each review of a range accrual, by month. A review not set by hand is entirely in range.
+const accrualShareInputs = ref<Record<number, number>>({})
+const startingAccrualSharePercent = 100
 // A schedule with many reviews is allowed, but each review is a level to set, so the reader is told what a coarser one would give.
 const reviewNudge = computed(() => {
   const count = autocalled.value && !statedSchedule.value ? reviewCount({ term: { months: termMonths.value }, schedule: { frequency: reviewFrequency.value }, firstMonth: firstReviewMonth.value }) : undefined
@@ -477,11 +490,14 @@ const putBlockedReason = computed(() => {
 // Why a contingent coupon cannot be chosen, or null: a daily barrier, or a floating rate, which this reference allows only on a
 // non-contingent coupon.
 const couponBlockedReason = computed(() => dailySelected.value || bothWaysSelected.value ? 'not with a daily barrier' : couponRateKind.value === 'floating' ? 'not with a floating rate' : null)
-// Why a floating rate cannot be chosen, or null: a contingent coupon, or amortization, whose level instalments need a fixed rate.
-const floatingBlockedReason = computed(() => contingentCoupon.value ? 'not with a contingent coupon' : amortized.value ? 'not with amortization' : null)
-// A coupon switched back on keeps its last condition, unless a contingent coupon is now blocked: it then comes back non-contingent.
+// Why a range accrual cannot be chosen, or null: a floating rate, which this reference does not combine with one, or amortization, whose
+// level instalments need the same coupon on every review.
+const rangeAccrualBlockedReason = computed(() => couponRateKind.value === 'floating' ? 'not with a floating rate' : amortized.value ? 'not with amortization' : null)
+// Why a floating rate cannot be chosen, or null: a contingent coupon or a range accrual, or amortization, whose level instalments need a fixed rate.
+const floatingBlockedReason = computed(() => contingentCoupon.value ? 'not with a contingent coupon' : rangeAccrualCoupon.value ? 'not with a range accrual' : amortized.value ? 'not with amortization' : null)
+// A coupon switched back on keeps its last condition, unless that condition is now blocked: it then comes back non-contingent.
 watch(couponSelected, (selected) => {
-  if (selected && couponCondition.value === 'contingent' && couponBlockedReason.value) couponCondition.value = 'non-contingent'
+  if (selected && ((couponCondition.value === 'contingent' && couponBlockedReason.value) || (couponCondition.value === 'range-accrual' && rangeAccrualBlockedReason.value))) couponCondition.value = 'non-contingent'
 })
 // Why delivery cannot be chosen, or null: the same rules productIssues enforces, in short. Once chosen it stays available, and the issues say what no longer fits.
 const deliveryBlockedReason = computed(() => {
@@ -686,6 +702,7 @@ const note = computed<Product>(() => ({
     : { kind: 'bullet', adjustmentFactor: adjustmentFactor.value },
   coupon: !couponSelected.value ? undefined
     : contingentCoupon.value ? { schedule: { frequency: couponFrequency.value }, rate: couponRate.value, barrier: fractionFrom(couponBarrierPercent.value), memory: couponMemory.value }
+      : rangeAccrualCoupon.value ? { schedule: { frequency: couponFrequency.value }, rate: couponRate.value, accrual: { reference: accrualReference.value, upperBound: fractionFrom(accrualBoundPercent.value), ...(accrualLowerWanted.value ? { lowerBound: fractionFrom(accrualLowerPercent.value) } : {}) } }
       : { schedule: { frequency: couponFrequency.value }, rate: couponRate.value },
   settlement: settlementKind.value === 'delivery' ? 'delivery' : undefined,
   underlier: underlier.value,
@@ -716,6 +733,7 @@ const formulaWords = computed(() => {
   if (amortized.value) return amortizationInWords()
   const words = paymentInWords(note.value)
   const coupon = !note.value.coupon ? ''
+    : note.value.coupon.accrual !== undefined ? ' On each coupon review it also pays a range accrual coupon, in proportion to the days of the period its reference was in range, whatever the underlier does.'
     : note.value.coupon.barrier === undefined ? ` On each coupon review it also pays a ${floatingCoupon.value ? 'floating coupon, at that review’s reference rate plus the spread within its bounds' : 'fixed coupon'}, whatever the underlier does.`
       : ` On each coupon review at or above the coupon barrier it also pays a coupon${note.value.coupon.memory ? ', with any coupons missed before it' : ''}.`
   // The payment rule in words starts with "The" or "Each", which the call's clause lowers; an underlier's name would keep its capital.
@@ -785,7 +803,7 @@ const lookbackError = computed(() => initialObservations.value.every((level) => 
 // The chart and scenarios need only the initial level; the calculation also needs the final level. An amortizing note reads no level
 // and hides every hypothetical one, the lookback levels too, so it needs only valid terms.
 const initialValid = computed(() => errors.value.length === 0 && !lookbackError.value)
-const valid = computed(() => amortized.value ? errors.value.length === 0 : initialValid.value && !finalError.value && !referenceRateError.value)
+const valid = computed(() => amortized.value ? errors.value.length === 0 : initialValid.value && !finalError.value && !referenceRateError.value && !accrualShareError.value)
 // The payoff reads the final level. An amortizing note has no payoff.
 const payoffValid = computed(() => valid.value && !amortized.value)
 // A basket measured asset by asset: each return, the weighted return, and the basket's two levels the payoff reads.
@@ -801,7 +819,7 @@ const lowestClose = computed(() => lowestCloseWanted.value && initialValid.value
 const highestClose = computed(() => highestCloseWanted.value && initialValid.value ? Math.max(Number.isFinite(highestCloseInput.value) ? highestCloseInput.value as number : -Infinity, determinedInitialLevel.value, ...observations.value) : undefined)
 // The levels the scenario gives the payment: the determined initial and final levels, and the closes a daily barrier reads. The
 // breakdown, the payment at the end of the term and the redemption outcome all read these, so they cannot disagree.
-const scenarioLevels = computed(() => ({ initial: determinedInitialLevel.value, final: finalLevel.value, lowestClose: lowestClose.value, highestClose: highestClose.value, ...(floatingCoupon.value ? { lastReferenceRate: lastReferenceRate.value } : {}) }))
+const scenarioLevels = computed(() => ({ initial: determinedInitialLevel.value, final: finalLevel.value, lowestClose: lowestClose.value, highestClose: highestClose.value, ...(floatingCoupon.value ? { lastReferenceRate: lastReferenceRate.value } : {}), ...(rangeAccrualCoupon.value ? { lastAccrualShare: lastAccrualShare.value } : {}) }))
 const breakdown = computed(() => payoffValid.value ? paymentBreakdown(note.value, scenarioLevels.value) : null)
 // What the product pays at the end of its term from the final level, if no earlier review called it. It is the payment the chart
 // draws, and differs from the payment only when the final review is a call.
@@ -854,6 +872,7 @@ const redemption = computed(() => (endsEarly.value || couponSelected.value) && v
       issuerCallsOnReview: issuerCalled.value ? issuerCallChoice.value : undefined,
       holderPut: putChoice.value === undefined ? undefined : { review: putChoice.value, ...(putReadIndex.value === -1 ? { level: putLevel.value } : {}) },
       referenceRates: floatingCoupon.value ? referenceRates.value.slice(0, -1) : undefined,
+      accrualShares: rangeAccrualCoupon.value ? accrualShares.value.slice(0, -1) : undefined,
     })
   : null)
 const issuerCallSelection = computed({ get: () => issuerCallChoice.value ?? null, set: (review: number | null) => { issuerCallsOn.value = review } })
@@ -892,6 +911,28 @@ const sameReferenceRate = () => {
   referenceRateInputs.value = Object.fromEntries(floatingReviews.value.map(({ month }) => [month, rate]))
 }
 const referenceRatesSame = computed(() => floatingReviews.value.every(({ month }) => referenceRatePercentOn(month) === referenceRatePercentOn(floatingReviews.value[0].month)))
+// The reviews of a range accrual, in the same way: each takes the share of its period's days in range from the scenario, in the review
+// table, and the last is read with the final level.
+const accrualReviews = computed(() => rangeAccrualCoupon.value && note.value.coupon ? scheduleReviews(note.value.term, note.value.coupon.schedule) ?? [] : [])
+const accrualSharePercentOn = (month: number) => accrualShareInputs.value[month] ?? startingAccrualSharePercent
+const accrualShares = computed(() => accrualReviews.value.map(({ month }) => fractionFrom(accrualSharePercentOn(month))))
+const lastAccrualShare = computed(() => accrualShares.value.at(-1) ?? Number.NaN)
+// The last review's share for a line drawn for another product, such as the ghost, as for the reference rate.
+const chartLastAccrualShare = computed(() => {
+  const share = fractionFrom(accrualSharePercentOn(termMonths.value))
+  // A share outside 0 to 1 is refused by the payment, so the ghost falls back to the starting share rather than fail.
+  return Number.isFinite(share) && share >= 0 && share <= 1 ? share : startingAccrualSharePercent / 100
+})
+const accrualShareError = computed(() => accrualShares.value.every((share) => Number.isFinite(share) && share >= 0 && share <= 1) ? '' : 'Each share of days in range must be between 0% and 100%.')
+const setAccrualShare = (month: number, share: number) => { accrualShareInputs.value = { ...accrualShareInputs.value, [month]: share } }
+// Sets every review to the first review's share.
+const sameAccrualShare = () => {
+  const first = accrualReviews.value[0]
+  if (first === undefined) return
+  const share = accrualSharePercentOn(first.month)
+  accrualShareInputs.value = Object.fromEntries(accrualReviews.value.map(({ month }) => [month, share]))
+}
+const accrualSharesSame = computed(() => accrualReviews.value.every(({ month }) => accrualSharePercentOn(month) === accrualSharePercentOn(accrualReviews.value[0].month)))
 // The reviews of a fixed coupon. It reads no level, so they are not among the dates a level is read on, and are found by month.
 const fixedCouponReviews = computed(() => {
   const { coupon } = note.value
@@ -905,6 +946,7 @@ const reviewRows = computed(() => reviewTableRows(note.value))
 const readsLevels = computed(() => datesBeforeLast.value.length > 0)
 const reviewHeading = computed(() => {
   const levels = `hypothetical level of ${underlierLabel.value} on each review; the last reads the final level`
+  if (rangeAccrualCoupon.value) return readsLevels.value ? `Reviews: ${levels}, and the hypothetical share of each coupon period’s days in range` : 'Coupon reviews: hypothetical share of each period’s days in range'
   if (!floatingCoupon.value) return `Reviews: ${levels}`
   return readsLevels.value ? `Reviews: ${levels}, and the hypothetical reference rate a year on each coupon review` : 'Coupon reviews: hypothetical reference rate a year on each'
 })
@@ -1003,7 +1045,7 @@ const calculation = computed(() => {
 // The calculation path: the payoff line built one rule at a time, in the calculation's order (see docs/calculation-path.md). The
 // stages at the final level are the scenario's point on each line. The line reads the final level only, as the chart draws it, so the
 // closes a barrier observed daily reads are left out here and named in the aside.
-const lineLevels = computed(() => ({ initial: scenarioLevels.value.initial, final: scenarioLevels.value.final, lastReferenceRate: scenarioLevels.value.lastReferenceRate }))
+const lineLevels = computed(() => ({ initial: scenarioLevels.value.initial, final: scenarioLevels.value.final, lastReferenceRate: scenarioLevels.value.lastReferenceRate, lastAccrualShare: scenarioLevels.value.lastAccrualShare }))
 const pathStages = computed(() => breakdown.value ? lineStages(note.value, paymentBreakdown(note.value, lineLevels.value), lineLevels.value) : [])
 const pathAside = computed(() => breakdown.value && (!(scheduled.value || couponSelected.value) || redemption.value) ? scenarioAside(note.value, scenarioLevels.value, redemption.value ?? undefined) : '')
 // The stage shown, or null when no path is shown, and the stage it is changing from while a step animates.
@@ -1259,8 +1301,8 @@ const labelPriority: ReadonlyArray<PayoffLabelKey> = ['final-call', 'cap', 'digi
 // A change of the underlier, as the axis and the bubble show it: +30%, −5%, 0%.
 const changeText = (change: number) => Math.abs(change) < 5e-4 ? '0%' : signedPercent(change)
 const chart = computed(() => {
-  // A floating coupon's last coupon is drawn at the last review's reference rate, so the chart needs a valid one.
-  if (!initialValid.value || referenceRateError.value) return null
+  // A floating coupon's last coupon is drawn at the last review's reference rate, and a range accrual's at its share, so the chart needs a valid one.
+  if (!initialValid.value || referenceRateError.value || accrualShareError.value) return null
   const principalAmount = principal.value
   const initial = determinedInitialLevel.value
   const scale = axisScale.value
@@ -1277,7 +1319,8 @@ const chart = computed(() => {
   const jumpsIn = (levels: number[], values: number[]) => levels.map((level, i) => i > 0 && level - levels[i - 1] < end * 1e-6 && Math.abs(values[i] - values[i - 1]) > principalAmount * 1e-9)
   // The payment at each final level on the axis, measured from the determined initial level.
   const lastRate = scenarioLevels.value.lastReferenceRate
-  const at = (level: number) => ({ initial, final: level, lastReferenceRate: lastRate })
+  const lastShare = scenarioLevels.value.lastAccrualShare
+  const at = (level: number) => ({ initial, final: level, lastReferenceRate: lastRate, lastAccrualShare: lastShare })
   const barrierAt = barrierSelected.value ? initial * barrierPercent.value / 100 : undefined
   const upsideBarrierAt = upsideBarrierSelected.value ? barrierLevelAt(fractionFrom(upsideBarrierPercent.value), initial) : undefined
   const jumpList = jumpsOf(note.value, initial)
@@ -1327,7 +1370,7 @@ const chart = computed(() => {
   const ghostInitial = !ghostDrawable ? Number.NaN : ghost.underlier.kind === 'basket' ? basketStartingLevel : initialLevelFrom(ghost.underlier.determination.initial, ghostObservations)
   const ghostOnAxis = ghostDrawable && ghostInitial === initial
   const ghostLevels = levelsFor(ghostOnAxis ? jumpsOf(ghost, ghostInitial) : [])
-  const ghostValues = ghostOnAxis ? ghostLevels.map((level) => paymentAtEnd(ghost, { initial: ghostInitial, final: level, lastReferenceRate: chartLastReferenceRate.value })) : []
+  const ghostValues = ghostOnAxis ? ghostLevels.map((level) => paymentAtEnd(ghost, { initial: ghostInitial, final: level, lastReferenceRate: chartLastReferenceRate.value, lastAccrualShare: chartLastAccrualShare.value })) : []
   const ghostJumps = jumpsIn(ghostLevels, ghostValues)
   const ghostPieces = ghostOnAxis ? splitAtJumps(ghostLevels.map((level, i) => ({ point: point(level, ghostValues[i]), jump: ghostJumps[i] }))) : []
   const finalHandle = endPayment.value === null ? null : { x: x(clamp(finalLevel.value, 0, end)), y: pinnedY(endPayment.value) }
@@ -1391,7 +1434,7 @@ const chart = computed(() => {
   const bubble = finalHandle && bubbleX !== null ? { text: bubbleText, width: bubbleWidth, x: bubbleX, y: finalHandle.y < plot.top + 40 || coversHandle ? finalHandle.y + 16 : finalHandle.y - 34 } : null
   // Labels say what each piece of the line does. Each sits by the middle of the longest stretch its concept sets, and they
   // are placed in priority order, the selected feature's first, clear of the bubble, the final-level dot and the principal label.
-  const texts = payoffLabels(note.value, lastRate)
+  const texts = payoffLabels(note.value, lastRate, lastShare)
   // A minimum return is just above principal, so the principal label goes under its line there instead of over it.
   const principalBelow = minimumSelected.value
   const longest = new Map<PayoffLabelKey, RegimeRun>()
@@ -1571,7 +1614,11 @@ function loadProduct(product: Product) {
   issuerAmountBasis.value = issuerCall?.callAmountBasis ?? 'flat'
   callOnFinal.value = autocall?.callOnFinalReview ?? false
   couponSelected.value = coupon !== undefined
-  couponCondition.value = coupon?.barrier === undefined ? 'non-contingent' : 'contingent'
+  couponCondition.value = coupon?.accrual !== undefined ? 'range-accrual' : coupon?.barrier === undefined ? 'non-contingent' : 'contingent'
+  accrualReference.value = coupon?.accrual?.reference ?? 'Synthetic 10-year rate'
+  accrualBoundPercent.value = coupon?.accrual !== undefined ? percent(coupon.accrual.upperBound) : 5
+  accrualLowerWanted.value = coupon?.accrual?.lowerBound !== undefined
+  accrualLowerPercent.value = coupon?.accrual?.lowerBound !== undefined ? percent(coupon.accrual.lowerBound) : 0
   settlementKind.value = product.settlement ?? 'cash'
   const floatingTerms = coupon === undefined ? undefined : floatingRateOf(coupon)
   couponRateKind.value = floatingTerms === undefined ? 'fixed' : 'floating'
@@ -1655,6 +1702,7 @@ function loadProduct(product: Product) {
   reviewLevelInputs.value = {}
   reviewAssetInputs.value = {}
   referenceRateInputs.value = {}
+  accrualShareInputs.value = {}
   issuerCallsOn.value = null
   holderPutsOn.value = null
   putLevelInput.value = undefined
@@ -1669,7 +1717,7 @@ const router = useRouter()
 // The builder's state as a fresh visit has it: the terms and the scenario, taken before the address can open a sample. Start over has
 // nothing to do while the builder still shows it.
 const builderState = () => JSON.stringify([note.value, observedLevels.value, lookbackLevels.value, basketLevels.value, reviewLevelInputs.value, reviewAssetInputs.value,
-  referenceRateInputs.value, issuerCallsOn.value, holderPutsOn.value, putLevelInput.value, lowestCloseInput.value, highestCloseInput.value])
+  referenceRateInputs.value, accrualShareInputs.value, issuerCallsOn.value, holderPutsOn.value, putLevelInput.value, lowestCloseInput.value, highestCloseInput.value])
 const freshState = builderState()
 const atStart = computed(() => builderState() === freshState)
 const openSample = computed(() => sampleBySlug(route.query.example))
@@ -1894,9 +1942,35 @@ const chooseSample = (event: Event) => {
                     </li>
                     <li :class="['node', { sel: highlighted('coupon') }]" :style="conceptStyle('coupon')">
                       <div class="nrow" @click="select('coupon')" @focusin="focusRow('coupon')">
-                        <span class="nlabel">Paid when<HintToggle id="coupon-condition" about="when the coupon is paid" :text="hints['coupon-condition']" :active="activeHint === 'coupon-condition'" @toggle="toggleHint('coupon-condition')" /></span>
-                        <span class="ctrl pick"><select id="coupon-condition" v-model="couponCondition" aria-label="Coupon paid when"><option value="non-contingent">Non-contingent</option><option value="contingent" :disabled="!contingentCoupon && !!couponBlockedReason">Contingent{{ !contingentCoupon && couponBlockedReason ? ` (${couponBlockedReason})` : '' }}</option></select></span>
+                        <span class="nlabel">Type<HintToggle id="coupon-condition" about="the type of coupon" :text="hints['coupon-condition']" :active="activeHint === 'coupon-condition'" @toggle="toggleHint('coupon-condition')" /></span>
+                        <span class="ctrl pick"><select id="coupon-condition" v-model="couponCondition" aria-label="Coupon type"><option value="non-contingent">Non-contingent</option><option value="contingent" :disabled="!contingentCoupon && !!couponBlockedReason">Contingent{{ !contingentCoupon && couponBlockedReason ? ` (${couponBlockedReason})` : '' }}</option><option value="range-accrual" :disabled="!rangeAccrualCoupon && !!rangeAccrualBlockedReason">Range accrual{{ !rangeAccrualCoupon && rangeAccrualBlockedReason ? ` (${rangeAccrualBlockedReason})` : '' }}</option></select></span>
                       </div>
+                      <ul v-if="rangeAccrualCoupon">
+                        <li class="node" :style="conceptStyle('coupon')">
+                          <div class="nrow" @click="select('coupon')" @focusin="focusRow('coupon')">
+                            <span class="nlabel">Reference<HintToggle id="accrual-reference" about="the range accrual's reference" :text="hints['accrual-reference']" :active="activeHint === 'accrual-reference'" @toggle="toggleHint('accrual-reference')" /></span>
+                            <span class="ctrl"><input id="accrual-reference" v-model="accrualReference" type="text" aria-label="Range accrual reference name"></span>
+                          </div>
+                        </li>
+                        <li class="node" :style="conceptStyle('coupon')">
+                          <div class="nrow" @click="select('coupon')" @focusin="focusRow('coupon')">
+                            <span class="nlabel">Range<HintToggle id="accrual-range" about="the range" :text="hints['accrual-range']" :active="activeHint === 'accrual-range'" @toggle="toggleHint('accrual-range')" /></span>
+                            <span class="ctrl pick"><select id="accrual-lower-wanted" v-model="accrualLowerWanted" aria-label="Range"><option :value="false">At or below a level</option><option :value="true">Between two levels</option></select></span>
+                          </div>
+                        </li>
+                        <li v-if="accrualLowerWanted" class="node" :style="conceptStyle('coupon')">
+                          <div class="nrow" @click="select('coupon')" @focusin="focusRow('coupon')">
+                            <span class="nlabel">Lower bound<HintToggle id="accrual-lower" about="the lower bound of the range" :text="hints['accrual-lower']" :active="activeHint === 'accrual-lower'" @toggle="toggleHint('accrual-lower')" /></span>
+                            <span class="ctrl"><NumberInput id="accrual-lower" v-model="accrualLowerPercent" class="num rate" aria-label="Lower bound: in range at or above (% a year)" /><span class="unit">% a year</span></span>
+                          </div>
+                        </li>
+                        <li class="node" :style="conceptStyle('coupon')">
+                          <div class="nrow" @click="select('coupon')" @focusin="focusRow('coupon')">
+                            <span class="nlabel">Upper bound<HintToggle id="accrual-bound" about="the upper bound of the range" :text="hints['accrual-bound']" :active="activeHint === 'accrual-bound'" @toggle="toggleHint('accrual-bound')" /></span>
+                            <span class="ctrl"><NumberInput id="accrual-bound" v-model="accrualBoundPercent" class="num rate" aria-label="Upper bound: in range at or below (% a year)" /><span class="unit">% a year</span></span>
+                          </div>
+                        </li>
+                      </ul>
                       <ul v-if="contingentCoupon">
                         <li :class="['node', { sel: highlighted('coupon-barrier') }]" :style="conceptStyle('coupon-barrier')">
                           <div class="nrow" @click="select('coupon-barrier')" @focusin="focusRow('coupon-barrier')">
@@ -2299,11 +2373,11 @@ const chooseSample = (event: Event) => {
             <div v-if="lowestCloseWanted && lowestClose !== undefined" class="hint-field"><div class="field-heading"><label for="lowest-close">Lowest close: hypothetical lowest close of {{ underlierLabel }}</label><button type="button" class="hint-button" aria-label="About the lowest close" aria-controls="lowest-close-hint" :aria-expanded="activeHint === 'lowest-close'" @click="toggleHint('lowest-close')">ⓘ</button><p v-if="activeHint === 'lowest-close'" id="lowest-close-hint" class="hint-text" role="tooltip">{{ hints['lowest-close'] }}</p></div><NumberInput id="lowest-close" :model-value="lowestClose" class="final-input" @update:model-value="lowestCloseInput = $event" /></div>
             <div v-if="highestCloseWanted && highestClose !== undefined" class="hint-field"><div class="field-heading"><label for="highest-close">Highest close: hypothetical highest close of {{ underlierLabel }}</label><button type="button" class="hint-button" aria-label="About the highest close" aria-controls="highest-close-hint" :aria-expanded="activeHint === 'highest-close'" @click="toggleHint('highest-close')">ⓘ</button><p v-if="activeHint === 'highest-close'" id="highest-close-hint" class="hint-text" role="tooltip">{{ hints['highest-close'] }}</p></div><NumberInput id="highest-close" :model-value="highestClose" class="final-input" @update:model-value="highestCloseInput = $event" /></div>
             </template>
-            <div v-if="datesBeforeLast.length || floatingCoupon" class="hint-field">
-              <div class="field-heading"><span id="review-levels-label" class="observed-heading">{{ reviewHeading }}</span><button v-if="floatingCoupon" type="button" class="link-button" :disabled="referenceRatesSame" @click="sameReferenceRate">Same rate for every review</button><select v-if="datesBeforeLast.length" class="path-select" aria-label="Load a path" @change="loadPath($event)"><option value="">Load a path…</option><option v-for="(path, index) in pathOptions" :key="path.name" :value="index">{{ path.name }}</option></select></div>
-              <div class="table-wrap basket-levels review-levels" :style="conceptStyle(autocalled ? 'trigger' : 'coupon')" tabindex="0" role="region" aria-labelledby="review-levels-label"><table aria-labelledby="review-levels-label"><thead><tr><th scope="col">Month</th><th scope="col">Review</th><th v-if="autocalled" scope="col" class="review-trigger">Trigger</th><template v-if="readsLevels"><template v-if="isBasket"><th v-for="(asset, a) in basketAssets" :key="a" scope="col">{{ asset.name.trim() || `Asset ${a + 1}` }}</th><th scope="col">Basket level</th></template><th v-else scope="col">Level</th></template><th v-if="floatingCoupon" scope="col">Reference rate</th><th v-if="autocalled" scope="col">Test</th><th v-if="note.coupon" scope="col">Coupon</th></tr></thead><tbody><tr v-for="{ date, index, final } in reviewRows" :key="date.month"><th scope="row">{{ date.month }}</th><td class="review-name">{{ reviewLabel(date) }}</td><td v-if="autocalled" class="review-trigger">{{ Number.isFinite(reviewTrigger(date)) ? formatAmount(reviewTrigger(date)) : '—' }}</td><template v-if="!readsLevels" /><template v-else-if="final"><td v-if="isBasket" :colspan="basketAssets.length" class="review-unread" title="Each asset's final level is set above">—</td><td title="The final level, set above"><output class="observed-result" aria-live="polite">{{ Number.isFinite(finalLevel) ? formatAmount(finalLevel) : '—' }}</output></td></template><td v-else-if="index === undefined" :colspan="isBasket ? basketAssets.length + 1 : 1" class="review-unread" title="A non-contingent coupon reads no level">—</td><template v-else-if="isBasket"><td v-for="(assetLevel, a) in reviewAssetLevels[index]" :key="a"><NumberInput :model-value="assetLevel" class="observed-input" :aria-label="`${basketAssets[a].name.trim() || `Asset ${a + 1}`}, month ${date.month}`" @update:model-value="setReviewAssetLevel(index, a, $event)" /></td><td><output class="observed-result" aria-live="polite">{{ Number.isFinite(reviewLevels[index]) ? formatAmount(reviewLevels[index]) : '—' }}</output></td></template><td v-else><NumberInput :model-value="reviewLevels[index]" class="observed-input" :aria-label="`Level in month ${date.month}`" @update:model-value="setReviewLevel(index, $event)" /></td><td v-if="floatingCoupon"><span v-if="couponReviewOn(date) !== undefined" class="rate-cell"><NumberInput :id="`reference-rate-${date.month}`" :model-value="referenceRatePercentOn(date.month)" class="observed-input" :aria-label="`Reference rate in month ${date.month} (% a year)`" @update:model-value="setReferenceRate(date.month, $event)" /><span class="unit">%</span></span><template v-else>—</template></td><td v-if="autocalled" class="review-test-cell"><span v-if="reviewTest(date)" :class="['review-test', { called: reviewTest(date) === 'Called' || reviewTest(date) === 'Issuer called', ended: reviewTest(date) === 'Ended' }]">{{ reviewTest(date) }}</span></td><td v-if="note.coupon" class="review-test-cell"><span v-if="reviewCoupon(date)" :class="['review-test', { ended: reviewCoupon(date).startsWith('Missed') || reviewCoupon(date) === 'Ended' || reviewCoupon(date) === '—' }]" :style="conceptStyle('coupon')">{{ reviewCoupon(date) }}</span></td></tr></tbody></table></div>
+            <div v-if="datesBeforeLast.length || floatingCoupon || rangeAccrualCoupon" class="hint-field">
+              <div class="field-heading"><span id="review-levels-label" class="observed-heading">{{ reviewHeading }}</span><button v-if="floatingCoupon" type="button" class="link-button" :disabled="referenceRatesSame" @click="sameReferenceRate">Same rate for every review</button><button v-if="rangeAccrualCoupon" type="button" class="link-button" :disabled="accrualSharesSame" @click="sameAccrualShare">Same share for every review</button><select v-if="datesBeforeLast.length" class="path-select" aria-label="Load a path" @change="loadPath($event)"><option value="">Load a path…</option><option v-for="(path, index) in pathOptions" :key="path.name" :value="index">{{ path.name }}</option></select></div>
+              <div class="table-wrap basket-levels review-levels" :style="conceptStyle(autocalled ? 'trigger' : 'coupon')" tabindex="0" role="region" aria-labelledby="review-levels-label"><table aria-labelledby="review-levels-label"><thead><tr><th scope="col">Month</th><th scope="col">Review</th><th v-if="autocalled" scope="col" class="review-trigger">Trigger</th><template v-if="readsLevels"><template v-if="isBasket"><th v-for="(asset, a) in basketAssets" :key="a" scope="col">{{ asset.name.trim() || `Asset ${a + 1}` }}</th><th scope="col">Basket level</th></template><th v-else scope="col">Level</th></template><th v-if="floatingCoupon" scope="col">Reference rate</th><th v-if="rangeAccrualCoupon" scope="col">Days in range</th><th v-if="autocalled" scope="col">Test</th><th v-if="note.coupon" scope="col">Coupon</th></tr></thead><tbody><tr v-for="{ date, index, final } in reviewRows" :key="date.month"><th scope="row">{{ date.month }}</th><td class="review-name">{{ reviewLabel(date) }}</td><td v-if="autocalled" class="review-trigger">{{ Number.isFinite(reviewTrigger(date)) ? formatAmount(reviewTrigger(date)) : '—' }}</td><template v-if="!readsLevels" /><template v-else-if="final"><td v-if="isBasket" :colspan="basketAssets.length" class="review-unread" title="Each asset's final level is set above">—</td><td title="The final level, set above"><output class="observed-result" aria-live="polite">{{ Number.isFinite(finalLevel) ? formatAmount(finalLevel) : '—' }}</output></td></template><td v-else-if="index === undefined" :colspan="isBasket ? basketAssets.length + 1 : 1" class="review-unread" title="A non-contingent coupon reads no level">—</td><template v-else-if="isBasket"><td v-for="(assetLevel, a) in reviewAssetLevels[index]" :key="a"><NumberInput :model-value="assetLevel" class="observed-input" :aria-label="`${basketAssets[a].name.trim() || `Asset ${a + 1}`}, month ${date.month}`" @update:model-value="setReviewAssetLevel(index, a, $event)" /></td><td><output class="observed-result" aria-live="polite">{{ Number.isFinite(reviewLevels[index]) ? formatAmount(reviewLevels[index]) : '—' }}</output></td></template><td v-else><NumberInput :model-value="reviewLevels[index]" class="observed-input" :aria-label="`Level in month ${date.month}`" @update:model-value="setReviewLevel(index, $event)" /></td><td v-if="floatingCoupon"><span v-if="couponReviewOn(date) !== undefined" class="rate-cell"><NumberInput :id="`reference-rate-${date.month}`" :model-value="referenceRatePercentOn(date.month)" class="observed-input" :aria-label="`Reference rate in month ${date.month} (% a year)`" @update:model-value="setReferenceRate(date.month, $event)" /><span class="unit">%</span></span><template v-else>—</template></td><td v-if="rangeAccrualCoupon"><span v-if="couponReviewOn(date) !== undefined" class="rate-cell"><NumberInput :id="`accrual-share-${date.month}`" :model-value="accrualSharePercentOn(date.month)" class="observed-input" :aria-label="`Days in range in month ${date.month} (% of the period)`" @update:model-value="setAccrualShare(date.month, $event)" /><span class="unit">%</span></span><template v-else>—</template></td><td v-if="autocalled" class="review-test-cell"><span v-if="reviewTest(date)" :class="['review-test', { called: reviewTest(date) === 'Called' || reviewTest(date) === 'Issuer called', ended: reviewTest(date) === 'Ended' }]">{{ reviewTest(date) }}</span></td><td v-if="note.coupon" class="review-test-cell"><span v-if="reviewCoupon(date)" :class="['review-test', { ended: reviewCoupon(date).startsWith('Missed') || reviewCoupon(date) === 'Ended' || reviewCoupon(date) === '—' }]" :style="conceptStyle('coupon')">{{ reviewCoupon(date) }}</span></td></tr></tbody></table></div>
               <p v-if="reviewError" class="errors" role="alert">{{ reviewError }}</p>
-              <p v-if="referenceRateError" class="errors" role="alert">{{ referenceRateError }}</p>
+              <p v-if="referenceRateError" class="errors" role="alert">{{ referenceRateError }}</p><p v-if="accrualShareError" class="errors" role="alert">{{ accrualShareError }}</p>
             </div>
             <div v-if="puttable && puttableReviews.length" class="hint-field">
               <div class="field-heading"><label for="holder-put-review" class="observed-heading">The holder’s choice in this scenario</label><HintToggle id="holder-choice" about="the holder’s choice" :text="hints['holder-choice']" :active="activeHint === 'holder-choice'" @toggle="toggleHint('holder-choice')" /><select id="holder-put-review" v-model="putSelection" class="path-select"><option :value="null">The holder does not put</option><option v-for="review in puttableReviews" :key="review" :value="review">Puts on review {{ review }} of {{ puttableReviews.length + 1 }}, after {{ putMonths(review) }} {{ putMonths(review) === 1 ? 'month' : 'months' }}</option></select></div>

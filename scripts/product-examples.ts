@@ -244,4 +244,19 @@ export const productExamples: ReadonlyArray<readonly [string, Product]> = [
       },
     }),
   ],
+  [
+    'an issuer call on any quarterly review from month 12, with a range accrual coupon of 8% a year that accrues on each day a reference rate is at or below 5%, and principal at maturity',
+    note({ participations: [] }, {
+      term: { months: 120 },
+      redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { frequency: 'quarterly' }, firstReviewMonth: 12, callAmount: 0 }] },
+      coupon: { schedule: { frequency: 'quarterly' }, rate: 0.08, accrual: { reference: 'Synthetic 10-year rate', upperBound: 0.05 } },
+    }),
+  ],
+  [
+    'a range accrual coupon of 3.9% a year that accrues on each day a reference rate is from 2% to 3.3%, on a two-year note that repays principal',
+    note({ participations: [] }, {
+      term: { months: 24 },
+      coupon: { schedule: { frequency: 'quarterly' }, rate: 0.039, accrual: { reference: 'Synthetic overnight rate', upperBound: 0.033, lowerBound: 0.02 } },
+    }),
+  ],
 ]
