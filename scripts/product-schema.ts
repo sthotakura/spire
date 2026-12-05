@@ -32,7 +32,7 @@ const rulesInValidator = [
   'A floating rate is on a non-contingent coupon only, and its cap, if any, is at or above its floor.',
   'A range accrual coupon has a fixed rate and no barrier, and any lower bound is below its upper bound.',
   'Amortization is the only mechanism of its redemption, on a note. It needs a non-contingent coupon at a fixed rate, with no range accrual, on the same schedule, a payoff with no features, and no adjustment factor other than 1.',
-  'Delivery needs downside participation; one stock or a worst-of basket of stocks; a final level on the final date; no principal protection; and downside rate × (1 − buffer) of at most 1.',
+  'Delivery needs downside participation; one stock or fund share, or a worst-of basket of stocks or fund shares; a final level on the final date; no principal protection; and downside rate × (1 − buffer) of at most 1.',
   'An autocall trigger stays above zero, and at most 200% of the initial level, on every review that can call, after its step. The first review of an autocall, an issuer call or a holder put is a whole number of periods in, and leaves at least one review that can call or put.',
   'A holder put needs a tracker: upside and downside participation at 100% each and no other payoff feature. It cannot be combined with a worst-of or best-of basket, an averaged final level or delivery.',
 ]

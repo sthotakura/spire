@@ -332,11 +332,14 @@ export interface BasketDetermination {
   basketReturn: BasketReturn
 }
 
-/** A basket tracks several assets and combines their changes, by weight, into one return. */
+/**
+ * A basket tracks several assets and turns their changes into one return: a weighted average of them, or the return of the
+ * worst or the best performing asset.
+ */
 export interface BasketUnderlier {
   kind: 'basket'
   /**
-   * The assets and their weights.
+   * The assets, each with its weight in a weighted basket.
    * @minItems 2
    */
   components: BasketComponent[]
