@@ -33,9 +33,9 @@ export function tieredRateTicks(low: number, high: number): number[] {
   return Array.from({ length: Math.floor((high - first) / every + 1e-9) + 1 }, (_, i) => Math.round((first + i * every) * 1e6) / 1e6)
 }
 
-// The steps in words, for a screen reader.
-export function tieredRateDescription(tiers: RangeTier[], principal: number): string {
-  const amount = (paid: number) => (principal * (1 + paid)).toLocaleString('en-US', { maximumFractionDigits: 2 })
+// The steps in words, for a screen reader. A coupon's last payment, `lastCoupon`, an amount, is paid with the maturity payment at every rate.
+export function tieredRateDescription(tiers: RangeTier[], principal: number, lastCoupon = 0): string {
+  const amount = (paid: number) => (principal * (1 + paid) + lastCoupon).toLocaleString('en-US', { maximumFractionDigits: 2 })
   const ranges = tiers.map(({ lowerBound, upperBound, amount: paid }) => `${amount(paid)} for a rate from ${tierRateText(lowerBound)} to ${tierRateText(upperBound)}`)
-  return `Payment at maturity against the rate on the final date: ${ranges.join(', otherwise ')}, and ${amount(0)} outside every range.`
+  return `Payment at maturity${lastCoupon ? ', with the last coupon,' : ''} against the rate on the final date: ${ranges.join(', otherwise ')}, and ${amount(0)} outside every range.`
 }

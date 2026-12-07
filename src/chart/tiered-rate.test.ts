@@ -30,4 +30,8 @@ describe('the tiered range chart on a rate', () => {
   it('describes the steps', () => {
     expect(tieredRateDescription(tiers, 1000)).toBe('Payment at maturity against the rate on the final date: 1,100 for a rate from 5.25% to 5.5%, otherwise 1,080 for a rate from 5.125% to 5.625%, otherwise 1,060 for a rate from 4.75% to 5.75%, and 1,000 outside every range.')
   })
+
+  it('adds the last coupon at every rate', () => {
+    expect(tieredRateDescription(tiers, 1000, 10)).toBe('Payment at maturity, with the last coupon, against the rate on the final date: 1,110 for a rate from 5.25% to 5.5%, otherwise 1,090 for a rate from 5.125% to 5.625%, otherwise 1,070 for a rate from 4.75% to 5.75%, and 1,010 outside every range.')
+  })
 })

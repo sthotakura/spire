@@ -21,7 +21,7 @@ import { isHighlighted } from './content/selection'
 import { structureLines } from './content/structure-json'
 import { summarize } from './content/summary'
 import { finalCallLevel, paymentAtEnd, redemptionOutcome } from './domain/autocall'
-import { type Settlement, type CouponRate, couponRateOn, floatingRateOf, referenceRateLimits, amortizationOf, deliverable, autocallOf, issuerCallOf, holderPutOf, isExplicitSchedule, barrierLevelAt, basketBreakdown, deliveryFrom, basketLevelFrom, monthsPerReview, suggestedFrequency, triggerAtReview, reviewCount, reviewDates, scheduleReviews, type ReviewedMechanism, type ReviewDate, type ReviewFrequency, basketStartingLevel, equalWeights, finalLevelFrom, initialLevelFrom, initialObservationCountOf, productIssues, observationCountOf, paymentBreakdown, upsideOf, withSubFeatures, type BarrierObservation, type BasketReturn, type Determination, type DownsideParticipation, type FinalDetermination, type InitialDetermination, type ProductIssueField, type ParticipationDirection, type Product, type Underlier, type AssetKind, type Wrapper } from './domain/note'
+import { type Settlement, type CouponRate, couponRateOn, couponPerReview, floatingRateOf, referenceRateLimits, amortizationOf, deliverable, autocallOf, issuerCallOf, holderPutOf, isExplicitSchedule, barrierLevelAt, basketBreakdown, deliveryFrom, basketLevelFrom, monthsPerReview, suggestedFrequency, triggerAtReview, reviewCount, reviewDates, scheduleReviews, type ReviewedMechanism, type ReviewDate, type ReviewFrequency, basketStartingLevel, equalWeights, finalLevelFrom, initialLevelFrom, initialObservationCountOf, productIssues, observationCountOf, paymentBreakdown, upsideOf, withSubFeatures, type BarrierObservation, type BasketReturn, type Determination, type DownsideParticipation, type FinalDetermination, type InitialDetermination, type ProductIssueField, type ParticipationDirection, type Product, type Underlier, type AssetKind, type Wrapper } from './domain/note'
 import { fitLookbackObservations, fitObservations, shiftReturns, shiftToAverage } from './domain/observations'
 import { firstFeatureValues, firstLookbackMoves, firstObservationCount, startingFinalLevel, startingInitialLevel, startingProduct } from './domain/starting-note'
 import { startOver } from './start-over'
@@ -1245,30 +1245,37 @@ const couponChart = computed(() => {
   }
 })
 // A tiered range return on a rate, drawn against the rate on the final date: a step for each stretch between bounds, a filled dot where a
-// bound pays the inner range, and a dot at the scenario's rate. It is drawn only while the terms and the rate are valid.
+// bound pays the inner range, and a dot at the scenario's rate. A coupon on a rate reads no level, so its last coupon raises every step
+// alike, as the index chart adds it. It is drawn only while the terms, the rate and any reference rate or share are valid.
 const rateChart = computed(() => {
   const tiered = note.value.payoff.tieredRange
-  if (!isRate.value || tiered === undefined || errors.value.length || finalError.value || breakdown.value === null) return null
+  if (!isRate.value || tiered === undefined || errors.value.length || finalError.value || referenceRateError.value || accrualShareError.value || breakdown.value === null) return null
+  const levels = scenarioLevels.value
+  const lastCoupon = note.value.coupon === undefined ? 0 : couponPerReview(note.value, levels.lastReferenceRate, levels.lastAccrualShare)
   const principalAmount = principal.value
+  const paid = (amount: number) => principalAmount * (1 + amount) + lastCoupon
   const { low, high, steps } = tieredRateSteps(tiered.tiers)
   const top = Math.max(...tiered.tiers.map(({ amount }) => amount))
-  // The amount axis runs from a little below principal to a little above the most any range pays.
+  // The amount axis runs from a little below principal to a little above the most any range pays, with the last coupon.
   const bottomAmount = principalAmount * (1 - top / 4)
-  const topAmount = principalAmount * (1 + top * 1.25)
+  const topAmount = principalAmount * (1 + top * 1.25) + lastCoupon
   const x = (rate: number) => couponPlot.left + (rate - low) / (high - low) * (couponPlot.right - couponPlot.left)
   const y = (amount: number) => couponPlot.bottom - (amount - bottomAmount) / (topAmount - bottomAmount) * (couponPlot.bottom - couponPlot.top)
-  const rate = scenarioLevels.value.finalRate!
+  const rate = levels.finalRate!
   const inView = rate >= low && rate <= high
+  const payment = paymentAtEnd(note.value, levels)
   return {
-    steps: steps.map(({ from, to, amount }) => ({ x1: x(from), x2: x(to), y: y(principalAmount * (1 + amount)) })),
+    steps: steps.map(({ from, to, amount }) => ({ x1: x(from), x2: x(to), y: y(paid(amount)) })),
     // A bound pays the inner range, so the inner step ends in a filled dot and the outer one starts with an open one.
-    bounds: tiered.tiers.flatMap(({ lowerBound, upperBound, amount }) => [lowerBound, upperBound].map((bound) => ({ x: x(bound), y: y(principalAmount * (1 + amount)) }))),
+    bounds: tiered.tiers.flatMap(({ lowerBound, upperBound, amount }) => [lowerBound, upperBound].map((bound) => ({ x: x(bound), y: y(paid(amount)) }))),
     principalY: y(principalAmount),
     principalLabel: `Principal ${formatAmount(principalAmount)}`,
-    dot: inView ? { x: x(rate), y: y(breakdown.value.payment), title: `Rate ${tierRateText(rate)}: payment ${formatAmount(breakdown.value.payment)}` } : null,
+    dot: inView ? { x: x(rate), y: y(payment), title: `Rate ${tierRateText(rate)}: payment ${formatAmount(payment)}${lastCoupon ? ', with the last coupon' : ''}` } : null,
     xTicks: tieredRateTicks(low, high).map((tick) => ({ x: x(tick), label: tierRateText(tick) })),
-    yTicks: [...new Set([0, ...tiered.tiers.map(({ amount }) => amount)])].map((amount) => ({ y: y(principalAmount * (1 + amount)), label: formatAmount(principalAmount * (1 + amount)) })),
-    description: tieredRateDescription(tiered.tiers, principalAmount),
+    // Principal keeps its tick when the last coupon lifts the steps above it.
+    yTicks: [...new Set([principalAmount, ...[0, ...tiered.tiers.map(({ amount }) => amount)].map(paid)])].map((amount) => ({ y: y(amount), label: formatAmount(amount) })),
+    hasCoupon: lastCoupon !== 0,
+    description: tieredRateDescription(tiered.tiers, principalAmount, lastCoupon),
   }
 })
 const chartSvg = ref<SVGSVGElement | null>(null)
@@ -2493,7 +2500,7 @@ const chooseSample = (event: Event) => {
             </section>
           </template>
           <section v-else-if="rateChart" class="coupon-rate" aria-labelledby="rate-chart-heading">
-            <p class="chart-hint">The payment at maturity for each rate on the final date: the narrowest range that holds the rate pays, a bound belonging to every range it closes, and principal alone outside every range.</p>
+            <p class="chart-hint">The payment at maturity for each rate on the final date<template v-if="rateChart.hasCoupon">, with the last coupon</template>: the narrowest range that holds the rate pays, a bound belonging to every range it closes, and principal alone outside every range.</p>
             <svg class="chart coupon-chart" viewBox="0 0 620 240" role="img" :aria-label="rateChart.description" :style="conceptStyle('tiered-range')">
               <line :x1="couponPlot.left" :y1="couponPlot.bottom" :x2="couponPlot.right" :y2="couponPlot.bottom" class="axis-line"/><line :x1="couponPlot.left" :y1="couponPlot.top" :x2="couponPlot.left" :y2="couponPlot.bottom" class="axis-line"/>
               <line :x1="couponPlot.left" :y1="rateChart.principalY" :x2="couponPlot.right" :y2="rateChart.principalY" class="ref-line principal"/>
