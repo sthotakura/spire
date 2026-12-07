@@ -117,7 +117,7 @@ A protection of 0% counts as no protection. The two pay the same, and the docume
 
 ### Planned: Wedding cake note
 
-Not built. A **Wedding cake note** chip is planned for a tiered range return, the payoff of fixed returns in nested ranges of a rate ([wedding-cake.md](wedding-cake.md)). Vocabulary `Issuer title`, from Lehman's "Wedding Cake" Range Note and Wedding Cake Crude Oil-Linked Notes. The reason will say the payoff is a tiered range return, that the market also uses the name, and that the title is Lehman's.
+Not built. A **Wedding cake note** chip is planned for a tiered range return, the payoff of fixed returns in nested ranges of the underlier's final level ([wedding-cake.md](wedding-cake.md)). Vocabulary `Issuer title`, from Lehman's "Wedding Cake" Range Note and Wedding Cake Crude Oil-Linked Notes. The reason will say the payoff is a tiered range return, that the market also uses the name, and that the title is Lehman's.
 
 ## Categories
 
