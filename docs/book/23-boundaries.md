@@ -29,7 +29,9 @@ rate, and the scenario states the share of each period's days in range. Reviews 
 and a payment is made at its review. An issuer call is the issuer's choice,
 stated by a scenario. A barrier can be observed on every close, but only through the
 one lowest or highest close a scenario states. It is not combined with an
-autocall, an issuer call or a contingent coupon. A product pays in cash, or
+autocall, an issuer call or a contingent coupon. Many contracts instead observe a barrier
+continuously, on every level traded during the day, so a level touched and
+recovered before the close reaches it; that is not modelled. A product pays in cash, or
 delivers stocks where the holder bears a fall, as [Settlement](19-settlement.md)
 explains, or delivers shares of an exchange-traded fund by the same rule. An index
 cannot be delivered. Conditions observed on calendar dates would need

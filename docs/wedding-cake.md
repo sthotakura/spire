@@ -1,6 +1,6 @@
 # Wedding cake
 
-Research into a payoff of fixed returns in nested ranges, called a wedding cake. **Nothing is built.** The sources below were found on 2 December 2026. On 7 December 2026 a plan was recorded to model source 3, the LIBOR note, as written, with the rate as its underlier ([Plan](#plan)). Work resumes from the open questions under it.
+Research into a payoff of fixed returns in nested ranges, called a wedding cake. **Nothing is built.** The sources below were found on 2 December 2026. On 7 December 2026 a plan was recorded to model source 3, the LIBOR note, as written, with the rate as its underlier ([Plan](#plan)). No questions remain open; implementation waits for the go-ahead.
 
 ## Domain meaning
 
@@ -84,7 +84,7 @@ They differ on observation, on whether a range's edges count, and on how ranges 
 ## What fits the reference and what does not
 
 - **Underlier.** The underlier model ([underlier-model.md](underlier-model.md)) covers single equities, equity indices, strategy indices and funds. None of the three underliers fits: a rolling futures contract, an exchange rate and an interest rate. The plan below adds an interest rate as a third kind of underlier, beside single and basket, for source 3.
-- **Observation.** The single-date version (3) needs only the final level. Daily close observation is built for barriers ([daily-observation.md](daily-observation.md)): a scenario states the lowest and highest close from pricing to the final date. Those two numbers would also settle a range observed daily, since the closes stayed within a range exactly when the lowest is at or above its lower bound and the highest at or below its upper bound. What remains for source 1 is applying that to nested tiers, and an underlier this reference supports. Continuous monitoring (source 2) is a separate question.
+- **Observation.** The single-date version (3) needs only the final level. Daily close observation is built for barriers ([daily-observation.md](daily-observation.md)): a scenario states the lowest and highest close from pricing to the final date. Those two numbers would also settle a range observed daily, since the closes stayed within a range exactly when the lowest is at or above its lower bound and the highest at or below its upper bound. What remains for source 1 is applying that to nested tiers, and an underlier this reference supports. Continuous monitoring (source 2) will not be modelled: decided on 7 December 2026.
 - **Ranges.** Source 1 states its ranges as a share of the strike, as every level in this reference is stated. Source 3's absolute rates have no direct counterpart.
 - **Principal.** Fully protected, the same floor as principal protection at 100% with no participation.
 
@@ -94,9 +94,14 @@ Recorded on 7 December 2026. It supersedes an earlier possible model, which taug
 
 ### Decided
 
-- **Model source 3 as written, from that one filing.** No combination of sources (former open question 1).
+- **Model source 3 as written, from that one filing.** No combination of sources.
 - **The rate is the underlier.** In the filing, 6-month USD LIBOR is the only thing the payoff reads, so it is the note's underlier, not a reference label beside a placeholder index. Range accrual keeps its separate reference: there the rate decides only the coupon ([range-accrual.md](range-accrual.md)).
 - **A rate underlier variant, alone for now.** The underlier union gains a third variant, `kind: 'rate'`, beside `single` and `basket`, for any interest rate. `AssetKind` is unchanged. An exchange rate or a commodity (sources 1 and 2) waits for a source that can be modelled; whether they later share one variant measured in absolute levels is not decided.
+- **Names.** The payoff is called a **tiered range return** in the model, the interface and the book. **Wedding cake note** is a marketing name, shown as a chip, and the name of the sample. The chip's vocabulary is `Issuer title`, from Lehman's "Wedding Cake" Range Note and Wedding Cake Crude Oil-Linked Notes; its reason says the payoff is a tiered range return, that the market also uses the name, and that the title is Lehman's.
+- **Observed on the final date only.** Continuous monitoring, as in source 2, will not be modelled. A range observed on every close (source 1) waits for a source on an underlier this reference supports.
+- **Edges included**, as in source 3, and fixed, not a term. A term waits for a source that excludes them and can be modelled.
+- **No limit on the number of tiers, and an amount need only be above 0.** The rules already bound each tier; a limit would only keep the tier table short.
+- **A note only.** All three sources are notes. The market literature calls the payoff a *multiple range deposit*; a deposit waits for a source.
 
 ### A rate underlier
 
@@ -137,16 +142,16 @@ payoff: {
 
 Payment: principal × (1 + the amount of the narrowest tier that contains the final rate), or principal outside every tier. A rate on a bound is inside the tier, as in source 3 ("from and including … to and including").
 
-Proposed rules, all checked by `validateProduct`:
+Rules, all checked by `validateProduct`:
 
 1. At least one tier. Each lower bound is below its upper bound, and each bound is a rate from −5% to 20%, the limits this reference already sets on a reference rate.
-2. The tiers are nested, each inside the next, and the amounts fall outwards, as in all three sources (former open question 4).
-3. Each amount is above 0.
-4. A payoff of its own: no participations, digital return, barrier absolute return, minimum return, delivery, coupon or early redemption. Principal is always repaid in full, since no source puts it at risk (former open question 5).
+2. The tiers are nested, each inside the next, and the amounts fall outwards, as in all three sources.
+3. Each amount is above 0, with no maximum. The number of tiers has no limit.
+4. A payoff of its own: no participations, digital return, barrier absolute return, minimum return, delivery, coupon or early redemption. Principal is always repaid in full, since no source puts it at risk.
 5. No adjustment factor other than 100%. Each tier tests the final level, as a buffer, barrier or digital return does, and those already refuse one; a factor on a rate has no sourced meaning.
-6. A note, as in the filing.
+6. A note only, as in all three sources.
 
-The sample follows source 3 on a synthetic rate, since LIBOR is discontinued, at 1,000 a note over 12 months. It reads the third range as 4.75% to 5.75%, from the separately stated barriers and Example 3 (see the drafting error above), and says so in its source note. The filing's examples become tests:
+The sample, named **Wedding cake note**, follows source 3 on a synthetic rate, since LIBOR is discontinued, at 1,000 a note over 12 months. It reads the third range as 4.75% to 5.75%, from the separately stated barriers and Example 3 (see the drafting error above), and says so in its source note. The filing's examples become tests:
 
 | Final rate | Tier | Payment |
 | ---: | --- | ---: |
@@ -162,15 +167,7 @@ The sample follows source 3 on a synthetic rate, since LIBOR is discontinued, at
 1. **Underlier.** The `RateUnderlier` variant, the final rate in the scenario's levels, a rate branch wherever code switches on the underlier's kind, and the refusals in `src/domain/note.ts`, with tests for each refusal; [underlier-model.md](underlier-model.md), and book chapters 5 (Underliers) and 6 (Determination).
 2. **Payoff.** The `TieredRange` type, its validation and the maturity payment, tested with the table above and a test for each rule.
 3. **Schema.** JSDoc for both, `npm run schema`, an example in `scripts/product-examples.ts`, the table of boundary cases, and rule 2 in the validator-only list of `scripts/product-schema.ts`.
-4. **Interface.** Rate as an underlier choice beside single and basket, the final rate as a scenario input, a tier table (lower bound, upper bound, amount), the summary, calculation, formula and JSON views, and a "not with a rate underlier" label on each feature that refuses one.
+4. **Interface.** Rate as an underlier choice beside single and basket, the final rate as a scenario input, a tier table (lower bound, upper bound, amount), the summary, calculation, formula and JSON views, and a "not with a rate underlier" label on each feature that refuses one. The Wedding cake note chip, with its rule in [marketing-names.md](marketing-names.md) and `src/content/names.ts`.
 5. **Chart.** Payment against the final rate, on absolute levels.
-6. **Sample** in its own group, with a source note on the synthetic rate, the drafting error and the 12-month term.
+6. **Sample**, Wedding cake note, in its own group, with a source note on the synthetic rate, the drafting error and the 12-month term.
 7. **Book.** A section in chapter 14 (Digital return), since both pay fixed amounts, to avoid renumbering chapters 15 to 23; a chart in `scripts/book-charts.ts`; `docs/book-outline.md`; a PLAN section.
-
-## Open questions
-
-1. **Name.** "Wedding cake" is Lehman's marketing title and market slang. Should the book use a descriptive name ("tiered range return") and mention the nickname, or show it as a name chip, following [marketing-names.md](marketing-names.md)?
-2. **Limits.** How many tiers at most (the sources have three), and how high an amount?
-3. **Path observation.** Source 1 observes daily and source 2 continuously, as the market literature describes. Daily close, with the lowest and highest close already in a scenario, would extend to nested tiers (see *What fits the reference*), but waits for a source on a supported underlier. Continuous monitoring is not modelled anywhere in this reference.
-4. **Edges.** Included in source 3 and excluded in sources 1 and 2. The plan includes them, following source 3; a term for it waits for a source that excludes them and can be modelled.
-5. **Wrapper.** All three sources are notes. The market literature calls the payoff a *multiple range deposit*. The plan allows a note only; a deposit waits for a source.

@@ -115,6 +115,10 @@ Tracker, Outperformance and Participation note name a product that only follows 
 
 A protection of 0% counts as no protection. The two pay the same, and the documentation already treats "absent" and "0%" as different descriptions of the same payment.
 
+### Planned: Wedding cake note
+
+Not built. A **Wedding cake note** chip is planned for a tiered range return, the payoff of fixed returns in nested ranges of a rate ([wedding-cake.md](wedding-cake.md)). Vocabulary `Issuer title`, from Lehman's "Wedding Cake" Range Note and Wedding Cake Crude Oil-Linked Notes. The reason will say the payoff is a tiered range return, that the market also uses the name, and that the title is Lehman's.
+
 ## Categories
 
 The SSPA groups products into four categories: Capital Protection, Yield Enhancement, Participation and Leverage (which holds warrants and similar products). A category is a broad class with one answer per note, unlike the names above, of which several can apply. SPIRe uses the SSPA's word "Capital Protection", not "capital guarantee", since the issuer's credit risk remains.

@@ -122,7 +122,7 @@ All five steps are done. The model, the worked examples (each row is a domain te
 ## Open questions
 
 1. **The upside barrier test.** Decided: strictly above. The only public source cited ([SEC 424B2](https://www.sec.gov/Archives/edgar/data/19617/000161577418007603/s111907_424b2.htm)) says strictly greater than for its upper barrier. A public shark fin term sheet may differ; revisit if one is found.
-2. **Closing levels.** Both cited notes compare closing levels on any day in the period, not intraday levels. Other notes may monitor differently (one product supplement allows intraday or weekly monitoring, per [barrier.md](barrier.md)).
+2. **Closing levels.** Both cited notes compare closing levels on any day in the period, not intraday levels. Decided on 7 December 2026: continuous (intraday) monitoring will not be modelled. Other notes may monitor differently (one product supplement allows intraday or weekly monitoring, per [barrier.md](barrier.md)).
 3. **Rebate with a fall and a downside feature.** Allowed, with the consequence stated in the scope above: the rebate and the downside term are added. No public note shows it, so the combination rests on each part being defined on its own.
 4. **Lookback and basket.** Whether the period and the extreme apply to a lookback level or a basket level, and how.
 5. **Dates.** A coupon or call observed on stated dates still needs [observation-dates.md](observation-dates.md); the extreme close does not replace it.
