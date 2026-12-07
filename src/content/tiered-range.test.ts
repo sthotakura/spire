@@ -15,7 +15,7 @@ const onIndex: SingleProduct = {
   redemption: { kind: 'bullet' },
   term: { months: 12 },
   underlier: { kind: 'single', components: [{ asset: { kind: 'equity-index', name: 'Synthetic Index' } }], determination: { initial: { kind: 'given', level: 100 }, final: { kind: 'final-date' } } },
-  payoff: { participations: [], tieredRange: { tiers: [{ lowerBound: 0.85, upperBound: 1.2, amount: 0.15 }, { lowerBound: 0.8, upperBound: 1.25, amount: 0.075 }, { lowerBound: 0.75, upperBound: 1.35, amount: 0.05 }] } },
+  payoff: { participations: [], tieredRange: { tiers: [{ lowerBound: 0.85, upperBound: 1.2, amount: 0.15 }, { lowerBound: 0.7, upperBound: 1.35, amount: 0.075 }, { lowerBound: 0.55, upperBound: 1.5, amount: 0.05 }] } },
   principalAmount: 1000,
 }
 const onRate = sampleBySlug('wedding-cake-note')!.product
@@ -25,7 +25,7 @@ const rateAt = (finalRate: number) => paymentBreakdown(onRate, { initial: Number
 
 describe('a tiered range return in words', () => {
   it('states the ranges as a share of the initial level on an index', () => {
-    expect(sentence(onIndex)).toBe('A 1-year note that redeems at maturity and pays a tiered range return on Synthetic Index, measured point-to-point from 100, with fixed returns of 15% from 85% to 120%, 7.5% from 80% to 125% and 5% from 75% to 135% of the initial level, and principal alone outside them.')
+    expect(sentence(onIndex)).toBe('A 1-year note that redeems at maturity and pays a tiered range return on Synthetic Index, measured point-to-point from 100, with fixed returns of 15% from 85% to 120%, 7.5% from 70% to 135% and 5% from 55% to 150% of the initial level, and principal alone outside them.')
   })
 
   it('states the ranges as rates on a rate, read on the final date', () => {

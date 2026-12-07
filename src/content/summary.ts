@@ -58,7 +58,7 @@ function termPhrase(months: number): { article: string; text: string } {
 // A tier's bounds and a rate are stated to three decimal places of a percent, such as 5.125%.
 const boundPercent = (fraction: number) => Number.isFinite(fraction) ? `${(fraction * 100).toLocaleString('en-US', { maximumFractionDigits: 3 })}%` : '—'
 
-// Each range with the return it pays, narrowest first: "15% from 85% to 120%, 7.5% from 80% to 125% and 5% from 75% to 135%".
+// Each range with the return it pays, narrowest first: "15% from 85% to 120%, 7.5% from 70% to 135% and 5% from 55% to 150%".
 export const rangesPhrase = (tiered: TieredRange): string => {
   const ranges = tiered.tiers.map(({ lowerBound, upperBound, amount: paid }) => `${weightPercent(paid)} from ${boundPercent(lowerBound)} to ${boundPercent(upperBound)}`)
   return ranges.length === 1 ? ranges[0] : `${ranges.slice(0, -1).join(', ')} and ${ranges.at(-1)}`

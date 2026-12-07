@@ -478,7 +478,7 @@ const conditionalPercent = ref(firstFeatureValues.conditional)
 // values while it is off. They start as the ranges of the crude oil note in docs/wedding-cake.md.
 interface TierRow { lowerPercent: number; upperPercent: number; amountPercent: number }
 const tieredSelected = ref(false)
-const startingTiers: TierRow[] = [{ lowerPercent: 85, upperPercent: 120, amountPercent: 15 }, { lowerPercent: 80, upperPercent: 125, amountPercent: 7.5 }, { lowerPercent: 75, upperPercent: 135, amountPercent: 5 }]
+const startingTiers: TierRow[] = [{ lowerPercent: 85, upperPercent: 120, amountPercent: 15 }, { lowerPercent: 70, upperPercent: 135, amountPercent: 7.5 }, { lowerPercent: 55, upperPercent: 150, amountPercent: 5 }]
 const tierRows = ref<TierRow[]>(startingTiers.map((row) => ({ ...row })))
 // On a rate the ranges are rates a year, kept apart from the ranges on a level, so changing the underlier does not read one as the other.
 // They start as the ranges of the LIBOR note in docs/wedding-cake.md.
@@ -2312,11 +2312,10 @@ const chooseSample = (event: Event) => {
                       </div>
                       <ul v-if="issuesFor('tieredRange').length" class="errors" role="alert"><li v-for="message in issuesFor('tieredRange')" :key="message">{{ message }}</li></ul>
                       <ul>
-                        <li v-for="(row, index) in activeTiers.value" :key="index" :class="['node', { sel: highlighted('tiered-range') }]" :style="conceptStyle('tiered-range')">
+                        <li v-for="(row, index) in activeTiers.value" :key="`${underlierKind}-${index}`" :class="['node', { sel: highlighted('tiered-range') }]" :style="conceptStyle('tiered-range')">
                           <div class="nrow" @click="select('tiered-range')" @focusin="focusRow('tiered-range')">
-                            <span class="nlabel">Range {{ index + 1 }}</span>
-                            <span class="ctrl"><NumberInput :id="index === 0 ? 'rate-tiered-range' : `tier-${index + 1}-lower`" v-model="row.lowerPercent" class="num rate" :aria-label="`Range ${index + 1}: lower bound (${isRate ? '% a year' : '% of the initial level'})`" /><span class="unit">% to</span><NumberInput :id="`tier-${index + 1}-upper`" v-model="row.upperPercent" class="num rate" :aria-label="`Range ${index + 1}: upper bound (${isRate ? '% a year' : '% of the initial level'})`" /><span class="unit">{{ isRate ? '% a year' : '%' }}</span></span>
-                            <span class="ctrl"><label :for="`tier-${index + 1}-amount`">Pays</label><NumberInput :id="`tier-${index + 1}-amount`" v-model="row.amountPercent" class="num rate" :aria-label="`Range ${index + 1}: return on principal (%)`" /><span class="unit">%</span><button v-if="activeTiers.value.length > 1" type="button" class="xbtn" :aria-label="`Remove range ${index + 1}`" @click.stop="removeTier(index)">×</button></span>
+                            <span class="nlabel tier-no" :title="`Range ${index + 1}`">{{ index + 1 }}</span>
+                            <span class="ctrl tier"><NumberInput :id="index === 0 ? 'rate-tiered-range' : `tier-${index + 1}-lower`" v-model="row.lowerPercent" class="num rate" :aria-label="`Range ${index + 1}: lower bound (${isRate ? '% a year' : '% of the initial level'})`" /><span class="unit">to</span><NumberInput :id="`tier-${index + 1}-upper`" v-model="row.upperPercent" class="num rate" :aria-label="`Range ${index + 1}: upper bound (${isRate ? '% a year' : '% of the initial level'})`" /><span class="unit">%</span><label :for="`tier-${index + 1}-amount`" class="unit">pays</label><NumberInput :id="`tier-${index + 1}-amount`" v-model="row.amountPercent" class="num rate" :aria-label="`Range ${index + 1}: return on principal (%)`" /><span class="unit">%</span><button v-if="activeTiers.value.length > 1" type="button" class="xbtn" :aria-label="`Remove range ${index + 1}`" @click.stop="removeTier(index)">×</button></span>
                           </div>
                         </li>
                         <li class="addrow"><button type="button" class="addbtn" @click="addTier">＋ Add range</button></li>

@@ -161,19 +161,19 @@ return beside it, and principal is never at risk from the level. It is on a
 note redeemed at maturity in cash, with no coupon.
 
 Assume principal of 1,000, an index that starts at 100, and three ranges: 15%
-from 85% to 120% of the initial level, 7.5% from 80% to 125%, and 5% from 75% to
-135%.
+from 85% to 120% of the initial level, 7.5% from 70% to 135%, and 5% from 55% to
+150%.
 
 ```text
 Index at 100: inside all three; the narrowest, 85% to 120%, pays; payment = 1,000 × (1 + 15%) = 1,150
 Index at 120: on the first range's upper bound, inside it; payment = 1,150
 Index at 122: outside the first range, inside the second; payment = 1,075
-Index at 78: inside the third range only; payment = 1,050
-Index at 135: on the third range's upper bound, inside it; payment = 1,050
-Index at 140: outside every range; payment = 1,000
+Index at 60: inside the third range only; payment = 1,050
+Index at 150: on the third range's upper bound, inside it; payment = 1,050
+Index at 160: outside every range; payment = 1,000
 ```
 
-![Payoff of a tiered range return: 15% from 85% to 120% of the initial level, 7.5% from 80% to 125% and 5% from 75% to 135%, at a final level of 122](charts/tiered-range.svg)
+![Payoff of a tiered range return: 15% from 85% to 120% of the initial level, 7.5% from 70% to 135% and 5% from 55% to 150%, at a final level of 122](charts/tiered-range.svg)
 
 The level is read the way the rest of the payoff reads it. An averaged final
 level is the average, and a basket's level is its starting level of 100 moved by

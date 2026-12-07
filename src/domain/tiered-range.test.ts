@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { basketBreakdown, maturityPayment, paymentBreakdown, productIssues, tierAt, validateProduct, type BasketUnderlier, type Product, type RangeTier, type SingleProduct } from './note'
 
-// Synthetic: the equity index example in docs/wedding-cake.md, on the ranges of Lehman's crude oil note (source 1), read on the final date.
+// Synthetic: the equity index example in docs/wedding-cake.md, read on the final date.
 const tiers: RangeTier[] = [
   { lowerBound: 0.85, upperBound: 1.2, amount: 0.15 },
-  { lowerBound: 0.8, upperBound: 1.25, amount: 0.075 },
-  { lowerBound: 0.75, upperBound: 1.35, amount: 0.05 },
+  { lowerBound: 0.7, upperBound: 1.35, amount: 0.075 },
+  { lowerBound: 0.55, upperBound: 1.5, amount: 0.05 },
 ]
 const tiered: SingleProduct = {
   wrapper: 'note',
@@ -28,20 +28,21 @@ describe('tiered range payment', () => {
     [120, 1150],
     [85, 1150],
     [122, 1075],
-    [80, 1075],
-    [78, 1050],
-    [135, 1050],
-    [140, 1000],
-    [60, 1000],
-    [74.99, 1000],
-    [135.01, 1000],
+    [70, 1075],
+    [135, 1075],
+    [60, 1050],
+    [150, 1050],
+    [160, 1000],
+    [50, 1000],
+    [54.99, 1000],
+    [150.01, 1000],
   ])('pays the narrowest range’s return at a final level of %s: %s', (final, payment) => {
     expect(maturityPayment(tiered, { initial: 100, final })).toBeCloseTo(payment, 8)
   })
 
   it('states the level, the range and the return in the breakdown', () => {
     expect(paymentBreakdown(tiered, { initial: 100, final: 122 }).tieredRange).toEqual({ level: 1.22, tier: 1, amount: 0.075 })
-    expect(paymentBreakdown(tiered, { initial: 100, final: 140 }).tieredRange).toEqual({ level: 1.4, amount: 0 })
+    expect(paymentBreakdown(tiered, { initial: 100, final: 160 }).tieredRange).toEqual({ level: 1.6, amount: 0 })
   })
 
   it('reads the final level as a fraction of the initial level', () => {
@@ -85,7 +86,7 @@ describe('tier matching', () => {
   it('finds the first range that contains a level, bounds included, whatever the level’s unit', () => {
     expect(tierAt(tiers, 1)).toBe(0)
     expect(tierAt(tiers, 1.25)).toBe(1)
-    expect(tierAt(tiers, 0.7)).toBe(-1)
+    expect(tierAt(tiers, 0.5)).toBe(-1)
     const rates: RangeTier[] = [{ lowerBound: 0.0525, upperBound: 0.055, amount: 0.1 }, { lowerBound: 0.05125, upperBound: 0.05625, amount: 0.08 }]
     expect(tierAt(rates, 0.056)).toBe(1)
   })

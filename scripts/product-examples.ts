@@ -267,7 +267,7 @@ export const productExamples: ReadonlyArray<readonly [string, Product]> = [
     }),
   ],
   [
-    'a tiered range return on an equity index: 15% from 85% to 120% of the initial level, 7.5% from 80% to 125%, 5% from 75% to 135%, and principal outside them',
-    note({ participations: [], tieredRange: { tiers: [{ lowerBound: 0.85, upperBound: 1.2, amount: 0.15 }, { lowerBound: 0.8, upperBound: 1.25, amount: 0.075 }, { lowerBound: 0.75, upperBound: 1.35, amount: 0.05 }] } }, { term: { months: 12 } }),
+    'a tiered range return on an equity index: 15% from 85% to 120% of the initial level, 7.5% from 70% to 135%, 5% from 55% to 150%, and principal outside them',
+    note({ participations: [], tieredRange: { tiers: [{ lowerBound: 0.85, upperBound: 1.2, amount: 0.15 }, { lowerBound: 0.7, upperBound: 1.35, amount: 0.075 }, { lowerBound: 0.55, upperBound: 1.5, amount: 0.05 }] } }, { term: { months: 12 } }),
   ],
 ]

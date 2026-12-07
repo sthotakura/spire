@@ -148,7 +148,7 @@ Payment: principal × (1 + the amount of the narrowest tier that contains the fi
 - **A rate:** absolute levels, a rate a year. 0.0525 is 5.25%.
 - **A single underlier or a basket:** fractions of the initial level, as every other level in this reference is, and as source 1 states its ranges. The level read is the final level ÷ the initial level (for a basket, 1 + the basket return), so 0.85 is 85% of the initial level.
 
-On a synthetic equity index, the ranges of source 1, read on the final date:
+On a synthetic equity index, read on the final date, with a first range from source 1 and wider outer ranges, spread so that each step shows on a payoff chart:
 
 ```ts
 underlier: { kind: 'single', components: [{ asset: { kind: 'equity-index', name: 'Synthetic Index' } }], determination: { initial: { kind: 'given', level: 100 }, final: { kind: 'final-date' } } },
@@ -157,8 +157,8 @@ payoff: {
   tieredRange: {
     tiers: [
       { lowerBound: 0.85, upperBound: 1.20, amount: 0.15 },
-      { lowerBound: 0.80, upperBound: 1.25, amount: 0.075 },
-      { lowerBound: 0.75, upperBound: 1.35, amount: 0.05 },
+      { lowerBound: 0.70, upperBound: 1.35, amount: 0.075 },
+      { lowerBound: 0.55, upperBound: 1.50, amount: 0.05 },
     ],
   },
 }
@@ -169,9 +169,9 @@ payoff: {
 | 100 | first | 1,150 |
 | 120 | first (edge) | 1,150 |
 | 122 | second | 1,075 |
-| 78 | third | 1,050 |
-| 140 | none | 1,000 |
-| 60 | none | 1,000 |
+| 60 | third | 1,050 |
+| 160 | none | 1,000 |
+| 50 | none | 1,000 |
 
 **Baskets.** A basket comes with no extra rule, since it already reduces to one return. For a weighted basket that is the weighted return, which raises no question. For a worst-of or best-of basket it is the lowest or highest component return, so a worst-of note pays a tier's amount when the worst performer is in range, even if another component has risen past the upper bound. That reading is an assumption of this reference; no filing shows a tiered range on a basket.
 

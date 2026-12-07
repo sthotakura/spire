@@ -2225,13 +2225,13 @@
               "amount": 0.15
             },
             {
-              "lowerBound": 0.8,
-              "upperBound": 1.25,
+              "lowerBound": 0.7,
+              "upperBound": 1.35,
               "amount": 0.075
             },
             {
-              "lowerBound": 0.75,
-              "upperBound": 1.35,
+              "lowerBound": 0.55,
+              "upperBound": 1.5,
               "amount": 0.05
             }
           ]
