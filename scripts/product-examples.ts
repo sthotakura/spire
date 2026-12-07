@@ -270,4 +270,13 @@ export const productExamples: ReadonlyArray<readonly [string, Product]> = [
     'a tiered range return on an equity index: 15% from 85% to 120% of the initial level, 7.5% from 70% to 135%, 5% from 55% to 150%, and principal outside them',
     note({ participations: [], tieredRange: { tiers: [{ lowerBound: 0.85, upperBound: 1.2, amount: 0.15 }, { lowerBound: 0.7, upperBound: 1.35, amount: 0.075 }, { lowerBound: 0.55, upperBound: 1.5, amount: 0.05 }] } }, { term: { months: 12 } }),
   ],
+  [
+    'a tiered range return on a rate, on a note the issuer may call quarterly at principal, with a fixed coupon of 4% a year paid quarterly',
+    note({ participations: [], tieredRange: { tiers: [{ lowerBound: 0.0525, upperBound: 0.055, amount: 0.1 }, { lowerBound: 0.0475, upperBound: 0.0575, amount: 0.06 }] } }, {
+      term: { months: 12 },
+      underlier: { kind: 'rate', name: 'Synthetic 6-month rate', final: { kind: 'final-date' } },
+      redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { frequency: 'quarterly' }, callAmount: 0 }] },
+      coupon: { schedule: { frequency: 'quarterly' }, rate: 0.04 },
+    }),
+  ],
 ]

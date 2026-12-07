@@ -33,6 +33,11 @@ describe('a tiered range return in words', () => {
     expect(summarize(onRate).find(({ text }) => text === 'tiered range return')?.concept).toBe('tiered-range')
   })
 
+  it('states an issuer call and a coupon beside the ranges on a rate', () => {
+    const callable: Product = { ...onRate, redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { frequency: 'quarterly' }, callAmount: 0 }] }, coupon: { schedule: { frequency: 'quarterly' }, rate: 0.04 } }
+    expect(sentence(callable)).toBe('A 1-year note that the issuer may call early on any quarterly review before maturity, repaying principal, and otherwise redeems at maturity and pays a tiered range return on Synthetic 6-month rate, read on the final date, with fixed returns of 10% for a rate from 5.25% to 5.5%, 8% from 5.125% to 5.625% and 6% from 4.75% to 5.75%, and principal alone outside them. It pays a fixed coupon of 4% a year (1% a review) on each quarterly review, whatever the underlier does.')
+  })
+
   it('reads the rate itself in the formula and the words', () => {
     expect(paymentFormula(onRate)[0].segments.map(({ text }) => text).join('')).toBe('Rate on the final date')
     expect(paymentInWords(onRate)).toBe('If Synthetic 6-month rate is from 5.25% to 5.5% on the final date, both included, the payment is 1,100, principal plus a fixed 10%. Otherwise, from 5.125% to 5.625%, it is 1,080, principal plus a fixed 8%. Otherwise, from 4.75% to 5.75%, it is 1,060, principal plus a fixed 6%. Outside every range it is principal, 1,000, so the payment never goes below principal.')

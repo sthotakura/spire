@@ -57,6 +57,19 @@ All three are Lehman Brothers Holdings Inc. Medium-Term Notes, Series I, filed w
    - The filing's examples: LIBOR of 5.375% pays $1,100; 5.60% pays $1,080; 5.05% pays $1,060; 4.625% pays $1,000.
    - **Drafting error, settled from the filing itself.** The Third Barrier Range is defined "From and including the First Lower Barrier to and including the First Upper Barrier", which would make it equal to the first range. The separately stated Third Lower Barrier (4.75%) and Third Upper Barrier (5.75%), and Example 3 (5.05%, below the first and second ranges, pays 6%), show that the third range is 4.75% to 5.75%.
 
+### Issuer programmes
+
+Found by the user on 7 December 2026. Both are base prospectuses: an issuer's menu of payoff formulas, which the Final Terms of each issue choose from and combine. They are not issued notes, so they define the formulas and how they combine, not the terms of a product sold.
+
+4. **Natixis, Euro Medium Term Note Programme, base prospectus, 2019** ([PDF](https://equityderivatives.natixis.com/wp-content/uploads/2019/04/EMTN-2019-Base-Prospectus.pdf)). Lists "Multi-Ladder (Wedding Cake) Redemption" and "Multi-Ladder (Wedding Cake) Coupon" among the payoffs for rate, currency, inflation and hybrid notes (page 25); not for equity notes.
+   - The redemption (page 893): the Redemption Price is "Min(Cap; Max(Reference + ∑ Valid(k) × Ladder(k); Floor))", where Valid(k) is 1 when the final condition of Trigger(k) is true. Ladders are added, so nested ranges each adding an increment pay the same as the narrowest range paying the sum.
+   - The coupon (page 902): the same formula for each interest period's rate.
+   - **How the parts combine.** "In addition to the specified Redemption Provision, the Interest Provision … is specified in the Final Terms", and "Additional Provisions can be specified" too (page 884). A note has a redemption formula and a coupon formula of its own, chosen separately, so a wedding cake redemption with a coupon beside it is part of the programme's design.
+5. **Mediobanca, Euro Medium Term Note Programme, base prospectus update, 2025** ([PDF](https://www.mediobanca.com/static/upload_new/med/0001/mediobanca-snp-update-2025---base-prospectus.pdf)).
+   - "Continuous FX Wedding Cake Notes" (page 432): a final payout of Nominal Amount × FXR_n for the narrowest range the level stayed within on each Observation Date, and Nominal Amount outside them all: source 2's shape.
+   - "FX Wedding Cake Interest" (page 477): the same nested ranges set each interest period's coupon, observed on every date of the period, and zero outside them all.
+   - Automatic Early Redemption is a condition of the programme; neither formula says what a note called early pays in its place.
+
 ### A near miss
 
 Merrill Lynch's 100% Principal Protected Absolute Return Range Notes on the S&P 500, due 6 April 2010 ([SEC 424B3](https://www.sec.gov/Archives/edgar/data/65100/000119312508203205/d424b3.htm)), are on an equity index and use one range, 29% either side of the starting value, observed on each business day of the valuation period. Inside the range they pay the absolute percentage change, and outside it a fixed Out-of-Range Payment. That is a relative of barrier absolute return with daily observation, not a wedding cake: one range, and a proportional amount, not fixed tiers.
@@ -77,7 +90,7 @@ All three agree on these:
 - three nested ranges, with the highest amount in the innermost range;
 - 0% outside the widest range;
 - full principal in every outcome;
-- one payment at maturity, with no coupon and no early redemption.
+- one payment at maturity, with no coupon and no early redemption. Sources 4 and 5 show the payoff beside a coupon in an issuer's programme, and as a coupon itself.
 
 They differ on observation, on whether a range's edges count, and on how ranges are stated.
 
@@ -180,7 +193,7 @@ Rules, all checked by `validateProduct`:
 1. At least one tier, and each lower bound is below its upper bound. On a rate each bound is from −5% to 20%, the limits this reference already sets on a reference rate. On a single underlier or a basket each bound is above 0 and at most 2, the limits this reference sets on a barrier's level. Both are limits of this reference, not of the product type.
 2. The tiers are nested, each inside the next, and the amounts fall outwards, as in all three sources.
 3. Each amount is above 0, with no maximum. The number of tiers has no limit.
-4. A payoff of its own: no participations, digital return, barrier absolute return, minimum return, delivery, coupon or early redemption. Principal is always repaid in full, since no source puts it at risk.
+4. A payoff of its own: no participations, digital return, barrier absolute return, minimum return or delivery. Principal is always repaid in full at maturity, since no source puts it at risk. A coupon and early redemption are allowed beside it (see *Coupons and calls* under As built); amortization is not, since it leaves nothing at maturity.
 5. No adjustment factor other than 100%. Each tier tests the final level, as a buffer, barrier or digital return does, and those already refuse one, since whether a factor applies before the test is not settled; on a rate a factor has no meaning at all.
 6. A note only, as in all three sources.
 7. Any underlier: a rate, a single underlier or a basket.
@@ -213,4 +226,6 @@ The steps above were followed. Choices the plan left to the build:
 - **Bound limits in the schema.** The tier bounds have one range on a rate and another on any other underlier, so the schema states the union on the fields (−0.05 to 2) and narrows it with a third `if/then` condition on the underlier's kind. The boundary-case table checks both sets of limits against `validateProduct`. Rules 2, 4 and 6 and the rate's need for a tiered range return are in the validator-only list.
 - **Reaching a rate in the builder.** Rate is offered as an underlier once a tiered range return is selected, labelled "needs a tiered range return" until then; every other feature is labelled "Not with a rate underlier". Removing the tiered range return on a rate returns the underlier to the single asset, whose terms a rate keeps. The ranges on a rate are kept apart from the ranges on a level, so switching does not read a rate as a share of the initial level, and start from source 3's.
 - **Views on a rate.** The determination node is hidden, and a Rate node with its name stands in for the asset. The payoff chart is replaced by a step chart of the payment against the rate, with a filled dot where a bound pays the inner range; the path through the payoff, built from a 1:1 move, is not offered. Rates in the summary, steps and chart are written to three decimal places of a percent, as 5.125% needs.
+- **Coupons and calls**, added on 7 December 2026 (PLAN §61). Rule 4 first refused a coupon and early redemption, since none of sources 1 to 3 has either. Source 4 pairs a wedding cake redemption with a coupon of its own in an issuer's programme, so a coupon is allowed beside a tiered range return: fixed, contingent, floating or range accrual. Early redemption is allowed as an assumption, since no source says what a called wedding cake note pays: as for every other payoff here, a note called by an autocall or the issuer pays its call amount, and the ranges are never read. Amortization is refused, since it leaves nothing at maturity, and a holder put already needs a tracker. On a rate an autocall and a contingent coupon are refused, since the trigger and the barrier are shares of an initial level the rate does not have; a coupon that reads no level of the rate and an issuer call are allowed. In the builder, early redemption on a rate starts with the issuer call.
+- **A wedding cake coupon**, the nested ranges setting each period's coupon (sources 4 and 5), is not modelled: no issued note with one was found, and source 5 observes every date of the period.
 - **Adding a range** widens the widest by 5 points of the initial level each side, or a quarter of a point on a rate, and pays half its return, so the ranges still nest and fall outwards.

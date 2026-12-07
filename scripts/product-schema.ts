@@ -35,8 +35,8 @@ const rulesInValidator = [
   'Amortization is the only mechanism of its redemption, on a note. It needs a non-contingent coupon at a fixed rate, with no range accrual, on the same schedule, a payoff with no features, and no adjustment factor other than 1.',
   'Delivery needs downside participation; one stock or fund share, or a worst-of basket of stocks or fund shares; a final level on the final date; no principal protection; and downside rate × (1 − buffer) of at most 1.',
   'An autocall trigger stays above zero, and at most 200% of the initial level, on every review that can call, after its step. The first review of an autocall, an issuer call or a holder put is a whole number of periods in, and leaves at least one review that can call or put.',
-  'A tiered range return has each range inside the next and wider, each paying less than the one inside it, and is a payoff of its own: no participation, principal protection, digital return, barrier absolute return or minimum return. It is on a note redeemed at maturity in cash, with no coupon.',
-  'A rate underlier needs a tiered range return, the only payoff that reads a level and not a return from an initial level.',
+  'A tiered range return has each range inside the next and wider, each paying less than the one inside it, and is a payoff of its own: no participation, principal protection, digital return, barrier absolute return or minimum return. It is on a note, in cash.',
+  'A rate underlier needs a tiered range return, the only payoff that reads a level and not a return from an initial level. It cannot take an autocall or a contingent coupon, which read a share of an initial level.',
   'A holder put needs a tracker: upside and downside participation at 100% each and no other payoff feature. It cannot be combined with a worst-of or best-of basket, an averaged final level or delivery.',
 ]
 

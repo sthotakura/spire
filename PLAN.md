@@ -710,6 +710,17 @@ A payoff of fixed returns in nested ranges of the final level, sold as a wedding
 - **Sample.** Wedding cake note, in its own group, on a synthetic rate over 12 months, with the filing's third range read from its stated barriers; the filing's examples are tests.
 - **Book.** A Fixed returns in nested ranges section in chapter 14, with a chart on an index and one on a rate; a section on a rate in chapter 5 and a sentence in chapter 6; three schema conditions in chapter 22.
 
+## 61. Allow a coupon and early redemption beside a tiered range return
+
+Two issuer base prospectuses, Natixis's 2019 EMTN programme and Mediobanca's 2025 update, define a wedding cake as a redemption and as a coupon; Natixis gives every note a redemption formula and a coupon formula chosen separately. See [docs/wedding-cake.md](docs/wedding-cake.md), sources 4 and 5.
+
+- **Coupon.** A tiered range return takes any coupon: fixed, contingent, floating or range accrual. On a rate a contingent coupon is refused, since its barrier is a share of an initial level.
+- **Early redemption.** An autocall or an issuer call, as an assumption: a called note pays its call amount and the ranges are not read. On a rate an autocall is refused. Amortization is refused, and a holder put still needs a tracker.
+- **Interface.** The coupon and early redemption are no longer blocked by a tiered range return; Autocallable is labelled "not with a rate underlier", Amortizing "not with a tiered range return", and Rate "not with an autocall" or "not with a contingent coupon". Early redemption on a rate starts with the issuer call. The summary on a rate states the call and the coupon.
+- **Schema.** An example on a rate with an issuer call and a fixed coupon; the validator-only rules updated.
+- **Book.** Chapter 14 and chapter 5 say what can sit beside the ranges.
+- **Not modelled.** A wedding cake coupon, the nested ranges setting each period's coupon: no issued note with one was found.
+
 ## Later direction: a composable form
 
 Eventually the outline should become a composable form, where the reader builds a note by dragging concepts into place. The model already suits this: the note is composed from small named parts rather than one universal object, the outline has the same shape as the Structure JSON, and each concept has its own row, colour and highlights. The form would be another way to edit the same tree. It is worth building once there are enough concepts to arrange; it is not planned yet.

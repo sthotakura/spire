@@ -140,7 +140,10 @@ rate itself.
 Only a [tiered range return](14-digital-return.md#on-a-rate) reads a rate,
 because its ranges can be stated as rates. Every other payoff feature in this
 book measures a return from an initial level. Like any other underlier's level,
-the rate is a scenario input, here from −5% to 20% a year.
+the rate is a scenario input, here from −5% to 20% a year. For the same reason a
+note on a rate cannot be autocalled or pay a contingent coupon, whose trigger and
+barrier are shares of an initial level; a coupon that reads no level, or a call
+at the issuer's choice, can sit beside the ranges.
 
 A rate that decides a coupon, such as a floating coupon's reference rate or a
 range accrual's, is not the underlier: the payoff still reads the underlier, and

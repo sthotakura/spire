@@ -158,7 +158,10 @@ range that is watched during the term.
 It is a payoff of its own. Nothing is paid for the size of a rise or a fall,
 so there is no participation, protection floor, digital return or minimum
 return beside it, and principal is never at risk from the level. It is on a
-note redeemed at maturity in cash, with no coupon.
+note paid in cash. A coupon can be paid beside it, as issuers' programmes allow
+a wedding cake redemption to have a coupon of its own. A note can also be called
+early: this reference assumes, as for every other payoff, that a called note
+pays its call amount and its ranges are never read.
 
 Assume principal of 1,000, an index that starts at 100, and three ranges: 15%
 from 85% to 120% of the initial level, 7.5% from 70% to 135%, and 5% from 55% to

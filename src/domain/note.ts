@@ -220,7 +220,8 @@ export interface RangeTier {
 /**
  * Tiered range return, which issuers have sold as a wedding cake: a fixed return on principal that depends on which of several nested
  * ranges the final level is in. The narrowest range that contains the final level pays its amount, and outside every range nothing is
- * added. Principal is repaid in full in every case. It reads the final level the determination produces.
+ * added. Principal is repaid in full in every case. It reads the final level the determination produces. A note called early pays its
+ * call amount instead, and its ranges are not read.
  */
 export interface TieredRange {
   /**
@@ -1136,7 +1137,7 @@ function amortizationIssues(note: Product, amortization: Amortization): ProductI
   if (coupon === undefined || coupon.barrier !== undefined || coupon.accrual !== undefined || fixedRateOf(coupon) === undefined) issues.push({ field: 'coupon', message: 'Amortization needs a non-contingent coupon at a fixed rate: each instalment pays the coupon on the outstanding principal and repays principal with the rest, as one level amount.' })
   else if (schedule !== undefined && coupon.schedule?.frequency !== schedule.frequency) issues.push({ field: 'couponSchedule', message: 'Amortization pays its instalments on the coupon reviews, so the coupon needs the same schedule.' })
   const { payoff } = note
-  if (payoff.participations.length || payoff.principalProtection !== undefined || payoff.digitalReturn !== undefined || payoff.barrierAbsoluteReturn !== undefined || payoff.minimumReturn !== undefined) {
+  if (payoff.participations.length || payoff.principalProtection !== undefined || payoff.digitalReturn !== undefined || payoff.barrierAbsoluteReturn !== undefined || payoff.minimumReturn !== undefined || payoff.tieredRange !== undefined) {
     issues.push({ field: 'mechanisms', message: 'Amortization repays the whole principal by the end of the term, so it cannot be combined with a payoff feature: nothing is left at maturity for one to apply to.' })
   }
   if (note.wrapper === 'deposit') issues.push({ field: 'mechanisms', message: 'Amortization is available on notes only: a deposit is repaid in full at the end of its term.' })
@@ -1228,8 +1229,13 @@ function tieredRangeIssues(note: Product, tiered: TieredRange): ProductIssue[] {
     issue('A tiered range return is a payoff of its own: it cannot be combined with participation, principal protection, a digital return, absolute return in both directions or a minimum return.')
   }
   if (note.wrapper === 'deposit') issue('A tiered range return is available on notes only.')
-  if (note.redemption.kind !== 'bullet') issue('A tiered range return is redeemed at maturity: it cannot be combined with early redemption.')
-  if (note.coupon !== undefined) issue('A tiered range return cannot be combined with a coupon.')
+  // A coupon and a call are allowed beside it: issuer programmes pair a wedding cake redemption with any coupon and early redemption
+  // terms, and a called note pays its call amount and never reaches the ranges. On a rate, an autocall's trigger and a coupon's barrier
+  // would be shares of an initial level the rate does not have (docs/wedding-cake.md).
+  if (note.underlier.kind === 'rate') {
+    if (autocallOf(note.redemption) !== undefined) issue('An autocall cannot be combined with a rate underlier: its trigger is a share of an initial level, and a rate has none.')
+    if (note.coupon?.barrier !== undefined) issue('A contingent coupon cannot be combined with a rate underlier: its barrier is a share of an initial level, and a rate has none.')
+  }
   if (note.settlement === 'delivery') issue('A tiered range return pays in cash: principal is repaid in full.')
   return issues
 }

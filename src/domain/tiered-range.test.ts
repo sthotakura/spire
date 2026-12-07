@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { basketBreakdown, maturityPayment, paymentBreakdown, productIssues, tierAt, validateProduct, type BasketUnderlier, type Product, type RangeTier, type SingleProduct } from './note'
+import { redemptionOutcome } from './autocall'
+import { basketBreakdown, maturityPayment, paymentBreakdown, productIssues, tierAt, validateProduct, type BasketUnderlier, type Coupon, type Product, type RangeTier, type Redemption, type SingleProduct } from './note'
 
 // Synthetic: the equity index example in docs/wedding-cake.md, read on the final date.
 const tiers: RangeTier[] = [
@@ -19,6 +20,9 @@ const tiered: SingleProduct = {
   payoff: { participations: [], tieredRange: { tiers } },
   principalAmount: 1000,
 }
+const fixedCoupon: Coupon = { schedule: { frequency: 'quarterly' }, rate: 0.04 }
+const issuerCall: Redemption = { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { frequency: 'quarterly' }, callAmount: 0 }] }
+const autocall: Redemption = { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { frequency: 'quarterly' }, trigger: 1, callAmount: 0.02 }] }
 const withTiers = (product: Product, list: RangeTier[]): Product => ({ ...product, payoff: { ...product.payoff, tieredRange: { tiers: list } } })
 const messages = (product: Product) => productIssues(product).filter(({ field }) => field === 'tieredRange').map(({ message }) => message)
 
@@ -134,11 +138,30 @@ describe('tiered range rules', () => {
     expect(messages(combined({ digitalReturn: { amount: 0.1, barrier: { level: 1, observation: 'final' } } }))).toContain(message)
   })
 
-  it('is on a note redeemed at maturity, with no coupon, in cash', () => {
+  it('is on a note, in cash', () => {
     expect(messages({ ...tiered, wrapper: 'deposit' })).toContain('A tiered range return is available on notes only.')
-    expect(messages({ ...tiered, redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { frequency: 'quarterly' }, callAmount: 0 }] } })).toContain('A tiered range return is redeemed at maturity: it cannot be combined with early redemption.')
-    expect(messages({ ...tiered, coupon: { schedule: { frequency: 'quarterly' }, rate: 0.04 } })).toContain('A tiered range return cannot be combined with a coupon.')
     expect(messages({ ...tiered, settlement: 'delivery' })).toContain('A tiered range return pays in cash: principal is repaid in full.')
+  })
+
+  it('takes a coupon and an early redemption, but not amortization or a holder put', () => {
+    expect(validateProduct({ ...tiered, coupon: fixedCoupon })).toEqual([])
+    expect(validateProduct({ ...tiered, coupon: { ...fixedCoupon, barrier: 0.8, memory: true } })).toEqual([])
+    expect(validateProduct({ ...tiered, redemption: issuerCall })).toEqual([])
+    expect(validateProduct({ ...tiered, redemption: autocall, coupon: fixedCoupon })).toEqual([])
+    expect(validateProduct({ ...tiered, redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'amortization', schedule: { frequency: 'quarterly' }, method: 'level-payment' }] }, coupon: fixedCoupon })).toContain('Amortization repays the whole principal by the end of the term, so it cannot be combined with a payoff feature: nothing is left at maturity for one to apply to.')
+    expect(validateProduct({ ...tiered, redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'holder-put', schedule: { frequency: 'quarterly' } }] } }).some((message) => message.startsWith('A holder put needs a tracker'))).toBe(true)
+  })
+
+  it('pays the ranges at maturity beside the coupons, and the call amount when called', () => {
+    // Not called, at 100: the first range's 1,150 and the last quarterly coupon of 10, after three coupons of 10.
+    const held = redemptionOutcome({ ...tiered, redemption: issuerCall, coupon: fixedCoupon }, [], { initial: 100, final: 100 })
+    expect(held.payments.map(({ month, amount }) => [month, amount])).toEqual([[3, 10], [6, 10], [9, 10], [12, 1160]])
+    // Called by the issuer on the second review: principal and that review's coupon, and the ranges are not read.
+    const called = redemptionOutcome({ ...tiered, redemption: issuerCall, coupon: fixedCoupon }, [], { initial: 100, final: 100 }, { issuerCallsOnReview: 2 })
+    expect(called.payments.map(({ month, amount }) => [month, amount])).toEqual([[3, 10], [6, 1010]])
+    // Autocalled at 105 on the second review, at or above the 100% trigger: principal plus the 2% call amount.
+    const autocalled = redemptionOutcome({ ...tiered, redemption: autocall }, [95, 105, 100], { initial: 100, final: 100 })
+    expect([autocalled.endedBy, autocalled.months, autocalled.payment]).toEqual(['autocall', 6, 1020])
   })
 
   it('refuses an adjustment factor other than 100%', () => {
@@ -201,5 +224,17 @@ describe('a tiered range return on a rate', () => {
 
   it('cannot be delivered', () => {
     expect(productIssues({ ...onRate, settlement: 'delivery' }).map(({ message }) => message)).toContain('Delivery needs stocks or fund shares: an index cannot be delivered.')
+  })
+  it('takes a coupon that reads no level and an issuer call, but not an autocall or a contingent coupon', () => {
+    expect(validateProduct({ ...onRate, redemption: issuerCall, coupon: fixedCoupon })).toEqual([])
+    expect(messages({ ...onRate, redemption: autocall })).toEqual(['An autocall cannot be combined with a rate underlier: its trigger is a share of an initial level, and a rate has none.'])
+    expect(messages({ ...onRate, coupon: { ...fixedCoupon, barrier: 0.8 } })).toEqual(['A contingent coupon cannot be combined with a rate underlier: its barrier is a share of an initial level, and a rate has none.'])
+  })
+
+  it('pays the ranges at maturity beside the coupons, and principal when the issuer calls', () => {
+    const note = { ...onRate, redemption: issuerCall, coupon: fixedCoupon }
+    const levels = { initial: Number.NaN, final: Number.NaN, finalRate: 0.05375 }
+    expect(redemptionOutcome(note, [], levels).payments.map(({ month, amount }) => [month, amount])).toEqual([[3, 10], [6, 10], [9, 10], [12, 1110]])
+    expect(redemptionOutcome(note, [], levels, { issuerCallsOnReview: 3 }).payments.map(({ month, amount }) => [month, amount])).toEqual([[3, 10], [6, 10], [9, 1010]])
   })
 })

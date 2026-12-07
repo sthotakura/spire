@@ -508,7 +508,6 @@ const depositExcludes: ReadonlyArray<FeatureId> = ['downside', 'buffer', 'barrie
 // Why a redemption cannot be chosen, or null: the same rules productIssues enforces. The one already chosen stays available.
 const redemptionBlockedReason = (id: string) => {
   if (id === 'early-redemption' && !scheduled.value && (dailySelected.value || bothWaysSelected.value)) return 'not with a daily barrier'
-  if (id === 'early-redemption' && redemptionKind.value !== 'early-redemption' && tieredSelected.value) return 'not with a tiered range return'
   return null
 }
 // Why a holder put cannot be ticked, or null: the same rules productIssues enforces, in short. Once ticked it stays available, and the
@@ -528,7 +527,17 @@ const putBlockedReason = computed(() => {
 })
 // Why a contingent coupon cannot be chosen, or null: a daily barrier, or a floating rate, which this reference allows only on a
 // non-contingent coupon.
-const couponBlockedReason = computed(() => dailySelected.value || bothWaysSelected.value ? 'not with a daily barrier' : couponRateKind.value === 'floating' ? 'not with a floating rate' : null)
+const couponBlockedReason = computed(() => dailySelected.value || bothWaysSelected.value ? 'not with a daily barrier' : couponRateKind.value === 'floating' ? 'not with a floating rate' : isRate.value ? 'not with a rate underlier' : null)
+// Early redemption on a rate starts with an issuer call, since an autocall cannot read a rate.
+watch(redemptionKind, (kind) => {
+  if (kind === 'early-redemption' && isRate.value && autocallTicked.value) {
+    autocallTicked.value = false
+    issuerTicked.value = true
+  }
+})
+// Why Rate cannot be chosen as the underlier, or null: only a tiered range return reads a rate, and an autocall's trigger and a contingent
+// coupon's barrier are shares of an initial level, which a rate does not have.
+const rateBlockedReason = computed(() => !tieredSelected.value ? 'needs a tiered range return' : autocalled.value ? 'not with an autocall' : contingentCoupon.value ? 'not with a contingent coupon' : null)
 // Why a range accrual cannot be chosen, or null: a floating rate, which this reference does not combine with one, or amortization, whose
 // level instalments need the same coupon on every review.
 const rangeAccrualBlockedReason = computed(() => couponRateKind.value === 'floating' ? 'not with a floating rate' : amortized.value ? 'not with amortization' : null)
@@ -557,12 +566,12 @@ const blockedReason = (id: FeatureId) => {
   if (wrapper.value !== 'deposit' && id === 'minimum') return 'Deposits only'
   // A rate is read as a level, which only a tiered range return reads.
   if (isRate.value && id !== 'tiered-range') return 'Not with a rate underlier'
-  // A tiered range return is a payoff of its own, on a note redeemed at maturity with no coupon, so nothing else is added beside it.
+  // A tiered range return is a payoff of its own, so no other payoff feature is added beside it. A coupon and a call can be; amortization
+  // leaves nothing at maturity for it to apply to.
   if (tieredSelected.value && id !== 'tiered-range') return 'Not with a tiered range return'
   if (id === 'tiered-range') {
     if (hasFeatures.value) return 'Not with other payoff features'
-    if (endsEarly.value || amortized.value) return 'Not with early redemption'
-    if (couponSelected.value) return 'Not with a coupon'
+    if (amortized.value) return 'Not with amortization'
   }
   // Barrier absolute return is a payoff of its own: it replaces participation, and has no minimum return, lookback, basket or averaging beside it.
   if (id === 'absolute-both' && selectedDirections.value.length) return 'Not with participation'
@@ -793,8 +802,9 @@ const formulaWords = computed(() => {
     : note.value.coupon.accrual !== undefined ? ' On each coupon review it also pays a range accrual coupon, in proportion to the days of the period its reference was in range, whatever the underlier does.'
     : note.value.coupon.barrier === undefined ? ` On each coupon review it also pays a ${floatingCoupon.value ? 'floating coupon, at that review’s reference rate plus the spread within its bounds' : 'fixed coupon'}, whatever the underlier does.`
       : ` On each coupon review at or above the coupon barrier it also pays a coupon${note.value.coupon.memory ? ', with any coupons missed before it' : ''}.`
-  // The payment rule in words starts with "The" or "Each", which the call's clause lowers; an underlier's name would keep its capital.
-  const lowered = /^(The|Each) /.test(words) ? `${words[0].toLowerCase()}${words.slice(1)}` : words
+  // The payment rule in words starts with "The", "Each" or, for a tiered range return, "If", which the call's clause lowers; an
+  // underlier's name would keep its capital.
+  const lowered = /^(The|Each|If) /.test(words) ? `${words[0].toLowerCase()}${words.slice(1)}` : words
   const unless = scheduled.value && puttable.value ? 'If it is not called or put' : scheduled.value ? 'If it is not called' : 'If it is not put'
   return `${endsEarly.value ? `${unless}, ${lowered}` : words}${coupon}`
 })
@@ -1895,7 +1905,7 @@ const chooseSample = (event: Event) => {
                   <ul v-if="redemptionKind === 'early-redemption'">
                     <li :class="['node', { sel: highlighted('autocall') }]" :style="conceptStyle('autocall')">
                       <div class="nrow" @click="select('autocall')" @focusin="focusRow('autocall')">
-                        <span class="nlabel"><label class="mechanism-check"><input id="mechanism-autocall" type="checkbox" :checked="autocalled" :disabled="onlyMechanism('autocall')" :title="onlyMechanism('autocall') ? 'Choose Bullet for no early redemption' : undefined" @click.stop @change="setCall('autocall', ($event.target as HTMLInputElement).checked)">Autocallable</label><HintToggle id="mechanism-autocall" about="autocallable redemption" :text="hints['mechanism-autocall']" :active="activeHint === 'mechanism-autocall'" @toggle="toggleHint('mechanism-autocall')" /></span>
+                        <span class="nlabel"><label :class="['mechanism-check', { unavailable: isRate && !autocalled }]"><input id="mechanism-autocall" type="checkbox" :checked="autocalled" :disabled="onlyMechanism('autocall') || (isRate && !autocalled)" :title="onlyMechanism('autocall') ? 'Choose Bullet for no early redemption' : undefined" @click.stop @change="setCall('autocall', ($event.target as HTMLInputElement).checked)">Autocallable{{ isRate && !autocalled ? ' (not with a rate underlier)' : '' }}</label><HintToggle id="mechanism-autocall" about="autocallable redemption" :text="hints['mechanism-autocall']" :active="activeHint === 'mechanism-autocall'" @toggle="toggleHint('mechanism-autocall')" /></span>
                       </div>
                       <ul v-if="autocalled">
                         <li :class="['node', { sel: highlighted('schedule') }]" :style="conceptStyle('schedule')">
@@ -1990,7 +2000,7 @@ const chooseSample = (event: Event) => {
                     </li>
                     <li :class="['node', { sel: highlighted('amortization') }]" :style="conceptStyle('amortization')">
                       <div class="nrow" @click="select('amortization')" @focusin="focusRow('amortization')">
-                        <span class="nlabel"><label class="mechanism-check"><input id="mechanism-amortizing" type="checkbox" :checked="amortized" :disabled="amortized" :title="amortized ? 'Tick a call, or choose Bullet, for no amortization' : undefined" @click.stop @change="setAmortizing(($event.target as HTMLInputElement).checked)">Amortizing</label><HintToggle id="mechanism-amortizing" about="amortizing redemption" :text="hints['mechanism-amortizing']" :active="activeHint === 'mechanism-amortizing'" @toggle="toggleHint('mechanism-amortizing')" /></span>
+                        <span class="nlabel"><label :class="['mechanism-check', { unavailable: tieredSelected && !amortized }]"><input id="mechanism-amortizing" type="checkbox" :checked="amortized" :disabled="amortized || tieredSelected" :title="amortized ? 'Tick a call, or choose Bullet, for no amortization' : undefined" @click.stop @change="setAmortizing(($event.target as HTMLInputElement).checked)">Amortizing{{ tieredSelected && !amortized ? ' (not with a tiered range return)' : '' }}</label><HintToggle id="mechanism-amortizing" about="amortizing redemption" :text="hints['mechanism-amortizing']" :active="activeHint === 'mechanism-amortizing'" @toggle="toggleHint('mechanism-amortizing')" /></span>
                         <span v-if="amortized" class="ctrl"><span class="unit">On the coupon reviews</span></span>
                       </div>
                       <ul v-if="amortizationIssues.length" class="errors" role="alert"><li v-for="message in amortizationIssues" :key="message">{{ message }}</li></ul>
@@ -2031,7 +2041,7 @@ const chooseSample = (event: Event) => {
                 <li :class="['node', { sel: highlighted('coupon') }]" :style="conceptStyle('coupon')">
                   <div class="nrow" @click="select('coupon')" @focusin="focusRow('coupon')">
                     <span class="nlabel">Coupon<HintToggle id="coupon" about="the coupon" :text="hints.coupon" :active="activeHint === 'coupon'" @toggle="toggleHint('coupon')" /></span>
-                    <span class="ctrl pick"><select id="coupon-kind" v-model="couponSelected" aria-label="Coupon"><option :value="false">None</option><option :value="true" :disabled="tieredSelected && !couponSelected">Paid on reviews{{ tieredSelected && !couponSelected ? ' (not with a tiered range return)' : '' }}</option></select></span>
+                    <span class="ctrl pick"><select id="coupon-kind" v-model="couponSelected" aria-label="Coupon"><option :value="false">None</option><option :value="true">Paid on reviews</option></select></span>
                   </div>
                   <ul v-if="couponSelected">
                     <li :class="['node', { sel: highlighted('coupon-schedule') }]" :style="conceptStyle('coupon-schedule')">
@@ -2133,7 +2143,7 @@ const chooseSample = (event: Event) => {
                 <li :class="['node', { sel: highlighted('underlier') }]" :style="conceptStyle('underlier')">
                   <div class="nrow" @click="select('underlier')" @focusin="focusRow('underlier')">
                     <span class="nlabel">Underlier<HintToggle id="underlier" about="underlier" :text="hints.underlier" :active="activeHint === 'underlier'" @toggle="toggleHint('underlier')" /></span>
-                    <span class="ctrl pick"><select id="underlier-kind" aria-label="Underlier" :value="underlierKind" @change="setUnderlierKind(($event.target as HTMLSelectElement).value as Underlier['kind'])"><option v-for="option in underlierOptions" :key="option.id" :value="option.id" :disabled="!option.available || (option.id === 'basket' && (dailySelected || bothWaysSelected)) || (option.id === 'rate' && !tieredSelected)">{{ option.label }}{{ option.available ? (option.id === 'basket' && bothWaysSelected ? ' (not with barrier absolute return)' : option.id === 'basket' && dailySelected ? ' (not with a daily barrier)' : option.id === 'rate' && !tieredSelected ? ' (needs a tiered range return)' : '') : ' (unavailable)' }}</option></select></span>
+                    <span class="ctrl pick"><select id="underlier-kind" aria-label="Underlier" :value="underlierKind" @change="setUnderlierKind(($event.target as HTMLSelectElement).value as Underlier['kind'])"><option v-for="option in underlierOptions" :key="option.id" :value="option.id" :disabled="!option.available || (option.id === 'basket' && (dailySelected || bothWaysSelected)) || (option.id === 'rate' && !!rateBlockedReason)">{{ option.label }}{{ option.available ? (option.id === 'basket' && bothWaysSelected ? ' (not with barrier absolute return)' : option.id === 'basket' && dailySelected ? ' (not with a daily barrier)' : option.id === 'rate' && rateBlockedReason ? ` (${rateBlockedReason})` : '') : ' (unavailable)' }}</option></select></span>
                   </div>
                   <ul>
                     <li v-if="isRate" :class="['node', { sel: highlighted('final-level') }]" :style="conceptStyle('final-level')">

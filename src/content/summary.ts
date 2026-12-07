@@ -64,16 +64,15 @@ export const rangesPhrase = (tiered: TieredRange): string => {
   return ranges.length === 1 ? ranges[0] : `${ranges.slice(0, -1).join(', ')} and ${ranges.at(-1)}`
 }
 
-// A rate underlier is read by a tiered range return only, on a note redeemed at maturity with no coupon, so its sentence is short: the rate,
-// read on the final date, and the ranges, which are rates themselves.
+// A rate underlier is read by a tiered range return only, so its sentence is short: how the note redeems, the rate, read on the final
+// date, the ranges, which are rates themselves, and any coupon, which reads no level of the rate.
 function rateSummary(note: Product & { underlier: RateUnderlier }, tiered: TieredRange): SummarySegment[] {
   const term = termPhrase(note.term.months)
   const one = tiered.tiers.length === 1
   return [
     { text: term.article },
     { text: `${term.text} ${note.wrapper}`, concept: 'wrapper' },
-    { text: ' that redeems ' },
-    { text: 'at maturity', concept: 'redemption' },
+    ...redemptionPhrase(note, underlierPhrase(note)),
     { text: ' and pays a ' },
     { text: 'tiered range return', concept: 'tiered-range' },
     { text: ' on ' },
@@ -83,6 +82,89 @@ function rateSummary(note: Product & { underlier: RateUnderlier }, tiered: Tiere
     { text: ', with ' },
     { text: `${one ? 'a fixed return' : 'fixed returns'} of ${rangesPhrase(tiered).replace(' from ', ' for a rate from ')}, and principal alone outside ${one ? 'it' : 'them'}`, concept: 'tiered-range' },
     { text: '.' },
+    ...couponSentence(note),
+  ]
+}
+
+// An autocall says when it is called and what it pays, then that it otherwise redeems at maturity. The trigger is a share of the
+// initial level of what the payoff reads, so the underlier is named again. An issuer call says when the issuer may call, with no level.
+// A holder put says when the holder may put, and that it pays what the payoff gives at that review's level.
+function redemptionPhrase(note: Product, underlier: SummarySegment[]): SummarySegment[] {
+  if (note.redemption.kind === 'bullet') return [{ text: ' that redeems ' }, { text: 'at maturity', concept: 'redemption' }]
+  const reviewing = (terms: ReviewedMechanism): SummarySegment[] => isExplicitSchedule(terms.schedule) ? [
+    { text: ' on ' },
+    { text: statedReviewsPhrase(terms.schedule.months), concept: 'schedule' },
+  ] : [
+    { text: ' on any ' },
+    { text: terms.schedule?.frequency ?? 'monthly', concept: terms.kind === 'issuer-call' ? 'issuer-schedule' : terms.kind === 'holder-put' ? 'put-schedule' : 'schedule' },
+    { text: ' review' },
+    ...(hasNonCallPeriod(terms) ? [{ text: ` from month ${firstReviewMonthOf(terms)}`, concept: terms.kind === 'issuer-call' ? 'issuer-first-review' as const : terms.kind === 'holder-put' ? 'put-first-review' as const : 'first-review' as const }] : []),
+  ]
+  const paying = (terms: CallMechanism): SummarySegment[] => [
+    { text: ', ' },
+    { text: terms.callAmount > 0 ? `paying ${weightPercent(terms.callAmount)}${terms.callAmountBasis === 'per-year' ? ' for each year elapsed' : ''} above principal` : 'repaying principal', concept: terms.kind === 'issuer-call' ? 'issuer-call-amount' : 'call-amount' },
+    { text: ',' },
+  ]
+  const otherwise: SummarySegment[] = [{ text: ' and otherwise redeems ' }, { text: 'at maturity', concept: 'redemption' }]
+  const autocall = autocallOf(note.redemption)
+  const issuerCall = issuerCallOf(note.redemption)
+  const called: SummarySegment[] = autocall === undefined ? [] : [
+    { text: ' that is called early if ' },
+    ...underlier,
+    { text: ' ' },
+    { text: `is at or above ${percent(autocall.trigger)} of its initial level`, concept: 'trigger' },
+    ...reviewing(autocall),
+    { text: ' ' },
+    { text: isExplicitSchedule(autocall.schedule) ? (autocall.callOnFinalReview ? 'and the final review' : 'only') : autocall.callOnFinalReview ? 'including the last' : 'before maturity', concept: 'final-call' },
+    ...(autocall.triggerStep ? [{ text: ', the trigger ' }, { text: `${autocall.triggerStep < 0 ? 'falling' : 'rising'} ${percent(Math.abs(autocall.triggerStep))} on each later review`, concept: 'trigger-step' as const }] : []),
+    ...paying(autocall),
+  ]
+  const issuer: SummarySegment[] = issuerCall === undefined ? [] : [{ text: autocall === undefined ? ' that the issuer may call early' : ' and that the issuer may call early' }, ...reviewing(issuerCall), { text: ' before maturity' }, ...paying(issuerCall)]
+  const holderPut = holderPutOf(note.redemption)
+  const putting: SummarySegment[] = holderPut === undefined ? [] : [
+    { text: autocall === undefined && issuerCall === undefined ? ' that the holder may put early' : ' and that the holder may put early' },
+    ...reviewing(holderPut),
+    { text: ' before maturity, ' },
+    { text: 'paying what the payoff gives at that review’s level', concept: 'holder-put' },
+    { text: ',' },
+  ]
+  return [...called, ...issuer, ...putting, ...otherwise]
+}
+
+// A fixed rate is stated a year and a review. A floating rate states its reference, its spread and its bounds: its level on each review
+// is the scenario's, not a term.
+const couponPhrase = (coupon: Coupon, months: number | undefined) => {
+  const floating = floatingRateOf(coupon)
+  if (floating === undefined) {
+    const rate = coupon.rate as number
+    return `a ${coupon.accrual !== undefined ? 'range accrual ' : coupon.barrier === undefined ? 'fixed ' : ''}coupon of ${weightPercent(rate)} a year${months === undefined ? '' : ` (${weightPercent((rate * months) / 12)} a review)`}`
+  }
+  const spread = floating.spread < 0 ? ` minus ${weightPercent(-floating.spread)}` : floating.spread > 0 ? ` plus ${weightPercent(floating.spread)}` : ''
+  const bounds = `at least ${weightPercent(floating.floor)}${floating.cap === undefined ? '' : ` and at most ${weightPercent(floating.cap)}`}`
+  return `a floating coupon at ${floating.reference.trim() || 'the reference rate'}${spread} a year, ${bounds},`
+}
+
+// A coupon has its own reviews, whatever the redemption, so it is a sentence of its own: its rate a year and on each review, its
+// reviews, the level it needs, and memory.
+function couponSentence(note: Product): SummarySegment[] {
+  const { coupon } = note
+  const couponMonths = coupon?.schedule ? monthsPerReview[coupon.schedule.frequency] : undefined
+  return coupon === undefined ? [] : [
+    { text: ' It pays ' },
+    { text: couponPhrase(coupon, couponMonths), concept: 'coupon' },
+    { text: ' on each ' },
+    { text: coupon.schedule?.frequency ?? 'monthly', concept: 'coupon-schedule' },
+    ...(coupon.accrual !== undefined
+      ? [{ text: ` review, in proportion to the days ${coupon.accrual.reference.trim() || 'the reference'} is ${rangePhrase(coupon.accrual, weightPercent)}.` }]
+      : coupon.barrier === undefined
+      ? [{ text: ' review, whatever the underlier does.' }]
+      : [
+          { text: ' review ' },
+          { text: `at or above ${percent(coupon.barrier)} of the initial level`, concept: 'coupon-barrier' as const },
+          { text: ', ' },
+          { text: coupon.memory ? 'with memory' : 'without memory', concept: 'memory' as const },
+          { text: '.' },
+        ]),
   ]
 }
 
@@ -172,86 +254,6 @@ export function summarize(note: Product): SummarySegment[] {
   }
   const features: SummarySegment[] = clauses.flatMap((clause, index) => [{ text: index === 0 ? ', with ' : index === clauses.length - 1 ? ' and ' : ', ' }, clause])
 
-  // An autocall says when it is called and what it pays, then that it otherwise redeems at maturity. The trigger is a share of the
-  // initial level of what the payoff reads, so the underlier is named again. An issuer call says when the issuer may call, with no level.
-  // A holder put says when the holder may put, and that it pays what the payoff gives at that review's level.
-  const redemption: SummarySegment[] = (() => {
-    if (note.redemption.kind === 'bullet') return [{ text: ' that redeems ' }, { text: 'at maturity', concept: 'redemption' }]
-    const reviewing = (terms: ReviewedMechanism): SummarySegment[] => isExplicitSchedule(terms.schedule) ? [
-      { text: ' on ' },
-      { text: statedReviewsPhrase(terms.schedule.months), concept: 'schedule' },
-    ] : [
-      { text: ' on any ' },
-      { text: terms.schedule?.frequency ?? 'monthly', concept: terms.kind === 'issuer-call' ? 'issuer-schedule' : terms.kind === 'holder-put' ? 'put-schedule' : 'schedule' },
-      { text: ' review' },
-      ...(hasNonCallPeriod(terms) ? [{ text: ` from month ${firstReviewMonthOf(terms)}`, concept: terms.kind === 'issuer-call' ? 'issuer-first-review' as const : terms.kind === 'holder-put' ? 'put-first-review' as const : 'first-review' as const }] : []),
-    ]
-    const paying = (terms: CallMechanism): SummarySegment[] => [
-      { text: ', ' },
-      { text: terms.callAmount > 0 ? `paying ${weightPercent(terms.callAmount)}${terms.callAmountBasis === 'per-year' ? ' for each year elapsed' : ''} above principal` : 'repaying principal', concept: terms.kind === 'issuer-call' ? 'issuer-call-amount' : 'call-amount' },
-      { text: ',' },
-    ]
-    const otherwise: SummarySegment[] = [{ text: ' and otherwise redeems ' }, { text: 'at maturity', concept: 'redemption' }]
-    const autocall = autocallOf(note.redemption)
-    const issuerCall = issuerCallOf(note.redemption)
-    const called: SummarySegment[] = autocall === undefined ? [] : [
-      { text: ' that is called early if ' },
-      ...underlier,
-      { text: ' ' },
-      { text: `is at or above ${percent(autocall.trigger)} of its initial level`, concept: 'trigger' },
-      ...reviewing(autocall),
-      { text: ' ' },
-      { text: isExplicitSchedule(autocall.schedule) ? (autocall.callOnFinalReview ? 'and the final review' : 'only') : autocall.callOnFinalReview ? 'including the last' : 'before maturity', concept: 'final-call' },
-      ...(autocall.triggerStep ? [{ text: ', the trigger ' }, { text: `${autocall.triggerStep < 0 ? 'falling' : 'rising'} ${percent(Math.abs(autocall.triggerStep))} on each later review`, concept: 'trigger-step' as const }] : []),
-      ...paying(autocall),
-    ]
-    const issuer: SummarySegment[] = issuerCall === undefined ? [] : [{ text: autocall === undefined ? ' that the issuer may call early' : ' and that the issuer may call early' }, ...reviewing(issuerCall), { text: ' before maturity' }, ...paying(issuerCall)]
-    const holderPut = holderPutOf(note.redemption)
-    const putting: SummarySegment[] = holderPut === undefined ? [] : [
-      { text: autocall === undefined && issuerCall === undefined ? ' that the holder may put early' : ' and that the holder may put early' },
-      ...reviewing(holderPut),
-      { text: ' before maturity, ' },
-      { text: 'paying what the payoff gives at that review’s level', concept: 'holder-put' },
-      { text: ',' },
-    ]
-    return [...called, ...issuer, ...putting, ...otherwise]
-  })()
-
-  // A fixed rate is stated a year and a review. A floating rate states its reference, its spread and its bounds: its level on each review
-  // is the scenario's, not a term.
-  const couponPhrase = (coupon: Coupon, months: number | undefined) => {
-    const floating = floatingRateOf(coupon)
-    if (floating === undefined) {
-      const rate = coupon.rate as number
-      return `a ${coupon.accrual !== undefined ? 'range accrual ' : coupon.barrier === undefined ? 'fixed ' : ''}coupon of ${weightPercent(rate)} a year${months === undefined ? '' : ` (${weightPercent((rate * months) / 12)} a review)`}`
-    }
-    const spread = floating.spread < 0 ? ` minus ${weightPercent(-floating.spread)}` : floating.spread > 0 ? ` plus ${weightPercent(floating.spread)}` : ''
-    const bounds = `at least ${weightPercent(floating.floor)}${floating.cap === undefined ? '' : ` and at most ${weightPercent(floating.cap)}`}`
-    return `a floating coupon at ${floating.reference.trim() || 'the reference rate'}${spread} a year, ${bounds},`
-  }
-
-  // A coupon has its own reviews, whatever the redemption, so it is a sentence of its own: its rate a year and on each review, its
-  // reviews, the level it needs, and memory.
-  const { coupon } = note
-  const couponMonths = coupon?.schedule ? monthsPerReview[coupon.schedule.frequency] : undefined
-  const couponing: SummarySegment[] = coupon === undefined ? [] : [
-    { text: ' It pays ' },
-    { text: couponPhrase(coupon, couponMonths), concept: 'coupon' },
-    { text: ' on each ' },
-    { text: coupon.schedule?.frequency ?? 'monthly', concept: 'coupon-schedule' },
-    ...(coupon.accrual !== undefined
-      ? [{ text: ` review, in proportion to the days ${coupon.accrual.reference.trim() || 'the reference'} is ${rangePhrase(coupon.accrual, weightPercent)}.` }]
-      : coupon.barrier === undefined
-      ? [{ text: ' review, whatever the underlier does.' }]
-      : [
-          { text: ' review ' },
-          { text: `at or above ${percent(coupon.barrier)} of the initial level`, concept: 'coupon-barrier' as const },
-          { text: ', ' },
-          { text: coupon.memory ? 'with memory' : 'without memory', concept: 'memory' as const },
-          { text: '.' },
-        ]),
-  ]
-
   // Delivery is how the product pays, not part of what it pays, so it is a sentence of its own.
   const settling: SummarySegment[] = note.settlement !== 'delivery' ? [] : [
     { text: ' Where the holder bears a fall, it ' },
@@ -264,14 +266,14 @@ export function summarize(note: Product): SummarySegment[] {
     { text: term.article },
     // The term is a term of the whole product, shown with the wrapper as the principal is.
     { text: `${term.text} ${note.wrapper}`, concept: 'wrapper' },
-    ...redemption,
+    ...redemptionPhrase(note, underlier),
     ...(note.redemption.adjustmentFactor === undefined || note.redemption.adjustmentFactor === 1 ? [] : [{ text: ` with an adjustment factor of ${weightPercent(note.redemption.adjustmentFactor)}`, concept: 'adjustment-factor' as const }]),
     ...payoff,
     { text: ', measured ' },
     ...measured,
     ...features,
     { text: '.' },
-    ...couponing,
+    ...couponSentence(note),
     ...settling,
   ]
 }
