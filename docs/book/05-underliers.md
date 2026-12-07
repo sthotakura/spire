@@ -3,6 +3,7 @@
 The underlier is the reference whose performance the payoff reads. An asset
 kind answers what is tracked, such as an equity, an equity index, a strategy
 index or an exchange-traded fund. A single underlier or basket answers how the reference is composed.
+A third kind, a rate, is read as a level and not as a change: see [A rate](#a-rate) below.
 
 ## A single underlier
 
@@ -126,6 +127,24 @@ delivered the same way for either. Where they differ is in what happens to the
 asset during the term, such as a fund that is delisted and replaced by another
 that follows the same index. The reference does not model those events, for a
 fund or a stock. The examples here use funds on equity indices.
+
+## A rate
+
+An interest rate can also be the underlier, as six-month LIBOR was for a public
+2007 note. A rate is not measured as a change from an initial level: it can be
+zero or negative, so a percentage change in it means nothing, and a rate of 5%
+is the level the terms test. A rate underlier therefore has no initial level and
+no determination. It is read once, on the final date, and the payoff reads the
+rate itself.
+
+Only a [tiered range return](14-digital-return.md#on-a-rate) reads a rate,
+because its ranges can be stated as rates. Every other payoff feature in this
+book measures a return from an initial level. Like any other underlier's level,
+the rate is a scenario input, here from −5% to 20% a year.
+
+A rate that decides a coupon, such as a floating coupon's reference rate or a
+range accrual's, is not the underlier: the payoff still reads the underlier, and
+the rate sits on the coupon ([Coupons](18-coupons.md)).
 
 ## Assumptions
 

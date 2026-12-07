@@ -698,6 +698,18 @@ A coupon that accrues for each day a reference is within a range: each review pa
 - **Not done, until a source:** an initial fixed period before the accrual, the next step on coupons that switch from one kind to another, beside fixed-to-floating; a lower bound without an upper one; a bound read strictly; a range accrual on an equity index or at a floating rate; a dual range accrual; a rate or range that steps; a call premium or put; terms beyond 120 months. Each waits for a public document the reference can model, as listed in [docs/range-accrual.md](docs/range-accrual.md) under Pending until a source.
 - **Review.** A Codex review found that the shared `accrualShareOn` accepted shares outside 0 to 1, so `couponPerReview` and `paymentAtEnd` paid −10 or 40 on a coupon of 20; it now refuses them, as `redemptionOutcome` did, with boundary tests.
 
+## 60. Add the tiered range return and a rate underlier
+
+A payoff of fixed returns in nested ranges of the final level, sold as a wedding cake: the narrowest range that holds the level pays its return, each wider range pays less, and principal alone is repaid outside them all. The sources, the plan and its decisions are in [docs/wedding-cake.md](docs/wedding-cake.md), modelled on Lehman's 2007 "Wedding Cake" Range Note on 6-month USD LIBOR.
+
+- **Payoff.** `payoff.tieredRange`, a `TieredRange` of `RangeTier`s (`lowerBound`, `upperBound`, `amount`), narrowest first, each inside the next and wider and paying less, edges included, read on the final level only. A payoff of its own, on a note redeemed at maturity in cash, with no coupon and no adjustment factor other than 100%. No limit on the number of ranges; each amount above 0.
+- **Any underlier.** On a single underlier or a basket the bounds are fractions of the initial level, above 0 and at most 2, and the level is the final level ÷ the initial level, averaged where the determination averages; a worst-of or best-of basket reads its worst or best performer, an assumption.
+- **A rate underlier.** A third `Underlier` variant, `{ kind: 'rate', name, final: { kind: 'final-date' } }`, with no initial level or determination; the scenario states `finalRate`, from −5% to 20% a year, and the bounds are rates with the same limits. Only a tiered range return reads it.
+- **Schema.** A third condition gives the bound limits by the underlier's kind; two examples, on a rate and on an index; boundary cases for both sets of limits.
+- **Interface.** A Tiered range return feature with a row per range and ＋ Add range; Rate as an underlier choice once it is selected, with a name and a final-rate scenario input; a step chart of the payment against the rate. The Wedding cake note name chip.
+- **Sample.** Wedding cake note, in its own group, on a synthetic rate over 12 months, with the filing's third range read from its stated barriers; the filing's examples are tests.
+- **Book.** A Fixed returns in nested ranges section in chapter 14, with a chart on an index and one on a rate; a section on a rate in chapter 5 and a sentence in chapter 6; three schema conditions in chapter 22.
+
 ## Later direction: a composable form
 
 Eventually the outline should become a composable form, where the reader builds a note by dragging concepts into place. The model already suits this: the note is composed from small named parts rather than one universal object, the outline has the same shape as the Structure JSON, and each concept has its own row, colour and highlights. The form would be another way to edit the same tree. It is worth building once there are enough concepts to arrange; it is not planned yet.

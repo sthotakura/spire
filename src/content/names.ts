@@ -186,10 +186,21 @@ export function marketingNames(note: Product): MarketingName[] {
     })
   }
 
+  // Lehman's title for fixed returns in nested ranges, which the market also uses (docs/wedding-cake.md). A tiered range return is a
+  // payoff of its own on a note, so nothing else needs checking.
+  if (note.payoff.tieredRange !== undefined) {
+    names.push({
+      name: 'Wedding cake note',
+      vocabulary: 'Issuer title',
+      reason: 'A tiered range return: a fixed return that is highest when the final level is in the narrowest range and lower in each wider one, with principal alone outside them all. Plotted against the final level, the payment steps up towards the middle and down again, like the tiers of a cake seen from the side. "Wedding cake" is Lehman Brothers’ title on such notes, and the market also uses the name.',
+      concepts: ['tiered-range'],
+    })
+  }
+
   // The Swiss Bonus, Bonus Outperformance and Twin Win types: a barrier below the initial level that, until it is reached, leaves at least principal,
   // and once reached makes the note follow the underlier one for one. They describe a note that only follows the underlier to maturity.
   const absoluteReturn = downsideOf(note)?.absoluteReturn
-  const initialLookback = note.underlier.determination.initial.kind === 'lookback'
+  const initialLookback = note.underlier.kind !== 'rate' && note.underlier.determination.initial.kind === 'lookback'
   if (note.wrapper === 'note' && note.redemption.kind === 'bullet' && note.coupon === undefined && note.payoff.digitalReturn === undefined && unprotected && buffer === undefined && barrier !== undefined && cap === undefined && upsideBarrier === undefined && downside === 1 && isRate(upside)) {
     const observed = barrier.observation === 'daily-close'
       ? 'The Swiss barrier is observed during the product’s life, as this one is, on every close.'

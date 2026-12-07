@@ -9,6 +9,7 @@ export const schemaId = 'https://sthotakura.github.io/spire/product.schema.json'
 const rulesInSchema = [
   'Barrier absolute return replaces participation: with it, participations is empty and there is no minimum return.',
   'A deposit has no downside participation and no principal protection, and a minimum return is for deposits only.',
+  'A tiered range return’s bounds are rates a year from −0.05 to 0.2 on a rate underlier, and fractions of the initial level above 0 and at most 2 on any other.',
 ]
 
 // Rules only validateProduct checks. A schema describes shape and ranges, and a second copy of these is where the two would drift.
@@ -27,13 +28,15 @@ const rulesInValidator = [
   'The term must hold a whole number of periods of each schedule: at least two for an autocall, an issuer call, a holder put or amortization, and at least one for a coupon.',
   'Stated months, for an autocall only, rise, appear once each and come before the end of the term, and an autocall on stated months has no first review month.',
   'An autocall, an issuer call, a holder put or a contingent coupon cannot be combined with a barrier observed on every close.',
-  'An adjustment factor other than 1 cannot be combined with a buffer, a barrier, a digital return, barrier absolute return or delivery.',
+  'An adjustment factor other than 1 cannot be combined with a buffer, a barrier, a digital return, barrier absolute return, a tiered range return or delivery.',
   'Memory needs a coupon barrier: a non-contingent coupon, which has none, is paid on every review.',
   'A floating rate is on a non-contingent coupon only, and its cap, if any, is at or above its floor.',
   'A range accrual coupon has a fixed rate and no barrier, and any lower bound is below its upper bound.',
   'Amortization is the only mechanism of its redemption, on a note. It needs a non-contingent coupon at a fixed rate, with no range accrual, on the same schedule, a payoff with no features, and no adjustment factor other than 1.',
   'Delivery needs downside participation; one stock or fund share, or a worst-of basket of stocks or fund shares; a final level on the final date; no principal protection; and downside rate × (1 − buffer) of at most 1.',
   'An autocall trigger stays above zero, and at most 200% of the initial level, on every review that can call, after its step. The first review of an autocall, an issuer call or a holder put is a whole number of periods in, and leaves at least one review that can call or put.',
+  'A tiered range return has each range inside the next and wider, each paying less than the one inside it, and is a payoff of its own: no participation, principal protection, digital return, barrier absolute return or minimum return. It is on a note redeemed at maturity in cash, with no coupon.',
+  'A rate underlier needs a tiered range return, the only payoff that reads a level and not a return from an initial level.',
   'A holder put needs a tracker: upside and downside participation at 100% each and no other payoff feature. It cannot be combined with a worst-of or best-of basket, an averaged final level or delivery.',
 ]
 
@@ -80,6 +83,16 @@ const payoffConditions: Json = {
   if: { required: ['barrierAbsoluteReturn'] },
   then: { type: 'object', properties: { participations: { type: 'array', maxItems: 0 }, minimumReturn: false } },
 }
+// The bounds of a tiered range return have one range on a rate and another on any other underlier.
+const tierBounds = (limits: Json): Json => ({
+  type: 'object',
+  properties: { payoff: { type: 'object', properties: { tieredRange: { type: 'object', properties: { tiers: { type: 'array', items: { type: 'object', properties: { lowerBound: limits, upperBound: limits } } } } } } } },
+})
+const tierConditions: Json = {
+  if: { required: ['underlier'], properties: { underlier: { type: 'object', required: ['kind'], properties: { kind: { const: 'rate' } } } } },
+  then: tierBounds({ type: 'number', minimum: -0.05, maximum: 0.2 }),
+  else: tierBounds({ type: 'number', exclusiveMinimum: 0, maximum: 2 }),
+}
 const rootConditions: Json = {
   if: { required: ['wrapper'], properties: { wrapper: { const: 'deposit' } } },
   then: {
@@ -98,7 +111,7 @@ const rootConditions: Json = {
 }
 
 // The JSON Schema of a product, generated from the domain types so the types stay the one source of truth. Descriptions and numeric
-// limits come from the JSDoc on the types in src/domain/note.ts. It describes shape, variants and ranges, and two rules that tie
+// limits come from the JSDoc on the types in src/domain/note.ts. It describes shape, variants and ranges, and three rules that tie
 // fields together; validateProduct enforces all the rules.
 export function buildProductSchema(): Record<string, unknown> {
   const generator = createGenerator({
@@ -129,7 +142,7 @@ export function buildProductSchema(): Record<string, unknown> {
       ...rulesInValidator.map((rule) => `- ${rule}`),
     ].join('\n'),
     ...body,
-    allOf: [rootConditions],
+    allOf: [rootConditions, tierConditions],
     examples: productExamples.map(([, product]) => JSON.parse(JSON.stringify(product))),
     definitions,
   }

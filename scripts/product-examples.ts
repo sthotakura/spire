@@ -1,10 +1,10 @@
-import type { Product } from '../src/domain/note'
+import type { Product, SingleUnderlier } from '../src/domain/note'
 import { startingProduct } from '../src/domain/starting-note'
 
 // Products the model supports, one for each family of features. The schema publishes them as its examples and the tests check that
 // every one passes both the schema and validateProduct, so a feature added to the structure should get an example here.
 const asset = (name: string) => ({ kind: 'equity-index' as const, name })
-const single = (determination: Extract<Product['underlier'], { kind: 'single' }>['determination'] = { initial: { kind: 'given', level: 100 }, final: { kind: 'final-date' } }): Product['underlier'] => ({
+const single = (determination: SingleUnderlier['determination'] = { initial: { kind: 'given', level: 100 }, final: { kind: 'final-date' } }): SingleUnderlier => ({
   kind: 'single',
   components: [{ asset: asset('Synthetic Index') }],
   determination,
@@ -258,5 +258,16 @@ export const productExamples: ReadonlyArray<readonly [string, Product]> = [
       term: { months: 24 },
       coupon: { schedule: { frequency: 'quarterly' }, rate: 0.039, accrual: { reference: 'Synthetic overnight rate', upperBound: 0.033, lowerBound: 0.02 } },
     }),
+  ],
+  [
+    'a tiered range return on a rate read on the final date: 10% from 5.25% to 5.5%, 8% from 5.125% to 5.625%, 6% from 4.75% to 5.75%, and principal outside them',
+    note({ participations: [], tieredRange: { tiers: [{ lowerBound: 0.0525, upperBound: 0.055, amount: 0.1 }, { lowerBound: 0.05125, upperBound: 0.05625, amount: 0.08 }, { lowerBound: 0.0475, upperBound: 0.0575, amount: 0.06 }] } }, {
+      term: { months: 12 },
+      underlier: { kind: 'rate', name: 'Synthetic 6-month rate', final: { kind: 'final-date' } },
+    }),
+  ],
+  [
+    'a tiered range return on an equity index: 15% from 85% to 120% of the initial level, 7.5% from 80% to 125%, 5% from 75% to 135%, and principal outside them',
+    note({ participations: [], tieredRange: { tiers: [{ lowerBound: 0.85, upperBound: 1.2, amount: 0.15 }, { lowerBound: 0.8, upperBound: 1.25, amount: 0.075 }, { lowerBound: 0.75, upperBound: 1.35, amount: 0.05 }] } }, { term: { months: 12 } }),
   ],
 ]

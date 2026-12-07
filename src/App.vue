@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { couponRateDescription, couponRateLine, ratePercentText, rateTicks } from './chart/coupon-rate'
+import { tieredRateDescription, tieredRateSteps, tieredRateTicks, tierRateText } from './chart/tiered-rate'
 import { amountToY, barrierFromX, bufferFromX, digitalBarrierFromX, digitalFromY, slopeGapAboveDigital, upsideRateAboveDigitalFromY, fitAmountAxis, bufferLevel, capBindLevel, capFromY, clamp, clampBarrier, clampBuffer, clampCap, clampDigital, clampDigitalBarrier, clampFinalLevel, clampMinimumReturn, clampProtection, clampUpsideBarrier, clampUpsideRate, differingRuns, finalLevelFromX, jumpsOf, keyDelta, leaderStart, levelAxisFactor, levelToX, minimumReturnFromY, placeLabels, protectionFromY, reachedPayment, regimeOf, regimeRuns, returnTicks, slopeLevel, splitAtJumps, splitByRegime, upsideBarrierFromX, upsideRateFromY, wrapWords, type Box, type Jump, type RegimeRun, type Sample, type AmountAxis, type Plot, type Regime } from './chart/geometry'
 import { payoffLabels, type PayoffLabelKey } from './content/chart-labels'
 import HintToggle from './components/HintToggle.vue'
@@ -34,7 +35,8 @@ const hints = {
   settlement: 'How the product pays where the holder bears a fall. Cash pays the amount. Delivery hands over shares of the underlier, a count fixed when the product is priced: principal × downside rate ÷ initial level, of the worst asset in a worst-of. They are worth the payment on the final date, with any cash the terms add, and the holder then bears their price. A fraction of a share is paid in cash, and an issuer may keep the right to pay cash instead. A coupon, a call and a payment of principal or more are always in cash.',
   redemption: 'Sets when the product ends and principal is paid back: at scheduled maturity, earlier if its terms allow a call or a put, or in instalments through the term. Bullet redemption pays once, at maturity.',
   term: 'The length of the product, stated as a duration such as 3 years. Principal is repaid at the end of the term. The issue and maturity dates that put the term on a calendar are set when the product is issued.',
-  underlier: 'What the payoff reads: the asset it tracks and how its change is measured, from where it starts. A single underlier tracks one asset. A basket tracks several and combines their changes into one return.',
+  underlier: 'What the payoff reads: the asset it tracks and how its change is measured, from where it starts. A single underlier tracks one asset. A basket tracks several and combines their changes into one return. A rate is read as a level itself, not as a change.',
+  'rate-underlier': 'An interest rate, read as a rate a year on the final observation date. It has no initial level: a rate can be zero or negative, so the payoff reads the rate itself, and only a tiered range return reads one. Moves before the final date do not count.',
   schedule: 'How often the product is reviewed through its term. Reviews are evenly spaced and numbered from 1, and the last is the end of the term. The term must hold a whole number of periods. It starts at semi-annual for a term over a year, quarterly from six months to a year, and monthly below that, and follows the term until you choose one. Notes can be reviewed more often, even weekly or daily; this reference offers monthly to annual. Public notes call these dates observation dates or review dates; here they are reviews, to keep them apart from the observations that set the initial and final levels. An autocall can instead be reviewed on stated months, for a note whose call dates are listed one by one.',
   'stated-months': 'The months of the call reviews, counted from the start of the term, separated by commas: 12 for a single call a year in. They are whole months, rising, and before the end of the term, which is always the final review after them. The months before the first are a non-call period. A trigger that steps moves once per review, however many months lie between them.',
   trigger: 'The level, as a share of the initial level, at or above which the product is called on the first review. A later review has the same trigger unless it steps down.',
@@ -79,6 +81,7 @@ const hints = {
   'upside-barrier': 'A level of the underlier above the initial level, as a percentage of it. A knock-out barrier: while the level stays at or below it, upside participation applies as usual; once it goes above it, upside participation ends and the rebate, if there is one, is paid instead. Observed on the final date, it reads the final level. Observed daily, it reads every closing level from pricing to the final date, so one close above it is enough, even if the underlier later falls back.',
   'lowest-close': 'A hypothetical lowest closing level of the underlier from pricing to the final date, for this scenario. A daily downside barrier is reached if it is below the barrier. It cannot be above the initial level or any level observed on the final date or the averaging dates. Changing it does not change the product’s terms.',
   'highest-close': 'A hypothetical highest closing level of the underlier from pricing to the final date, for this scenario. A daily upside barrier is reached if it is above the barrier. It cannot be below the initial level or any level observed on the final date or the averaging dates. Changing it does not change the product’s terms.',
+  'tiered-range': 'Pays a fixed return on principal that depends on which of several nested ranges the final level is in. The narrowest range that holds the final level pays its return, and outside every range the payment is principal. Each range is listed narrowest first, as a percentage of the initial level, and a level on either bound is inside it. Each range must contain the one before it and pay less. Principal is repaid in full in every case.',
   'absolute-both': 'Pays a share of the absolute value of the underlier’s return, a rise or a fall alike, so a 10% fall pays like a 10% rise, until either barrier is reached. Once one is, the absolute return ends on both sides and the conditional return, if there is one, is paid instead, whatever the final level. The payment never falls below principal.',
   'lower-barrier': 'A level of the underlier below the initial level, as a percentage of it. It is reached strictly below its level, so a level exactly at it does not reach it. Observed on the final date it reads the final level. Observed daily it reads every closing level from pricing to the final date, so one close below it is enough, even if the underlier later recovers.',
   'upper-barrier': 'A level of the underlier above the initial level, as a percentage of it. It is reached strictly above its level, so a level exactly at it does not reach it. Observed on the final date it reads the final level. Observed daily it reads every closing level from pricing to the final date, so one close above it is enough, even if the underlier later falls back.',
@@ -123,6 +126,7 @@ const finalDeterminationOptions: ReadonlyArray<{ id: FinalDetermination['kind'];
 ]
 const underlierOptions = [
   { id: 'basket', label: 'Basket', description: 'Several assets whose changes are combined into one return.', available: true },
+  { id: 'rate', label: 'Rate', description: 'An interest rate, read as a level on the final date.', available: true },
   { id: 'single', label: 'Single', description: 'One asset.', available: true },
 ] as const
 const basketReturnOptions = [
@@ -313,6 +317,13 @@ const finalKind = ref<FinalDetermination['kind']>(startingProduct.underlier.dete
 const observationCount = ref(firstObservationCount)
 const underlierKind = ref<Underlier['kind']>(startingProduct.underlier.kind)
 const isBasket = computed(() => underlierKind.value === 'basket')
+// A rate is read as a level on the final date, by a tiered range return only. Its name and the rate on the final date are kept while
+// another underlier is chosen; the rate is a scenario input, not a term.
+const isRate = computed(() => underlierKind.value === 'rate')
+const startingRateName = 'Synthetic 6-month rate'
+const rateName = ref(startingRateName)
+const startingFinalRatePercent = 5.375
+const finalRatePercent = ref(startingFinalRatePercent)
 // How a basket's asset returns make its return. Weights are kept while another rule is chosen, and are not part of the note then.
 const basketReturnKind = ref<BasketReturn['kind']>('weighted')
 const weighted = computed(() => basketReturnKind.value === 'weighted')
@@ -329,9 +340,10 @@ const withEqualWeights = (assets: BasketAsset[]) => {
 }
 // A basket starts from the single asset, as its first asset, and keeps the other assets from the last time it was built.
 // Returning to a single asset keeps the first one. Lookback is not modelled on a basket, so a basket's initial levels are fixed.
+// A rate keeps the single asset's terms, so moving between a rate and a single asset changes nothing else.
 function setUnderlierKind(kind: Underlier['kind']) {
   beginGesture()
-  if (kind === 'basket') {
+  if (kind === 'rate' || (kind === 'single' && underlierKind.value === 'rate')) { /* nothing to carry over */ } else if (kind === 'basket') {
     const first = { kind: assetKind.value, name: assetName.value, initialLevel: initialLevel.value }
     const others = basketAssets.value.slice(1)
     basketAssets.value = others.length ? [{ ...basketAssets.value[0], ...first }, ...others] : withEqualWeights([{ ...first, weightPercent: 0 }, { ...secondAsset, weightPercent: 0 }])
@@ -381,14 +393,14 @@ const observedLevels = ref<number[]>([startingFinalLevel])
 // The part of the note the reader is looking at. It highlights that part's outline row, sentence phrase, JSON lines and chart elements.
 const selected = ref<ConceptId>('payoff')
 const select = (concept: ConceptId) => { selected.value = concept }
-const conceptColors: Record<ConceptId, string> = { wrapper: '#4f6fae', redemption: '#2e8b83', 'adjustment-factor': '#5b8a72', schedule: '#2c8ea3', trigger: '#1f8a70', 'trigger-step': '#7a9a1e', 'call-amount': '#0f766e', 'final-call': '#3d7ea6', 'first-review': '#4d7c9b', autocall: '#1f7a8c', 'issuer-call': '#5c6bc0', 'issuer-schedule': '#5a7fb5', 'issuer-first-review': '#6a78a8', 'issuer-call-amount': '#4f5bab', 'holder-put': '#7b5ea7', 'put-schedule': '#6a6fb0', 'put-first-review': '#80679f', amortization: '#3b7d5c', coupon: '#b5446e', 'coupon-schedule': '#9b4d7a', 'coupon-barrier': '#8a5a00', memory: '#55708a', underlier: '#7a5cb5', asset: '#9c6ade', determination: '#b7791f', 'initial-level': '#8b4f2b', 'final-level': '#6b6412', 'basket-return': '#5f5aa2', payoff: '#42536d', protection: '#2369bd', 'minimum-return': '#4338ca', 'digital-return': '#c2255c', 'digital-barrier': '#087f5b', upside: '#2b8a3e', 'measured-from': '#5c7f1a', downside: '#d9480f', cap: '#a23b8c', buffer: '#1aa3b8', barrier: '#9775fa', 'absolute-return': '#d4a017', settlement: '#8d5a3b' }
+const conceptColors: Record<ConceptId, string> = { wrapper: '#4f6fae', redemption: '#2e8b83', 'adjustment-factor': '#5b8a72', schedule: '#2c8ea3', trigger: '#1f8a70', 'trigger-step': '#7a9a1e', 'call-amount': '#0f766e', 'final-call': '#3d7ea6', 'first-review': '#4d7c9b', autocall: '#1f7a8c', 'issuer-call': '#5c6bc0', 'issuer-schedule': '#5a7fb5', 'issuer-first-review': '#6a78a8', 'issuer-call-amount': '#4f5bab', 'holder-put': '#7b5ea7', 'put-schedule': '#6a6fb0', 'put-first-review': '#80679f', amortization: '#3b7d5c', coupon: '#b5446e', 'coupon-schedule': '#9b4d7a', 'coupon-barrier': '#8a5a00', memory: '#55708a', underlier: '#7a5cb5', asset: '#9c6ade', determination: '#b7791f', 'initial-level': '#8b4f2b', 'final-level': '#6b6412', 'basket-return': '#5f5aa2', payoff: '#42536d', protection: '#2369bd', 'minimum-return': '#4338ca', 'digital-return': '#c2255c', 'digital-barrier': '#087f5b', 'tiered-range': '#b8577e', upside: '#2b8a3e', 'measured-from': '#5c7f1a', downside: '#d9480f', cap: '#a23b8c', buffer: '#1aa3b8', barrier: '#9775fa', 'absolute-return': '#d4a017', settlement: '#8d5a3b' }
 const conceptStyle = (concept: ConceptId) => ({ '--c': conceptColors[concept] })
 const highlighted = (concept: ConceptId) => isHighlighted(selected.value, concept)
 
 // Payoff features are added one at a time to a payoff that starts with none. A removed feature keeps its last value.
 // A buffer, barrier or absolute return belongs to downside participation and a cap or upside barrier to upside participation, so each is added under its direction.
 // A rebate belongs to the upside barrier.
-type FeatureId = 'absolute-both' | 'absolute-return' | 'conditional' | 'barrier' | 'buffer' | 'cap' | 'digital' | 'downside' | 'minimum' | 'protection' | 'rebate' | 'upside-barrier' | 'upside'
+type FeatureId = 'tiered-range' | 'absolute-both' | 'absolute-return' | 'conditional' | 'barrier' | 'buffer' | 'cap' | 'digital' | 'downside' | 'minimum' | 'protection' | 'rebate' | 'upside-barrier' | 'upside'
 const payoffFeatures: ReadonlyArray<{ id: FeatureId; label: string; description: string; available: boolean; requires?: ParticipationDirection }> = [
   { id: 'absolute-return', label: 'Absolute return', description: 'Pays a fall within the buffer, or ending above the downside barrier, as a gain.', available: true, requires: 'downside' },
   { id: 'absolute-both', label: 'Absolute return (both directions)', description: 'Pays the absolute value of the underlier’s return, a rise or a fall alike, until it goes beyond the feature’s lower or upper barrier. After that it pays a fixed return, or only principal.', available: true },
@@ -403,6 +415,7 @@ const payoffFeatures: ReadonlyArray<{ id: FeatureId; label: string; description:
   { id: 'rebate', label: 'Rebate', description: 'Pays a fixed return in place of upside participation once the upside barrier is reached.', available: true },
   { id: 'upside-barrier', label: 'Upside barrier', description: 'Upside participation applies only if the underlier ends below a stated level. With principal protection, the payoff is what sellers call a shark fin.', available: true, requires: 'upside' },
   { id: 'upside', label: 'Upside participation', description: 'Positive underlier return is multiplied by the upside participation rate.', available: true },
+  { id: 'tiered-range', label: 'Tiered range return', description: 'Pays a fixed return that depends on which of several nested ranges the underlier ends in, highest in the narrowest, and principal outside them.', available: true },
 ]
 const participationLabels: Record<ParticipationDirection, string> = { downside: 'Downside participation', upside: 'Upside participation' }
 const participationPercent = reactive<Record<ParticipationDirection, number>>({ downside: firstFeatureValues.downside, upside: firstFeatureValues.upside })
@@ -461,15 +474,41 @@ const lowerObservation = ref<BarrierObservation>('daily-close')
 const upperObservation = ref<BarrierObservation>('daily-close')
 const conditionalSelected = ref(false)
 const conditionalPercent = ref(firstFeatureValues.conditional)
+// A tiered range return: a payoff of its own, with nested ranges narrowest first, each with the return it pays. The ranges keep their last
+// values while it is off. They start as the ranges of the crude oil note in docs/wedding-cake.md.
+interface TierRow { lowerPercent: number; upperPercent: number; amountPercent: number }
+const tieredSelected = ref(false)
+const startingTiers: TierRow[] = [{ lowerPercent: 85, upperPercent: 120, amountPercent: 15 }, { lowerPercent: 80, upperPercent: 125, amountPercent: 7.5 }, { lowerPercent: 75, upperPercent: 135, amountPercent: 5 }]
+const tierRows = ref<TierRow[]>(startingTiers.map((row) => ({ ...row })))
+// On a rate the ranges are rates a year, kept apart from the ranges on a level, so changing the underlier does not read one as the other.
+// They start as the ranges of the LIBOR note in docs/wedding-cake.md.
+const startingRateTiers: TierRow[] = [{ lowerPercent: 5.25, upperPercent: 5.5, amountPercent: 10 }, { lowerPercent: 5.125, upperPercent: 5.625, amountPercent: 8 }, { lowerPercent: 4.75, upperPercent: 5.75, amountPercent: 6 }]
+const rateTierRows = ref<TierRow[]>(startingRateTiers.map((row) => ({ ...row })))
+const activeTiers = computed(() => (isRate.value ? rateTierRows : tierRows))
+// A new range is wider than the widest, by 5 points each side on a level or a quarter of a point on a rate, and pays half its return,
+// so the ranges still nest and fall outwards.
+const addTier = () => {
+  beginGesture()
+  const rows = activeTiers.value
+  const step = isRate.value ? 0.25 : 5
+  const last = rows.value.at(-1) ?? (isRate.value ? startingRateTiers : startingTiers)[0]
+  rows.value = [...rows.value, { lowerPercent: isRate.value ? last.lowerPercent - step : Math.max(last.lowerPercent - step, 1), upperPercent: last.upperPercent + step, amountPercent: Math.round(last.amountPercent * 50) / 100 }]
+}
+const removeTier = (index: number) => {
+  beginGesture()
+  const rows = activeTiers.value
+  rows.value = rows.value.filter((_, i) => i !== index)
+}
 const selectedDirections = computed(() => (['downside', 'upside'] as ParticipationDirection[]).filter((direction) => selectedParticipation[direction]))
-const isAdded = (id: FeatureId) => id === 'digital' ? digitalSelected.value : id === 'absolute-both' ? bothWaysSelected.value : id === 'conditional' ? conditionalSelected.value : id === 'protection' ? protectionSelected.value : id === 'minimum' ? minimumSelected.value : id === 'cap' ? capSelected.value : id === 'buffer' ? bufferSelected.value : id === 'barrier' ? barrierSelected.value : id === 'upside-barrier' ? upsideBarrierSelected.value : id === 'rebate' ? rebateSelected.value : id === 'absolute-return' ? absoluteSelected.value : id === 'downside' || id === 'upside' ? selectedParticipation[id] : false
+const isAdded = (id: FeatureId) => id === 'tiered-range' ? tieredSelected.value : id === 'digital' ? digitalSelected.value : id === 'absolute-both' ? bothWaysSelected.value : id === 'conditional' ? conditionalSelected.value : id === 'protection' ? protectionSelected.value : id === 'minimum' ? minimumSelected.value : id === 'cap' ? capSelected.value : id === 'buffer' ? bufferSelected.value : id === 'barrier' ? barrierSelected.value : id === 'upside-barrier' ? upsideBarrierSelected.value : id === 'rebate' ? rebateSelected.value : id === 'absolute-return' ? absoluteSelected.value : id === 'downside' || id === 'upside' ? selectedParticipation[id] : false
 // Why a feature cannot be added yet, or null when it can: it needs its direction first, a buffer and a barrier are not combined,
 // and absolute return pays the falls a buffer or barrier keeps from downside participation, so it needs one of them.
 // A deposit is repaid in full, so it takes nothing that could pay less than principal; a minimum return is on deposits only.
-const depositExcludes: ReadonlyArray<FeatureId> = ['downside', 'buffer', 'barrier', 'protection', 'digital']
+const depositExcludes: ReadonlyArray<FeatureId> = ['downside', 'buffer', 'barrier', 'protection', 'digital', 'tiered-range']
 // Why a redemption cannot be chosen, or null: the same rules productIssues enforces. The one already chosen stays available.
 const redemptionBlockedReason = (id: string) => {
   if (id === 'early-redemption' && !scheduled.value && (dailySelected.value || bothWaysSelected.value)) return 'not with a daily barrier'
+  if (id === 'early-redemption' && redemptionKind.value !== 'early-redemption' && tieredSelected.value) return 'not with a tiered range return'
   return null
 }
 // Why a holder put cannot be ticked, or null: the same rules productIssues enforces, in short. Once ticked it stays available, and the
@@ -483,7 +522,7 @@ const putBlockedReason = computed(() => {
     : participation.barrier === undefined && participation.cap === undefined && participation.measuredFrom === undefined)
   if (rates !== 'downside:1 upside:1' || !plain || payoff.principalProtection !== undefined || payoff.digitalReturn !== undefined || payoff.barrierAbsoluteReturn !== undefined || payoff.minimumReturn !== undefined) return 'needs a tracker: 100% each way, nothing else'
   if (chosen.kind === 'basket' && chosen.determination.basketReturn.kind !== 'weighted') return 'not with a worst-of or best-of basket'
-  if (chosen.determination.final.kind === 'averaging') return 'not with averaging'
+  if (chosen.kind !== 'rate' && chosen.determination.final.kind === 'averaging') return 'not with averaging'
   if (note.value.settlement === 'delivery') return 'not with delivery'
   return null
 })
@@ -504,7 +543,7 @@ const deliveryBlockedReason = computed(() => {
   const { payoff, underlier: chosen } = note.value
   const downside = payoff.participations.find((participation): participation is DownsideParticipation => participation.direction === 'downside')
   if (downside === undefined) return 'needs downside participation'
-  if (chosen.components.some(({ asset }) => !deliverable(asset.kind))) return 'stocks or funds only'
+  if (chosen.kind === 'rate' || chosen.components.some(({ asset }) => !deliverable(asset.kind))) return 'stocks or funds only'
   if (chosen.kind === 'basket' && chosen.determination.basketReturn.kind !== 'worst-of') return 'one stock or worst-of'
   if (chosen.determination.final.kind === 'averaging') return 'not with averaging'
   if ((payoff.principalProtection ?? 0) > 0) return 'not with protection'
@@ -516,6 +555,15 @@ const blockedReason = (id: FeatureId) => {
   // A holder put needs a tracker: participation both ways and nothing else.
   if (puttable.value && id !== 'upside' && id !== 'downside') return 'Not with a holder put'
   if (wrapper.value !== 'deposit' && id === 'minimum') return 'Deposits only'
+  // A rate is read as a level, which only a tiered range return reads.
+  if (isRate.value && id !== 'tiered-range') return 'Not with a rate underlier'
+  // A tiered range return is a payoff of its own, on a note redeemed at maturity with no coupon, so nothing else is added beside it.
+  if (tieredSelected.value && id !== 'tiered-range') return 'Not with a tiered range return'
+  if (id === 'tiered-range') {
+    if (hasFeatures.value) return 'Not with other payoff features'
+    if (endsEarly.value || amortized.value) return 'Not with early redemption'
+    if (couponSelected.value) return 'Not with a coupon'
+  }
   // Barrier absolute return is a payoff of its own: it replaces participation, and has no minimum return, lookback, basket or averaging beside it.
   if (id === 'absolute-both' && selectedDirections.value.length) return 'Not with participation'
   if (id === 'absolute-both' && minimumSelected.value) return 'Not with a minimum return'
@@ -546,6 +594,7 @@ const wrapperBlockedReason = (id: string) => {
   if (id === 'deposit' && selectedParticipation.downside) return 'Not with downside participation'
   if (id === 'deposit' && protectionSelected.value) return 'Not with principal protection'
   if (id === 'deposit' && digitalSelected.value) return 'Not with a digital return'
+  if (id === 'deposit' && tieredSelected.value) return 'Not with a tiered range return'
   if (id === 'note' && minimumSelected.value) return 'Not with a minimum return'
   return null
 }
@@ -554,7 +603,7 @@ const setWrapper = (id: string) => {
   beginGesture()
   wrapper.value = id
 }
-const hasFeatures = computed(() => bothWaysSelected.value || digitalSelected.value || protectionSelected.value || minimumSelected.value || capSelected.value || bufferSelected.value || barrierSelected.value || selectedDirections.value.length > 0)
+const hasFeatures = computed(() => tieredSelected.value || bothWaysSelected.value || digitalSelected.value || protectionSelected.value || minimumSelected.value || capSelected.value || bufferSelected.value || barrierSelected.value || selectedDirections.value.length > 0)
 
 const paletteOpen = ref(false)
 const paletteQuery = ref('')
@@ -580,6 +629,7 @@ const addFeature = async (id: FeatureId) => {
   if (!feature?.available || isAdded(id) || blockedReason(id)) return
   beginGesture()
   if (id === 'protection') protectionSelected.value = true
+  else if (id === 'tiered-range') tieredSelected.value = true
   else if (id === 'minimum') minimumSelected.value = true
   else if (id === 'digital') digitalSelected.value = true
   else if (id === 'cap') capSelected.value = true
@@ -598,6 +648,11 @@ const addFeature = async (id: FeatureId) => {
 const removeFeature = async (id: FeatureId) => {
   beginGesture()
   if (id === 'protection') protectionSelected.value = false
+  // A rate is read only by a tiered range return, so removing it returns the underlier to the single asset, whose terms a rate keeps.
+  else if (id === 'tiered-range') {
+    tieredSelected.value = false
+    if (isRate.value) underlierKind.value = 'single'
+  }
   else if (id === 'minimum') minimumSelected.value = false
   else if (id === 'digital') digitalSelected.value = false
   else if (id === 'cap') capSelected.value = false
@@ -661,7 +716,8 @@ const weightTotal = computed(() => {
   return gap === 0 ? `total ${formatAmount(total)}%` : `total ${formatAmount(total)}% · ${formatAmount(Math.abs(gap))}% ${gap > 0 ? 'left' : 'over'}`
 })
 // Each weight sits on its asset. Each initial level refers to its asset by name, as the note states it.
-const underlier = computed<Underlier>(() => !isBasket.value
+const underlier = computed<Underlier>(() => isRate.value ? { kind: 'rate', name: rateName.value, final: { kind: 'final-date' } }
+  : !isBasket.value
   ? { kind: 'single', components: [{ asset: { kind: assetKind.value, name: assetName.value } }], determination: determination.value }
   : {
       kind: 'basket',
@@ -724,6 +780,7 @@ const note = computed<Product>(() => ({
     principalProtection: protectionSelected.value ? protectionPercent.value / 100 : undefined,
     digitalReturn: digitalSelected.value ? { amount: fractionFrom(digitalPercent.value), barrier: { level: fractionFrom(digitalBarrierPercent.value), observation: 'final' } } : undefined,
     minimumReturn: minimumSelected.value ? fractionFrom(minimumPercent.value) : undefined,
+    tieredRange: tieredSelected.value ? { tiers: activeTiers.value.value.map(({ lowerPercent, upperPercent, amountPercent }) => ({ lowerBound: fractionFrom(lowerPercent), upperBound: fractionFrom(upperPercent), amount: fractionFrom(amountPercent) })) } : undefined,
   },
 }))
 const jsonLines = computed(() => structureLines(note.value))
@@ -791,6 +848,7 @@ const setFinalLevel = (level: number) => {
   else if (basketMeasure.value) basketLevels.value = shiftReturns(basketObservations.value, basketAssets.value.map(({ initialLevel }) => initialLevel), level / basketStartingLevel - 1 - basketMeasure.value.basketReturn)
 }
 const finalError = computed(() => {
+  if (isRate.value) return Number.isFinite(finalRatePercent.value) && finalRatePercent.value >= -5 && finalRatePercent.value <= 20 ? '' : 'The rate on the final date must be between −5% and 20% a year.'
   if (isBasket.value) return basketObservations.value.flat().every((level) => Number.isFinite(level) && level >= 0) ? '' : averaging.value ? 'Each observed level must be zero or greater.' : 'Each final level must be zero or greater.'
   return observations.value.every((level) => Number.isFinite(level) && level >= 0) ? '' : averaging.value ? 'Each observed level must be zero or greater.' : 'Final level must be zero or greater.'
 })
@@ -819,7 +877,7 @@ const lowestClose = computed(() => lowestCloseWanted.value && initialValid.value
 const highestClose = computed(() => highestCloseWanted.value && initialValid.value ? Math.max(Number.isFinite(highestCloseInput.value) ? highestCloseInput.value as number : -Infinity, determinedInitialLevel.value, ...observations.value) : undefined)
 // The levels the scenario gives the payment: the determined initial and final levels, and the closes a daily barrier reads. The
 // breakdown, the payment at the end of the term and the redemption outcome all read these, so they cannot disagree.
-const scenarioLevels = computed(() => ({ initial: determinedInitialLevel.value, final: finalLevel.value, lowestClose: lowestClose.value, highestClose: highestClose.value, ...(floatingCoupon.value ? { lastReferenceRate: lastReferenceRate.value } : {}), ...(rangeAccrualCoupon.value ? { lastAccrualShare: lastAccrualShare.value } : {}) }))
+const scenarioLevels = computed(() => ({ ...(isRate.value ? { finalRate: fractionFrom(finalRatePercent.value) } : {}), initial: determinedInitialLevel.value, final: finalLevel.value, lowestClose: lowestClose.value, highestClose: highestClose.value, ...(floatingCoupon.value ? { lastReferenceRate: lastReferenceRate.value } : {}), ...(rangeAccrualCoupon.value ? { lastAccrualShare: lastAccrualShare.value } : {}) }))
 const breakdown = computed(() => payoffValid.value ? paymentBreakdown(note.value, scenarioLevels.value) : null)
 // What the product pays at the end of its term from the final level, if no earlier review called it. It is the payment the chart
 // draws, and differs from the payment only when the final review is a call.
@@ -1013,6 +1071,7 @@ const chartDescription = computed(() => {
 })
 const payoffDescription = computed(() => {
   if (!hasFeatures.value) return 'Contractual maturity payment stays at principal for every final level.'
+  if (tieredSelected.value) return 'Contractual maturity payment is principal plus a fixed return while the final level is in a range, highest in the narrowest range, and principal outside every range, so the line steps up towards the middle and down again.'
   if (bothWaysSelected.value) return `Contractual maturity payment rises with the size of the underlier’s move, up or down, between the two barriers, then drops to ${conditionalSelected.value ? 'principal plus the conditional return' : 'principal'} beyond each.${dailySelected.value ? ' A dashed line shows the payment if a barrier had been reached on an earlier close.' : ''}`
   const fall = selectedParticipation.downside
     ? `${absoluteSelected.value ? `rises with falls ${barrierSelected.value ? 'that end at or above the downside barrier, then drops by the whole fall below it' : 'within the buffer, then drops at the buffer level'} and falls` : bufferSelected.value ? `stays at principal for falls within the buffer, then falls` : barrierSelected.value ? 'stays at principal for falls that end at or above the barrier, then drops by the whole fall below it and falls' : 'falls'} with negative underlier returns${protectionSelected.value ? ' until the protection floor applies' : ', but not below zero'}`
@@ -1046,7 +1105,7 @@ const calculation = computed(() => {
 // stages at the final level are the scenario's point on each line. The line reads the final level only, as the chart draws it, so the
 // closes a barrier observed daily reads are left out here and named in the aside.
 const lineLevels = computed(() => ({ initial: scenarioLevels.value.initial, final: scenarioLevels.value.final, lastReferenceRate: scenarioLevels.value.lastReferenceRate, lastAccrualShare: scenarioLevels.value.lastAccrualShare }))
-const pathStages = computed(() => breakdown.value ? lineStages(note.value, paymentBreakdown(note.value, lineLevels.value), lineLevels.value) : [])
+const pathStages = computed(() => breakdown.value && !isRate.value ? lineStages(note.value, paymentBreakdown(note.value, lineLevels.value), lineLevels.value) : [])
 const pathAside = computed(() => breakdown.value && (!(scheduled.value || couponSelected.value) || redemption.value) ? scenarioAside(note.value, scenarioLevels.value, redemption.value ?? undefined) : '')
 // The stage shown, or null when no path is shown, and the stage it is changing from while a step animates.
 const pathAt = ref<number | null>(null)
@@ -1175,6 +1234,33 @@ const couponChart = computed(() => {
     description: `${couponRateDescription(terms)} ${read.length === 1 ? 'One review is' : `${read.length} reviews are`} marked at the reference rates of the scenario.`,
   }
 })
+// A tiered range return on a rate, drawn against the rate on the final date: a step for each stretch between bounds, a filled dot where a
+// bound pays the inner range, and a dot at the scenario's rate. It is drawn only while the terms and the rate are valid.
+const rateChart = computed(() => {
+  const tiered = note.value.payoff.tieredRange
+  if (!isRate.value || tiered === undefined || errors.value.length || finalError.value || breakdown.value === null) return null
+  const principalAmount = principal.value
+  const { low, high, steps } = tieredRateSteps(tiered.tiers)
+  const top = Math.max(...tiered.tiers.map(({ amount }) => amount))
+  // The amount axis runs from a little below principal to a little above the most any range pays.
+  const bottomAmount = principalAmount * (1 - top / 4)
+  const topAmount = principalAmount * (1 + top * 1.25)
+  const x = (rate: number) => couponPlot.left + (rate - low) / (high - low) * (couponPlot.right - couponPlot.left)
+  const y = (amount: number) => couponPlot.bottom - (amount - bottomAmount) / (topAmount - bottomAmount) * (couponPlot.bottom - couponPlot.top)
+  const rate = scenarioLevels.value.finalRate!
+  const inView = rate >= low && rate <= high
+  return {
+    steps: steps.map(({ from, to, amount }) => ({ x1: x(from), x2: x(to), y: y(principalAmount * (1 + amount)) })),
+    // A bound pays the inner range, so the inner step ends in a filled dot and the outer one starts with an open one.
+    bounds: tiered.tiers.flatMap(({ lowerBound, upperBound, amount }) => [lowerBound, upperBound].map((bound) => ({ x: x(bound), y: y(principalAmount * (1 + amount)) }))),
+    principalY: y(principalAmount),
+    principalLabel: `Principal ${formatAmount(principalAmount)}`,
+    dot: inView ? { x: x(rate), y: y(breakdown.value.payment), title: `Rate ${tierRateText(rate)}: payment ${formatAmount(breakdown.value.payment)}` } : null,
+    xTicks: tieredRateTicks(low, high).map((tick) => ({ x: x(tick), label: tierRateText(tick) })),
+    yTicks: [...new Set([0, ...tiered.tiers.map(({ amount }) => amount)])].map((amount) => ({ y: y(principalAmount * (1 + amount)), label: formatAmount(principalAmount * (1 + amount)) })),
+    description: tieredRateDescription(tiered.tiers, principalAmount),
+  }
+})
 const chartSvg = ref<SVGSVGElement | null>(null)
 const chartScale = ref(1)
 const chartObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(([entry]) => { chartScale.value = Math.max((entry?.contentRect.width || viewBoxWidth) / viewBoxWidth, 0.3) })
@@ -1295,14 +1381,15 @@ const chartHighlight = computed(() => ({
 // A feature is selected when the reader picks one part of the payoff rather than the whole of it, which is selected at rest.
 const featureSelected = computed(() => selected.value !== 'payoff')
 // Each regime is drawn in its concept's colour and labelled with what that concept does.
-const regimeConcept = computed<Record<Regime, ConceptId>>(() => ({ principal: 'payoff', buffer: 'buffer', barrier: 'barrier', 'upside-barrier': 'barrier', 'event-below': 'barrier', 'event-above': 'barrier', absolute: 'absolute-return', downside: 'downside', upside: 'upside', floor: floorConcept.value, digital: 'digital-return', cap: 'cap', call: 'final-call' }))
+const regimeConcept = computed<Record<Regime, ConceptId>>(() => ({ tier: 'tiered-range', principal: 'payoff', buffer: 'buffer', barrier: 'barrier', 'upside-barrier': 'barrier', 'event-below': 'barrier', 'event-above': 'barrier', absolute: 'absolute-return', downside: 'downside', upside: 'upside', floor: floorConcept.value, digital: 'digital-return', cap: 'cap', call: 'final-call' }))
 // The order labels claim space in, after the selected feature's: the features that bend the line first, principal last.
-const labelPriority: ReadonlyArray<PayoffLabelKey> = ['final-call', 'cap', 'digital-return', 'absolute-return', 'buffer', 'barrier', 'upside-barrier', 'event-below', 'event-above', 'breach', 'upside-breach', 'protection', 'minimum-return', 'downside', 'upside', 'lowest', 'payoff']
+const labelPriority: ReadonlyArray<PayoffLabelKey> = ['final-call', 'cap', 'tiered-range', 'digital-return', 'absolute-return', 'buffer', 'barrier', 'upside-barrier', 'event-below', 'event-above', 'breach', 'upside-breach', 'protection', 'minimum-return', 'downside', 'upside', 'lowest', 'payoff']
 // A change of the underlier, as the axis and the bubble show it: +30%, −5%, 0%.
 const changeText = (change: number) => Math.abs(change) < 5e-4 ? '0%' : signedPercent(change)
 const chart = computed(() => {
   // A floating coupon's last coupon is drawn at the last review's reference rate, and a range accrual's at its share, so the chart needs a valid one.
-  if (!initialValid.value || referenceRateError.value || accrualShareError.value) return null
+  // A rate is read as a level, not as a change from an initial level, so it has a chart of its own against the rate.
+  if (isRate.value || !initialValid.value || referenceRateError.value || accrualShareError.value) return null
   const principalAmount = principal.value
   const initial = determinedInitialLevel.value
   const scale = axisScale.value
@@ -1362,12 +1449,12 @@ const chart = computed(() => {
   const drops = runs.slice(1).map(({ start }) => ({ x: x(levels[start]), y: Math.min(y(values[start]), y(values[start - 1])) }))
   const ghost = ghostNote.value
   // The levels after pricing are not note terms, so the ghost reads the current ones, fitted to its own lookback count.
-  const ghostInitialEnd = ghost?.underlier.determination.initial
+  const ghostInitialEnd = ghost?.underlier.kind === 'rate' ? undefined : ghost?.underlier.determination.initial
   const ghostObservations = ghostInitialEnd?.kind === 'lookback' ? [initialLevel.value, ...fitLookbackObservations(lookbackLevels.value, initialObservationCountOf(ghostInitialEnd) - 1)] : []
   // A ghost of the other kind of underlier is not drawn: its horizontal axis measures something else. Nor is one measured
   // from another level, since the axis is the change from the current one.
   const ghostDrawable = ghost !== null && ghost.underlier.kind === underlierKind.value && productIssues(ghost).length === 0 && ghostObservations.every((level) => Number.isFinite(level) && level > 0)
-  const ghostInitial = !ghostDrawable ? Number.NaN : ghost.underlier.kind === 'basket' ? basketStartingLevel : initialLevelFrom(ghost.underlier.determination.initial, ghostObservations)
+  const ghostInitial = !ghostDrawable || ghost.underlier.kind === 'rate' ? Number.NaN : ghost.underlier.kind === 'basket' ? basketStartingLevel : initialLevelFrom(ghost.underlier.determination.initial, ghostObservations)
   const ghostOnAxis = ghostDrawable && ghostInitial === initial
   const ghostLevels = levelsFor(ghostOnAxis ? jumpsOf(ghost, ghostInitial) : [])
   const ghostValues = ghostOnAxis ? ghostLevels.map((level) => paymentAtEnd(ghost, { initial: ghostInitial, final: level, lastReferenceRate: chartLastReferenceRate.value, lastAccrualShare: chartLastAccrualShare.value })) : []
@@ -1634,9 +1721,19 @@ function loadProduct(product: Product) {
   // The single asset's terms, and a basket's assets with their weights. A basket that has no weights is given equal ones, which are
   // read only if the reader chooses a weighted basket.
   underlierKind.value = loaded.kind
-  finalKind.value = loaded.determination.final.kind
-  observationCount.value = loaded.determination.final.kind === 'averaging' ? loaded.determination.final.observationCount : firstObservationCount
-  if (loaded.kind === 'single') {
+  finalKind.value = loaded.kind === 'rate' ? 'final-date' : loaded.determination.final.kind
+  observationCount.value = loaded.kind !== 'rate' && loaded.determination.final.kind === 'averaging' ? loaded.determination.final.observationCount : firstObservationCount
+  rateName.value = loaded.kind === 'rate' ? loaded.name : startingRateName
+  if (loaded.kind === 'rate') {
+    // A rate keeps the single asset's terms as a fresh visit has them, for a return to a single asset.
+    assetKind.value = startingComponent.asset.kind
+    assetName.value = startingComponent.asset.name
+    initialKind.value = 'given'
+    initialLevel.value = startingInitialLevel
+    lookbackCount.value = firstLookbackMoves.length
+    basketReturnKind.value = 'weighted'
+    basketAssets.value = []
+  } else if (loaded.kind === 'single') {
     const [{ asset }] = loaded.components
     const { initial } = loaded.determination
     assetKind.value = asset.kind
@@ -1694,6 +1791,11 @@ function loadProduct(product: Product) {
   digitalBarrierPercent.value = payoff.digitalReturn ? percent(payoff.digitalReturn.barrier.level) : firstFeatureValues.digitalBarrier
   minimumSelected.value = payoff.minimumReturn !== undefined
   minimumPercent.value = payoff.minimumReturn !== undefined ? percent(payoff.minimumReturn) : firstFeatureValues.minimum
+  tieredSelected.value = payoff.tieredRange !== undefined
+  const loadedTiers = payoff.tieredRange?.tiers.map(({ lowerBound, upperBound, amount }) => ({ lowerPercent: percent(lowerBound), upperPercent: percent(upperBound), amountPercent: percent(amount) }))
+  tierRows.value = loadedTiers && loaded.kind !== 'rate' ? loadedTiers : startingTiers.map((row) => ({ ...row }))
+  rateTierRows.value = loadedTiers && loaded.kind === 'rate' ? loadedTiers : startingRateTiers.map((row) => ({ ...row }))
+  finalRatePercent.value = startingFinalRatePercent
   // The scenario starts where a first visit does: the starting final level, a basket's assets each up by the same share, and no
   // review levels, closes, issuer choice or holder choice set by hand.
   observedLevels.value = [startingFinalLevel]
@@ -1929,7 +2031,7 @@ const chooseSample = (event: Event) => {
                 <li :class="['node', { sel: highlighted('coupon') }]" :style="conceptStyle('coupon')">
                   <div class="nrow" @click="select('coupon')" @focusin="focusRow('coupon')">
                     <span class="nlabel">Coupon<HintToggle id="coupon" about="the coupon" :text="hints.coupon" :active="activeHint === 'coupon'" @toggle="toggleHint('coupon')" /></span>
-                    <span class="ctrl pick"><select id="coupon-kind" v-model="couponSelected" aria-label="Coupon"><option :value="false">None</option><option :value="true">Paid on reviews</option></select></span>
+                    <span class="ctrl pick"><select id="coupon-kind" v-model="couponSelected" aria-label="Coupon"><option :value="false">None</option><option :value="true" :disabled="tieredSelected && !couponSelected">Paid on reviews{{ tieredSelected && !couponSelected ? ' (not with a tiered range return)' : '' }}</option></select></span>
                   </div>
                   <ul v-if="couponSelected">
                     <li :class="['node', { sel: highlighted('coupon-schedule') }]" :style="conceptStyle('coupon-schedule')">
@@ -2031,10 +2133,18 @@ const chooseSample = (event: Event) => {
                 <li :class="['node', { sel: highlighted('underlier') }]" :style="conceptStyle('underlier')">
                   <div class="nrow" @click="select('underlier')" @focusin="focusRow('underlier')">
                     <span class="nlabel">Underlier<HintToggle id="underlier" about="underlier" :text="hints.underlier" :active="activeHint === 'underlier'" @toggle="toggleHint('underlier')" /></span>
-                    <span class="ctrl pick"><select aria-label="Underlier" :value="underlierKind" @change="setUnderlierKind(($event.target as HTMLSelectElement).value as Underlier['kind'])"><option v-for="option in underlierOptions" :key="option.id" :value="option.id" :disabled="!option.available || (option.id === 'basket' && (dailySelected || bothWaysSelected))">{{ option.label }}{{ option.available ? (option.id === 'basket' && bothWaysSelected ? ' (not with barrier absolute return)' : option.id === 'basket' && dailySelected ? ' (not with a daily barrier)' : '') : ' (unavailable)' }}</option></select></span>
+                    <span class="ctrl pick"><select id="underlier-kind" aria-label="Underlier" :value="underlierKind" @change="setUnderlierKind(($event.target as HTMLSelectElement).value as Underlier['kind'])"><option v-for="option in underlierOptions" :key="option.id" :value="option.id" :disabled="!option.available || (option.id === 'basket' && (dailySelected || bothWaysSelected)) || (option.id === 'rate' && !tieredSelected)">{{ option.label }}{{ option.available ? (option.id === 'basket' && bothWaysSelected ? ' (not with barrier absolute return)' : option.id === 'basket' && dailySelected ? ' (not with a daily barrier)' : option.id === 'rate' && !tieredSelected ? ' (needs a tiered range return)' : '') : ' (unavailable)' }}</option></select></span>
                   </div>
                   <ul>
-                    <li v-if="!isBasket" :class="['node', { sel: highlighted('asset') }]" :style="conceptStyle('asset')">
+                    <li v-if="isRate" :class="['node', { sel: highlighted('final-level') }]" :style="conceptStyle('final-level')">
+                      <div class="nrow" @click="select('final-level')" @focusin="focusRow('final-level')">
+                        <span class="nlabel">Rate<HintToggle id="rate-underlier" about="rate" :text="hints['rate-underlier']" :active="activeHint === 'rate-underlier'" @toggle="toggleHint('rate-underlier')" /></span>
+                        <span class="ctrl block"><label for="rate-name">Name</label><input id="rate-name" v-model="rateName" type="text" placeholder="Synthetic 6-month rate" /></span>
+                        <span class="unit">read on the final date</span>
+                      </div>
+                      <ul v-if="issuesFor('underlierName').length" class="errors" role="alert"><li v-for="message in issuesFor('underlierName')" :key="message">{{ message }}</li></ul>
+                    </li>
+                    <li v-else-if="!isBasket" :class="['node', { sel: highlighted('asset') }]" :style="conceptStyle('asset')">
                       <div class="nrow" @click="select('asset')" @focusin="focusRow('asset')">
                         <span class="nlabel">Asset<HintToggle id="asset" about="asset" :text="hints.asset" :active="activeHint === 'asset'" @toggle="toggleHint('asset')" /></span>
                         <span class="ctrl pick"><select v-model="assetKind" aria-label="Asset type"><option v-for="option in assetOptions" :key="option.id" :value="option.id">{{ option.label }}</option></select></span>
@@ -2055,7 +2165,7 @@ const chooseSample = (event: Event) => {
                       <li class="addrow"><button type="button" class="addbtn" @click="addAsset">＋ Add asset</button><output v-if="weighted" class="unit weights-total" aria-live="polite">Weights: {{ weightTotal }}</output></li>
                       <li v-if="issuesFor('underlierName', 'basketComponents', 'weights').length" class="addrow"><ul class="errors" role="alert"><li v-for="message in issuesFor('underlierName', 'basketComponents', 'weights')" :key="message">{{ message }}</li></ul></li>
                     </template>
-                    <li :class="['node', { sel: highlighted('determination') }]" :style="conceptStyle('determination')">
+                    <li v-if="!isRate" :class="['node', { sel: highlighted('determination') }]" :style="conceptStyle('determination')">
                       <div class="nrow" @click="select('determination')" @focusin="focusRow('determination')">
                         <span class="nlabel">Determination<HintToggle id="determination" about="determination" :text="hints.determination" :active="activeHint === 'determination'" @toggle="toggleHint('determination')" /></span>
                       </div>
@@ -2193,6 +2303,23 @@ const chooseSample = (event: Event) => {
                           </div>
                           <ul v-if="issuesFor('conditionalReturn').length" class="errors" role="alert"><li v-for="message in issuesFor('conditionalReturn')" :key="message">{{ message }}</li></ul>
                         </li>
+                      </ul>
+                    </li>
+                    <li v-if="tieredSelected" :class="['node', { sel: highlighted('tiered-range') }]" :style="conceptStyle('tiered-range')">
+                      <div class="nrow" @click="select('tiered-range')" @focusin="focusRow('tiered-range')">
+                        <span class="nlabel long">Tiered range return<HintToggle id="tiered-range" about="tiered range return" :text="hints['tiered-range']" :active="activeHint === 'tiered-range'" @toggle="toggleHint('tiered-range')" /></span>
+                        <span class="ctrl"><button type="button" class="xbtn" aria-label="Remove tiered range return" @click.stop="removeFeature('tiered-range')">×</button></span>
+                      </div>
+                      <ul v-if="issuesFor('tieredRange').length" class="errors" role="alert"><li v-for="message in issuesFor('tieredRange')" :key="message">{{ message }}</li></ul>
+                      <ul>
+                        <li v-for="(row, index) in activeTiers.value" :key="index" :class="['node', { sel: highlighted('tiered-range') }]" :style="conceptStyle('tiered-range')">
+                          <div class="nrow" @click="select('tiered-range')" @focusin="focusRow('tiered-range')">
+                            <span class="nlabel">Range {{ index + 1 }}</span>
+                            <span class="ctrl"><NumberInput :id="index === 0 ? 'rate-tiered-range' : `tier-${index + 1}-lower`" v-model="row.lowerPercent" class="num rate" :aria-label="`Range ${index + 1}: lower bound (${isRate ? '% a year' : '% of the initial level'})`" /><span class="unit">% to</span><NumberInput :id="`tier-${index + 1}-upper`" v-model="row.upperPercent" class="num rate" :aria-label="`Range ${index + 1}: upper bound (${isRate ? '% a year' : '% of the initial level'})`" /><span class="unit">{{ isRate ? '% a year' : '%' }}</span></span>
+                            <span class="ctrl"><label :for="`tier-${index + 1}-amount`">Pays</label><NumberInput :id="`tier-${index + 1}-amount`" v-model="row.amountPercent" class="num rate" :aria-label="`Range ${index + 1}: return on principal (%)`" /><span class="unit">%</span><button v-if="activeTiers.value.length > 1" type="button" class="xbtn" :aria-label="`Remove range ${index + 1}`" @click.stop="removeTier(index)">×</button></span>
+                          </div>
+                        </li>
+                        <li class="addrow"><button type="button" class="addbtn" @click="addTier">＋ Add range</button></li>
                       </ul>
                     </li>
                     <li v-if="protectionSelected" :class="['node', { sel: highlighted('protection') }]" :style="conceptStyle('protection')">
@@ -2356,6 +2483,20 @@ const chooseSample = (event: Event) => {
               <ul class="chart-legend" aria-label="Key"><li :style="conceptStyle('coupon')"><span class="legend-swatch" aria-hidden="true"></span>Coupon rate</li><li><span class="legend-swatch underlier" aria-hidden="true"></span>Reference rate + spread, without the floor or cap</li></ul>
             </section>
           </template>
+          <section v-else-if="rateChart" class="coupon-rate" aria-labelledby="rate-chart-heading">
+            <p class="chart-hint">The payment at maturity for each rate on the final date: the narrowest range that holds the rate pays, a bound belonging to every range it closes, and principal alone outside every range.</p>
+            <svg class="chart coupon-chart" viewBox="0 0 620 240" role="img" :aria-label="rateChart.description" :style="conceptStyle('tiered-range')">
+              <line :x1="couponPlot.left" :y1="couponPlot.bottom" :x2="couponPlot.right" :y2="couponPlot.bottom" class="axis-line"/><line :x1="couponPlot.left" :y1="couponPlot.top" :x2="couponPlot.left" :y2="couponPlot.bottom" class="axis-line"/>
+              <line :x1="couponPlot.left" :y1="rateChart.principalY" :x2="couponPlot.right" :y2="rateChart.principalY" class="ref-line principal"/>
+              <line v-for="(step, index) in rateChart.steps" :key="`casing-${index}`" :x1="step.x1" :y1="step.y" :x2="step.x2" :y2="step.y" class="payoff-casing"/>
+              <line v-for="(step, index) in rateChart.steps" :key="`step-${index}`" :x1="step.x1" :y1="step.y" :x2="step.x2" :y2="step.y" class="payoff-line"/>
+              <circle v-for="(bound, index) in rateChart.bounds" :key="`bound-${index}`" :cx="bound.x" :cy="bound.y" r="3.5" class="rate-dot"/>
+              <circle v-if="rateChart.dot" :cx="rateChart.dot.x" :cy="rateChart.dot.y" r="6" class="rate-dot"><title>{{ rateChart.dot.title }}</title></circle>
+              <g v-for="tick in rateChart.yTicks" :key="tick.label"><line :x1="couponPlot.left - 4" :y1="tick.y" :x2="couponPlot.left" :y2="tick.y" class="axis-line"/><text :x="couponPlot.left - 7" :y="tick.y" text-anchor="end" dominant-baseline="middle" class="axis-label">{{ tick.label }}</text></g>
+              <text v-for="tick in rateChart.xTicks" :key="tick.label" :x="tick.x" y="220" text-anchor="middle" class="axis-label">{{ tick.label }}</text>
+            </svg>
+            <div class="chart-axis-title">Rate on the final date, a year →</div>
+          </section>
           <p v-else-if="amortized && valid" class="help">An amortizing note has no payoff to draw: every instalment is the same, whatever the final level, and nothing is outstanding at maturity. The calculation and the payments below show what it pays.</p>
           <p v-else class="help">Enter valid terms to see the payoff.</p>
 
@@ -2366,7 +2507,8 @@ const chooseSample = (event: Event) => {
             <template v-if="!amortized">
             <div v-if="lookingBack" class="hint-field"><div class="field-heading"><span id="lookback-levels-label" class="observed-heading">Lookback level: hypothetical levels of {{ underlierLabel }} on the lookback dates</span><button type="button" class="hint-button" aria-label="About the lookback level" aria-controls="lookback-levels-hint" :aria-expanded="activeHint === 'lookback-levels'" @click="toggleHint('lookback-levels')">ⓘ</button><p v-if="activeHint === 'lookback-levels'" id="lookback-levels-hint" class="hint-text" role="tooltip">Hypothetical levels on the pricing date and each lookback date after it, earliest first. The lowest of them is the lookback level, which the return is measured from. Changing them does not change the {{ wrapper }}'s terms.</p></div><div class="observed-levels" role="group" aria-labelledby="lookback-levels-label" :style="conceptStyle('initial-level')"><span class="observed-op" aria-hidden="true">min(</span><span class="observed-cell"><label for="lookback-pricing" class="observed-name">Pricing<template v-if="isLowest(initialLevel)"> · lowest</template></label><NumberInput id="lookback-pricing" v-model="initialLevel" :class="['observed-input', { lowest: isLowest(initialLevel) }]" /></span><template v-for="(level, index) in afterPricing" :key="index"><span class="observed-op" aria-hidden="true">,</span><span class="observed-cell"><label :for="`lookback-${index}`" class="observed-name">Obs {{ index + 1 }}<template v-if="isLowest(level)"> · lowest</template></label><NumberInput :id="`lookback-${index}`" :model-value="level" :class="['observed-input', { lowest: isLowest(level) }]" @update:model-value="setAfterPricing(index, $event)" /></span></template><span class="observed-op" aria-hidden="true">) =</span><span class="observed-cell"><span class="observed-name">Lookback level</span><output class="observed-result" aria-live="polite">{{ Number.isFinite(determinedInitialLevel) ? formatAmount(determinedInitialLevel) : '—' }}</output></span></div></div>
             <p v-if="lookbackError" class="errors" role="alert">{{ lookbackError }}</p>
-            <div v-if="isBasket" :class="['hint-field', { unused: finalUnused }]"><div class="field-heading"><span id="basket-levels-label" class="observed-heading">{{ averaging ? 'Final levels: hypothetical levels of each asset on the averaging dates' : 'Final levels: hypothetical level of each asset on the final date' }}</span><button type="button" class="hint-button" aria-label="About the basket's final levels" aria-controls="basket-levels-hint" :aria-expanded="activeHint === 'basket-levels'" @click="toggleHint('basket-levels')">ⓘ</button><p v-if="activeHint === 'basket-levels'" id="basket-levels-hint" class="hint-text" role="tooltip">{{ finalUnused }} Hypothetical levels for this scenario, earliest first. Each asset's return is measured from its own initial level{{ averaging ? ' to the average of its levels' : '' }}. Dragging the final level on the chart moves every asset's return by the same amount. Changing them does not change the {{ wrapper }}'s terms.</p></div><div class="table-wrap basket-levels" :style="conceptStyle('final-level')"><table aria-labelledby="basket-levels-label"><thead><tr><th scope="col">Asset</th><th v-for="(_, index) in basketObservations[0]" :key="index" scope="col">{{ averaging ? `Obs ${index + 1}${index === basketObservations[0].length - 1 ? ' · final date' : ''}` : 'Final date' }}</th><th v-if="averaging" scope="col">Final level</th><th scope="col">Return</th></tr></thead><tbody><tr v-for="(levels, asset) in basketObservations" :key="asset"><th scope="row">{{ basketAssets[asset].name.trim() || `Asset ${asset + 1}` }}</th><td v-for="(level, index) in levels" :key="index"><NumberInput :model-value="level" class="observed-input" :aria-label="`${basketAssets[asset].name.trim() || `Asset ${asset + 1}`}, ${averaging ? `observation ${index + 1}` : 'final date'}`" @update:model-value="setBasketObservation(asset, index, $event)" /></td><td v-if="averaging"><output class="observed-result" aria-live="polite">{{ basketMeasure ? formatAmount(basketMeasure.components[asset].finalLevel) : '—' }}</output></td><td class="asset-return">{{ basketMeasure ? signedPercent(basketMeasure.components[asset].componentReturn) : '—' }}</td></tr></tbody></table></div></div>
+            <div v-if="isRate" class="hint-field"><div class="field-heading"><label for="final-rate">Final rate: hypothetical rate of {{ rateName.trim() || 'the rate' }} on the final date, % a year</label><button type="button" class="hint-button" aria-label="About the final rate" aria-controls="final-rate-hint" :aria-expanded="activeHint === 'final-rate'" @click="toggleHint('final-rate')">ⓘ</button><p v-if="activeHint === 'final-rate'" id="final-rate-hint" class="hint-text" role="tooltip">A hypothetical rate for this scenario, as a rate a year. The ranges read it as it is. Changing it does not change the {{ wrapper }}'s terms.</p></div><NumberInput id="final-rate" v-model="finalRatePercent" class="final-input" /></div>
+            <div v-else-if="isBasket" :class="['hint-field', { unused: finalUnused }]"><div class="field-heading"><span id="basket-levels-label" class="observed-heading">{{ averaging ? 'Final levels: hypothetical levels of each asset on the averaging dates' : 'Final levels: hypothetical level of each asset on the final date' }}</span><button type="button" class="hint-button" aria-label="About the basket's final levels" aria-controls="basket-levels-hint" :aria-expanded="activeHint === 'basket-levels'" @click="toggleHint('basket-levels')">ⓘ</button><p v-if="activeHint === 'basket-levels'" id="basket-levels-hint" class="hint-text" role="tooltip">{{ finalUnused }} Hypothetical levels for this scenario, earliest first. Each asset's return is measured from its own initial level{{ averaging ? ' to the average of its levels' : '' }}. Dragging the final level on the chart moves every asset's return by the same amount. Changing them does not change the {{ wrapper }}'s terms.</p></div><div class="table-wrap basket-levels" :style="conceptStyle('final-level')"><table aria-labelledby="basket-levels-label"><thead><tr><th scope="col">Asset</th><th v-for="(_, index) in basketObservations[0]" :key="index" scope="col">{{ averaging ? `Obs ${index + 1}${index === basketObservations[0].length - 1 ? ' · final date' : ''}` : 'Final date' }}</th><th v-if="averaging" scope="col">Final level</th><th scope="col">Return</th></tr></thead><tbody><tr v-for="(levels, asset) in basketObservations" :key="asset"><th scope="row">{{ basketAssets[asset].name.trim() || `Asset ${asset + 1}` }}</th><td v-for="(level, index) in levels" :key="index"><NumberInput :model-value="level" class="observed-input" :aria-label="`${basketAssets[asset].name.trim() || `Asset ${asset + 1}`}, ${averaging ? `observation ${index + 1}` : 'final date'}`" @update:model-value="setBasketObservation(asset, index, $event)" /></td><td v-if="averaging"><output class="observed-result" aria-live="polite">{{ basketMeasure ? formatAmount(basketMeasure.components[asset].finalLevel) : '—' }}</output></td><td class="asset-return">{{ basketMeasure ? signedPercent(basketMeasure.components[asset].componentReturn) : '—' }}</td></tr></tbody></table></div></div>
             <div v-else-if="averaging" :class="['hint-field', { unused: finalUnused }]"><div class="field-heading"><span id="observed-levels-label" class="observed-heading">Final level: hypothetical levels of {{ underlierLabel }} on the averaging dates</span><button type="button" class="hint-button" aria-label="About the averaged final level" aria-controls="observed-levels-hint" :aria-expanded="activeHint === 'observed-levels'" @click="toggleHint('observed-levels')">ⓘ</button><p v-if="activeHint === 'observed-levels'" id="observed-levels-hint" class="hint-text" role="tooltip">{{ finalUnused }} Hypothetical levels on each averaging date, earliest first. Their average is the final level. Changing them does not change the {{ wrapper }}'s terms.</p></div><div class="observed-levels" role="group" aria-labelledby="observed-levels-label" :style="conceptStyle('final-level')"><template v-for="(level, index) in observations" :key="index"><span v-if="index > 0" class="observed-op" aria-hidden="true">+</span><span class="observed-cell"><label :for="`observation-${index}`" class="observed-name">Obs {{ index + 1 }}<template v-if="index === observations.length - 1"> · final date</template></label><NumberInput :id="`observation-${index}`" :model-value="level" class="observed-input" @update:model-value="setObservation(index, $event)" /></span></template><span class="observed-op" aria-hidden="true">÷ {{ observations.length }} =</span><span class="observed-cell"><span class="observed-name">Final level</span><output class="observed-result" aria-live="polite">{{ Number.isFinite(finalLevel) ? formatAmount(finalLevel) : '—' }}</output></span></div></div>
             <div v-else :class="['hint-field', { unused: finalUnused }]"><div class="field-heading"><label for="final-level">Final level: hypothetical level of {{ underlierLabel }} on the final date</label><button type="button" class="hint-button" aria-label="About the final level" aria-controls="final-level-hint" :aria-expanded="activeHint === 'final-level'" @click="toggleHint('final-level')">ⓘ</button><p v-if="activeHint === 'final-level'" id="final-level-hint" class="hint-text" role="tooltip">{{ finalUnused }} A hypothetical level for this scenario. Changing it does not change the {{ wrapper }}'s terms.</p></div><NumberInput id="final-level" :model-value="observations[0]" :title="finalUnused || undefined" class="final-input" @update:model-value="setObservation(0, $event)" /></div>
             <p v-if="finalError" class="errors" role="alert">{{ finalError }}</p>

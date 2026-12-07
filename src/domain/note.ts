@@ -191,6 +191,46 @@ export interface DigitalReturn {
   barrier: DigitalBarrier
 }
 
+// See docs/wedding-cake.md.
+/**
+ * One range of a tiered range return and the fixed return it pays. A level on either bound is inside the range. On a single underlier or
+ * a basket the bounds are fractions of the initial level.
+ */
+export interface RangeTier {
+  /**
+   * The lowest level inside the range, below the upper bound. On a single underlier or a basket, a fraction of the initial level, above
+   * 0 and at most 2; on a rate, a rate a year from −0.05 to 0.2. These are limits of this reference, not of the product type.
+   * @minimum -0.05
+   * @maximum 2
+   */
+  lowerBound: number
+  /**
+   * The highest level inside the range, above the lower bound, with the same unit and limits.
+   * @minimum -0.05
+   * @maximum 2
+   */
+  upperBound: number
+  /**
+   * The return on principal paid when this is the narrowest range the final level is in: 0.15 is 15%.
+   * @exclusiveMinimum 0
+   */
+  amount: number
+}
+
+/**
+ * Tiered range return, which issuers have sold as a wedding cake: a fixed return on principal that depends on which of several nested
+ * ranges the final level is in. The narrowest range that contains the final level pays its amount, and outside every range nothing is
+ * added. Principal is repaid in full in every case. It reads the final level the determination produces.
+ */
+export interface TieredRange {
+  /**
+   * The ranges, narrowest first. Each is inside the next and pays less than it: a lower bound at or below the one before, an upper bound
+   * at or above it, and not the same range.
+   * @minItems 1
+   */
+  tiers: RangeTier[]
+}
+
 /** What is tracked. Its identity only: where its change is measured from belongs to the determination. */
 export interface Asset {
   kind: AssetKind
@@ -270,6 +310,9 @@ export interface DeterminedLevels {
   // For a range accrual coupon, the share of the last coupon period's days on which the reference was in range, from 0 to 1. The shares
   // for the reviews before it are given to redemptionOutcome, as the levels of the reviews before the last are.
   lastAccrualShare?: number
+  // For a rate underlier, the rate on the final date, as a rate a year. The payoff reads it as a level, so the initial and final levels
+  // are not read.
+  finalRate?: number
 }
 
 /**
@@ -346,8 +389,24 @@ export interface BasketUnderlier {
   determination: BasketDetermination
 }
 
-/** What the payoff reads: one asset, or a basket of several. */
-export type Underlier = SingleUnderlier | BasketUnderlier
+// See docs/wedding-cake.md.
+/**
+ * An interest rate, read as an absolute level, a rate a year, on the final date. It has no initial level: a rate can be zero or
+ * negative, so its change as a percentage means nothing, and the payoff reads the rate itself. Only a tiered range return reads one.
+ */
+export interface RateUnderlier {
+  kind: 'rate'
+  /**
+   * The name of the rate, which must not be blank, such as a six-month rate. It is a label: a scenario states the rate on the final date.
+   * @pattern \S
+   */
+  name: string
+  /** The final date only: the payoff reads the rate on the final observation date. */
+  final: { kind: 'final-date' }
+}
+
+/** What the payoff reads: one asset, a basket of several, or an interest rate read as a level. */
+export type Underlier = SingleUnderlier | BasketUnderlier | RateUnderlier
 
 /** The product's length, as a duration. It is part of the structure; the dates that put it on a calendar belong to issuance. */
 export interface Term {
@@ -745,6 +804,11 @@ export interface Product {
     /** A fixed return on principal, paid as a floor while the final level is at or above its barrier. Available on notes only. */
     digitalReturn?: DigitalReturn
     /**
+     * A payoff of its own: a fixed return that depends on which of several nested ranges the final level is in. It cannot be combined
+     * with another payoff feature, and principal is repaid in full. Available on notes only, redeemed at maturity, with no coupon.
+     */
+    tieredRange?: TieredRange
+    /**
      * The lowest return the product pays on principal, whatever the underlier does: a floor of principal × (1 + minimum return),
      * not an addition to the participated return. This reference allows it on deposits only.
      * @exclusiveMinimum 0
@@ -765,7 +829,7 @@ export const withSubFeatures = (participations: Participation[], { buffer, barri
     ? { direction: 'downside', buffer, barrier, absoluteReturn, rate: participation.rate }
     : { direction: 'upside', ...(measuredFrom === undefined ? {} : { measuredFrom }), barrier: upsideBarrier, rate: participation.rate, cap })
 
-export type ProductIssueField = 'mechanisms' | 'adjustmentFactor' | 'principalAmount' | 'term' | 'underlierName' | 'basketComponents' | 'initialLevel' | 'weights' | 'lookbackObservationCount' | 'observationCount' | 'buffer' | 'barrier' | 'upsideBarrier' | 'absoluteReturn' | 'participations' | 'principalProtection' | 'cap' | 'digitalReturn' | 'minimumReturn' | 'barrierAbsoluteReturn' | 'lowerBarrier' | 'upperBarrier' | 'conditionalReturn' | 'schedule' | 'trigger' | 'firstReviewMonth' | 'triggerStep' | 'callAmount' | 'coupon' | 'couponSchedule' | 'settlement'
+export type ProductIssueField = 'mechanisms' | 'adjustmentFactor' | 'principalAmount' | 'term' | 'underlierName' | 'basketComponents' | 'initialLevel' | 'weights' | 'lookbackObservationCount' | 'observationCount' | 'buffer' | 'barrier' | 'upsideBarrier' | 'absoluteReturn' | 'participations' | 'principalProtection' | 'cap' | 'digitalReturn' | 'minimumReturn' | 'barrierAbsoluteReturn' | 'lowerBarrier' | 'upperBarrier' | 'conditionalReturn' | 'schedule' | 'trigger' | 'firstReviewMonth' | 'triggerStep' | 'callAmount' | 'coupon' | 'couponSchedule' | 'settlement' | 'tieredRange'
 
 // A barrier as an underlier level: its fraction of the level the return is measured from. Rounded to nine decimals, because
 // 1.1 × 100 is 110.00000000000001 in floating point, which would put a final level of 110 on the wrong side of a barrier at 110%.
@@ -828,6 +892,12 @@ function basketIssues(underlier: BasketUnderlier): ProductIssue[] {
 
 export function underlierIssues(underlier: Underlier): ProductIssue[] {
   if (underlier.kind === 'basket') return [...basketIssues(underlier), ...finalIssues(underlier.determination.final)]
+  if (underlier.kind === 'rate') {
+    const issues: ProductIssue[] = []
+    if (typeof underlier.name !== 'string' || !underlier.name.trim()) issues.push({ field: 'underlierName', message: 'Enter a name for the rate.' })
+    if (underlier.final?.kind !== 'final-date') issues.push({ field: 'observationCount', message: 'A rate is read on the final date only.' })
+    return issues
+  }
   const issues: ProductIssue[] = []
   const [component] = underlier.components
   if (!component.asset.name.trim()) issues.push({ field: 'underlierName', message: 'Enter an underlier name.' })
@@ -1046,7 +1116,7 @@ function holderPutIssues(note: Product): ProductIssue[] {
     && payoff.principalProtection === undefined && payoff.digitalReturn === undefined && payoff.barrierAbsoluteReturn === undefined && payoff.minimumReturn === undefined
   if (!tracker) issues.push({ field: 'mechanisms', message: 'A holder put needs a tracker: upside and downside participation at 100% each and no other payoff feature, so that its payment, the maturity formula read early, is what the product is worth under its terms.' })
   if (underlier.kind === 'basket' && underlier.determination.basketReturn.kind !== 'weighted') issues.push({ field: 'mechanisms', message: 'A holder put cannot be combined with a worst-of or best-of basket, whose return bends.' })
-  if (underlier.determination.final.kind === 'averaging') issues.push({ field: 'mechanisms', message: 'A holder put cannot be combined with an averaged final level, which reads dates after the put.' })
+  if (underlier.kind !== 'rate' && underlier.determination.final.kind === 'averaging') issues.push({ field: 'mechanisms', message: 'A holder put cannot be combined with an averaged final level, which reads dates after the put.' })
   if (note.settlement === 'delivery') issues.push({ field: 'mechanisms', message: 'A holder put pays in cash: delivery is defined at the final date.' })
   return issues
 }
@@ -1122,6 +1192,56 @@ function rangeAccrualIssues(coupon: Coupon, accrual: RangeAccrual): ProductIssue
   return issues
 }
 
+// Limits of this reference on a tier's bounds, as fractions of the initial level: above 0 and at most 2, as on a barrier's level.
+export const tierBoundLimits = { min: 0, max: 2 }
+
+// The terms of a tiered range return, which is a payoff of its own. Its nesting and order are rules of the product, as all three
+// sources show them; the rest follows from principal being repaid in full at maturity (docs/wedding-cake.md).
+function tieredRangeIssues(note: Product, tiered: TieredRange): ProductIssue[] {
+  const issues: ProductIssue[] = []
+  const issue = (message: string) => issues.push({ field: 'tieredRange', message })
+  const { tiers } = tiered
+  if (!Array.isArray(tiers) || !tiers.length) issue('A tiered range return needs at least one range.')
+  else {
+    // On a rate the bounds are rates a year, with the limits this reference sets on a reference rate; otherwise fractions of the initial level.
+    const rate = note.underlier.kind === 'rate'
+    const inLimits = (bound: number) => Number.isFinite(bound) && (rate ? bound >= referenceRateLimits.min && bound <= referenceRateLimits.max : bound > tierBoundLimits.min && bound <= tierBoundLimits.max)
+    const limits = rate ? 'between −5% and 20% a year' : 'greater than 0% and at most 200% of the initial level'
+    tiers.forEach(({ lowerBound, upperBound, amount }, index) => {
+      const n = index + 1
+      if (!inLimits(lowerBound) || !inLimits(upperBound)) issue(`Range ${n}: each bound must be ${limits}.`)
+      else if (lowerBound >= upperBound) issue(`Range ${n}: the lower bound must be below the upper bound.`)
+      if (!Number.isFinite(amount) || amount <= 0) issue(`Range ${n}: the return must be greater than zero.`)
+    })
+    // Checked once each range is valid, so a slip in one range is reported once.
+    if (!issues.length) {
+      tiers.slice(1).forEach((tier, index) => {
+        const inner = tiers[index]
+        const n = index + 2
+        if (tier.lowerBound > inner.lowerBound || tier.upperBound < inner.upperBound || (tier.lowerBound === inner.lowerBound && tier.upperBound === inner.upperBound)) issue(`Range ${n} must contain range ${n - 1} and be wider: each range is inside the next.`)
+        else if (tier.amount >= inner.amount) issue(`Range ${n} must pay less than range ${n - 1}: the narrower range pays more.`)
+      })
+    }
+  }
+  const { payoff } = note
+  if (payoff.participations.length || payoff.digitalReturn !== undefined || payoff.barrierAbsoluteReturn !== undefined || payoff.minimumReturn !== undefined || payoff.principalProtection !== undefined) {
+    issue('A tiered range return is a payoff of its own: it cannot be combined with participation, principal protection, a digital return, absolute return in both directions or a minimum return.')
+  }
+  if (note.wrapper === 'deposit') issue('A tiered range return is available on notes only.')
+  if (note.redemption.kind !== 'bullet') issue('A tiered range return is redeemed at maturity: it cannot be combined with early redemption.')
+  if (note.coupon !== undefined) issue('A tiered range return cannot be combined with a coupon.')
+  if (note.settlement === 'delivery') issue('A tiered range return pays in cash: principal is repaid in full.')
+  return issues
+}
+
+// The narrowest range that contains a level, as its index among the tiers, or −1 when no range does. The tiers are narrowest first, so it
+// is the first that contains it, a bound included. The level is rounded to nine decimals, as barrierLevelAt is, so that 122.4 ÷ 102,
+// 1.2000000000000002 in floating point, is on a bound of 120%. It reads a level and the tiers only, whatever the underlier.
+export function tierAt(tiers: RangeTier[], level: number): number {
+  const rounded = Math.round(level * 1e9) / 1e9
+  return tiers.findIndex(({ lowerBound, upperBound }) => rounded >= lowerBound && rounded <= upperBound)
+}
+
 // The terms of a floating rate. The limits are this reference's; a floor of zero or above keeps every coupon at zero or more.
 function floatingRateIssues(rate: FloatingRate): ProductIssue[] {
   const issues: ProductIssue[] = []
@@ -1147,9 +1267,9 @@ function settlementIssues(note: Product): ProductIssue[] {
   if (downside === undefined) issues.push({ field: 'settlement', message: 'Delivery needs downside participation: without it no fall is borne, so nothing would be delivered.' })
   // Any asset of a worst-of basket can end up the worst, so each must be deliverable.
   const { underlier } = note
-  if (underlier.components.some(({ asset }) => !deliverable(asset.kind))) issues.push({ field: 'settlement', message: 'Delivery needs stocks or fund shares: an index cannot be delivered.' })
+  if (underlier.kind === 'rate' || underlier.components.some(({ asset }) => !deliverable(asset.kind))) issues.push({ field: 'settlement', message: 'Delivery needs stocks or fund shares: an index cannot be delivered.' })
   if (underlier.kind === 'basket' && underlier.determination.basketReturn.kind !== 'worst-of') issues.push({ field: 'settlement', message: 'Delivery needs one stock or a worst-of basket, so that one asset is delivered.' })
-  if (underlier.determination.final.kind === 'averaging') issues.push({ field: 'settlement', message: 'Delivery cannot read an averaged final level: shares are worth their close, not an average.' })
+  if (underlier.kind !== 'rate' && underlier.determination.final.kind === 'averaging') issues.push({ field: 'settlement', message: 'Delivery cannot read an averaged final level: shares are worth their close, not an average.' })
   // A floor is not a share count and fixed cash, and no public note read has both.
   if ((note.payoff.principalProtection ?? 0) > 0) issues.push({ field: 'settlement', message: 'Delivery cannot be combined with principal protection.' })
   if (downside !== undefined && downside.rate * (1 - (downside.buffer ?? 0)) > 1 + deliveryTolerance) issues.push({ field: 'settlement', message: 'Delivery needs downside rate × (1 − buffer) to be at most 100%: above it the holder would owe the issuer cash.' })
@@ -1165,10 +1285,11 @@ function adjustmentFactorIssues(note: Product): ProductIssue[] {
   if (factor === 1) return []
   const issues: ProductIssue[] = []
   const downside = downsideOf(note)
-  const { digitalReturn, barrierAbsoluteReturn } = note.payoff
+  const { digitalReturn, barrierAbsoluteReturn, tieredRange } = note.payoff
   if (downside?.buffer !== undefined || downside?.barrier !== undefined || upsideOf(note)?.barrier !== undefined || digitalReturn !== undefined || barrierAbsoluteReturn !== undefined) {
     issues.push({ field: 'adjustmentFactor', message: 'An adjustment factor other than 100% cannot be combined with a buffer, a barrier or a digital return: each tests the final level, and whether it reads the level before or after the factor is not settled.' })
   }
+  if (tieredRange !== undefined) issues.push({ field: 'adjustmentFactor', message: 'An adjustment factor other than 100% cannot be combined with a tiered range return: its ranges test the final level, and whether they read it before or after the factor is not settled.' })
   if (note.settlement === 'delivery') issues.push({ field: 'adjustmentFactor', message: 'An adjustment factor other than 100% cannot be combined with delivery.' })
   return issues
 }
@@ -1261,7 +1382,7 @@ export function productIssues(note: Product): ProductIssue[] {
     if (note.payoff.minimumReturn !== undefined) issues.push({ field: 'barrierAbsoluteReturn', message: 'Absolute return in both directions cannot be combined with a minimum return.' })
     // No public note was verified with lookback, a basket or averaging, and the average of several levels is not a close.
     const { underlier } = note
-    if (underlier.kind === 'basket' || underlier.determination.initial.kind === 'lookback' || underlier.determination.final.kind === 'averaging') {
+    if (underlier.kind !== 'single' || underlier.determination.initial.kind === 'lookback' || underlier.determination.final.kind === 'averaging') {
       issues.push({ field: 'barrierAbsoluteReturn', message: 'Absolute return in both directions needs a single underlier with a fixed initial level and a final level on the final date.' })
     }
   }
@@ -1280,6 +1401,9 @@ export function productIssues(note: Product): ProductIssue[] {
     if (bothWays !== undefined) issues.push({ field: 'digitalReturn', message: 'A digital return cannot be combined with absolute return in both directions.' })
     if (note.payoff.minimumReturn !== undefined) issues.push({ field: 'digitalReturn', message: 'A digital return cannot be combined with a minimum return.' })
   }
+  if (note.payoff.tieredRange !== undefined) issues.push(...tieredRangeIssues(note, note.payoff.tieredRange))
+  // A rate is read as a level, not as a return from an initial level, and only a tiered range return reads a level (docs/wedding-cake.md).
+  else if (note.underlier.kind === 'rate') issues.push({ field: 'tieredRange', message: 'A rate underlier needs a tiered range return: the rate is read as a level, and every other payoff feature reads a return from an initial level.' })
   issues.push(...redemptionIssues(note), ...couponIssues(note), ...settlementIssues(note), ...adjustmentFactorIssues(note))
   // A deposit is repaid in full, so nothing may take the payment below principal, and principal needs no protection term.
   if (note.wrapper === 'deposit' && downsideOf(note)) issues.push({ field: 'participations', message: 'A deposit repays principal in full, so it cannot have downside participation.' })
@@ -1406,6 +1530,15 @@ export interface BarrierAbsoluteBreakdown {
   conditionalReturn: number
 }
 
+// How a tiered range return stands: the level its ranges read, the narrowest range that contains it, by its index among the tiers, and the
+// return that range pays. Outside every range there is no tier and the return is zero.
+export interface TieredRangeBreakdown {
+  // The level the ranges read: the final level as a fraction of the initial level, or for a rate underlier the rate on the final date.
+  level: number
+  tier?: number
+  amount: number
+}
+
 // How the digital return stands: its barrier as an underlier level, whether the final level is at or above it, and the least the
 // note then pays, principal × (1 + amount). The floor is stated whether or not the barrier is met; it applies only while it is.
 export interface DigitalReturnBreakdown {
@@ -1441,6 +1574,8 @@ export interface PaymentBreakdown {
   barrierAbsolute?: BarrierAbsoluteBreakdown
   // Undefined when the note has no digital return.
   digitalReturn?: DigitalReturnBreakdown
+  // Undefined unless the payoff is a tiered range return.
+  tieredRange?: TieredRangeBreakdown
   // The level beyond which upside participation measured from the digital return applies. Undefined when it is measured from the initial level.
   upsideThresholdLevel?: number
   // Undefined when the note has no absolute return. Otherwise whether the fall is paid as a gain: within the buffer, or ending
@@ -1474,6 +1609,7 @@ export interface PaymentBreakdown {
 export function paymentBreakdown(note: Product, levels: DeterminedLevels): PaymentBreakdown {
   const errors = validateProduct(note)
   if (errors.length) throw new Error(errors.join(' '))
+  if (note.underlier.kind === 'rate') return ratePaymentBreakdown(note, levels)
   if (!Number.isFinite(levels.initial) || levels.initial <= 0) throw new Error('Initial level must be greater than zero.')
   if (!Number.isFinite(levels.final) || levels.final < 0) throw new Error('Final level must be zero or greater.')
 
@@ -1528,7 +1664,16 @@ export function paymentBreakdown(note: Product, levels: DeterminedLevels): Payme
       : digitalMeasure !== undefined ? (levels.final > upsideThresholdLevel! ? digitalMeasure + (participationRate ?? 0) * (underlierReturn - digitalMeasure) : 0)
         : (participationRate ?? 0) * (underlierReturn + (bufferAbsorbs ?? 0))
   const downsideTerm = direction !== 'downside' ? 0 : absoluteReturnApplies ? absoluteReturn!.rate * -underlierReturn : barrierHolds ? 0 : (participationRate ?? 0) * (underlierReturn + (bufferAbsorbs ?? 0))
+  // A tiered range return reads the final level against its ranges, with no participation beside it.
+  const tiered = note.payoff.tieredRange
+  let tieredRange: TieredRangeBreakdown | undefined
+  if (tiered !== undefined) {
+    const level = levels.final / levels.initial
+    const tier = tierAt(tiered.tiers, level)
+    tieredRange = tier < 0 ? { level, amount: 0 } : { level, tier, amount: tiered.tiers[tier].amount }
+  }
   const participatedReturn = barrierAbsolute !== undefined ? (barrierAbsolute.reached ? barrierAbsolute.conditionalReturn : bothWays!.rate * Math.abs(underlierReturn))
+    : tieredRange !== undefined ? tieredRange.amount
     : upsideTerm + downsideTerm
   const uncappedPayment = note.principalAmount * (1 + participatedReturn)
   // The cap limits upside participation only, so a fall paid as a gain is not capped. A cap is above any floor: protection
@@ -1562,6 +1707,7 @@ export function paymentBreakdown(note: Product, levels: DeterminedLevels): Payme
     highestClose: upsideBarrier?.observation === 'daily-close' || bothWays?.upperBarrier.observation === 'daily-close' ? highestClose : undefined,
     barrierAbsolute,
     digitalReturn,
+    tieredRange,
     absoluteReturnApplies,
     participationRate,
     participatedReturn,
@@ -1574,6 +1720,33 @@ export function paymentBreakdown(note: Product, levels: DeterminedLevels): Payme
     floor,
     floorApplies: floor > unflooredPayment,
     payment: Math.max(floor, unflooredPayment),
+  }
+}
+
+// A rate underlier is read as a level by a tiered range return, the only payoff validation allows with it. Nothing is measured from an
+// initial level, so the levels and returns of the breakdown are not numbers, and the tiered range states what was paid.
+function ratePaymentBreakdown(note: Product, levels: DeterminedLevels): PaymentBreakdown {
+  const rate = levels.finalRate
+  if (rate === undefined || !Number.isFinite(rate) || rate < referenceRateLimits.min || rate > referenceRateLimits.max) throw new Error('The rate on the final date must be between −5% and 20% a year.')
+  const tiers = note.payoff.tieredRange!.tiers
+  const tier = tierAt(tiers, rate)
+  const tieredRange: TieredRangeBreakdown = tier < 0 ? { level: rate, amount: 0 } : { level: rate, tier, amount: tiers[tier].amount }
+  const payment = note.principalAmount * (1 + tieredRange.amount)
+  return {
+    initialLevel: Number.NaN,
+    underlierReturn: Number.NaN,
+    unadjustedReturn: Number.NaN,
+    direction: 'upside',
+    tieredRange,
+    participatedReturn: tieredRange.amount,
+    upsideTerm: 0,
+    downsideTerm: 0,
+    uncappedPayment: payment,
+    capApplies: false,
+    unflooredPayment: payment,
+    floor: 0,
+    floorApplies: false,
+    payment,
   }
 }
 
@@ -1596,7 +1769,7 @@ export interface Delivery {
 // principal × (1 − rate × (fall − buffer)) into an amount that moves with the final level and one that does not. See docs/settlement.md.
 export function deliveryFrom(note: Product, breakdown: PaymentBreakdown, finalLevel: number, basket?: BasketBreakdown): Delivery | undefined {
   const downside = downsideOf(note)
-  if (note.settlement !== 'delivery' || downside === undefined) return undefined
+  if (note.settlement !== 'delivery' || downside === undefined || note.underlier.kind === 'rate') return undefined
   const buffer = downside.buffer ?? 0
   // Comparing levels keeps 85 ÷ 100 − 1 from falling just outside a 15% buffer, as the absolute return does.
   const beyondBuffer = finalLevel < barrierLevelAt(1 - buffer, breakdown.initialLevel)

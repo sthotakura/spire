@@ -26,6 +26,12 @@ export function payoffLabels(product: Product, lastReferenceRate?: number, lastA
   const { principalProtection, minimumReturn } = product.payoff
 
   labels.payoff = `Repays principal ${amount(principal)}`
+  // A tiered range return pays a fixed amount in each range, narrowest first, and principal outside them.
+  const tiered = product.payoff.tieredRange
+  if (tiered !== undefined) {
+    const paid = tiered.tiers.map(({ amount: tierAmount }) => amount(principal * (1 + tierAmount)))
+    labels['tiered-range'] = paid.length === 1 ? `Pays ${paid[0]} in its range` : `Pays ${paid.slice(0, -1).join(', ')} or ${paid.at(-1)} by range`
+  }
   // Barrier absolute return pays the absolute return between the barriers and a fixed return beyond them.
   const bothWays = product.payoff.barrierAbsoluteReturn
   if (bothWays !== undefined) {

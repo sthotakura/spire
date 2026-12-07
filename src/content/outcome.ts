@@ -21,8 +21,22 @@ function barrierAbsoluteSentence(note: Product, breakdown: PaymentBreakdown): st
   return `${joined[0].toUpperCase()}${joined.slice(1)}, so the absolute return ends and ${paid}, whatever the final level.`
 }
 
+// A rate read on the final date, by a tiered range return: the rate, the range it is in or that it is outside them all, and the payment.
+function rateSentence(note: Product, breakdown: PaymentBreakdown): string {
+  const tiered = breakdown.tieredRange!
+  const tiers = note.payoff.tieredRange!.tiers
+  const name = note.underlier.kind === 'rate' ? note.underlier.name.trim() || 'the rate' : 'the rate'
+  const rate = (fraction: number) => `${(fraction * 100).toLocaleString('en-US', { maximumFractionDigits: 3 })}%`
+  const where = tiered.tier === undefined ? 'outside every range, so nothing is added to principal'
+    : `inside range ${tiered.tier + 1}, from ${rate(tiers[tiered.tier].lowerBound)} to ${rate(tiers[tiered.tier].upperBound)}${tiered.tier < tiers.length - 1 ? ', the narrowest range that holds it' : ''}, so a fixed ${twoDecimalPercent(tiered.amount)} is added to principal`
+  const difference = Math.round((breakdown.payment - note.principalAmount) * 100) / 100
+  const comparison = difference > 0 ? `${units(difference)} more than principal` : 'the same as principal'
+  return `${name[0].toUpperCase()}${name.slice(1)} was ${rate(tiered.level)} on the final date, ${where}. The contractual payment is ${units(breakdown.payment)}, ${comparison}.`
+}
+
 // Explains a contractual maturity payment in words, from the note and its payment breakdown.
 export function explainOutcome(note: Product, breakdown: PaymentBreakdown): string {
+  if (note.underlier.kind === 'rate') return rateSentence(note, breakdown)
   const { initialLevel, underlierReturn, direction, bufferAbsorbs, barrierLevel, barrierReached, upsideBarrierLevel, upsideBarrierReached, absoluteReturnApplies, participationRate, upsideTerm, downsideTerm, capAmount, capApplies, unflooredPayment, floor, floorApplies, payment } = breakdown
   const hasProtection = note.payoff.principalProtection !== undefined
   const hasMinimum = note.payoff.minimumReturn !== undefined
@@ -49,8 +63,17 @@ export function explainOutcome(note: Product, breakdown: PaymentBreakdown): stri
   const upsideRebate = upsideOf(note)?.barrier?.rebate
 
   let participation: string
+  // A tiered range return names the range the final level is in, or says it is outside them all.
+  const tiered = breakdown.tieredRange
+  if (tiered !== undefined) {
+    const tiers = note.payoff.tieredRange!.tiers
+    const where = `${(tiered.level * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}% of its ${initial.kind === 'lookback' ? 'lookback' : note.underlier.kind === 'basket' ? 'starting' : 'initial'} level`
+    participation = tiered.tier === undefined
+      ? `It ended at ${where}, outside every range, so nothing is added to principal.`
+      : `It ended at ${where}, inside range ${tiered.tier + 1}, from ${twoDecimalPercent(tiers[tiered.tier].lowerBound)} to ${twoDecimalPercent(tiers[tiered.tier].upperBound)}${tiered.tier < tiers.length - 1 ? ', the narrowest range that holds it' : ''}, so a fixed ${twoDecimalPercent(tiered.amount)} is added to principal.`
+  }
   // Barrier absolute return reads two barriers and says which was reached, so it comes first.
-  if (breakdown.barrierAbsolute !== undefined) participation = barrierAbsoluteSentence(note, breakdown)
+  else if (breakdown.barrierAbsolute !== undefined) participation = barrierAbsoluteSentence(note, breakdown)
   else if (underlierReturn === 0) participation = 'A flat return leaves principal unchanged.'
   else if (participationRate === undefined && direction === 'downside' && note.wrapper === 'deposit') participation = 'A deposit repays principal in full, so a fall does not reduce it.'
   else if (participationRate === undefined) participation = `No ${direction} participation is selected, so principal is unchanged.`

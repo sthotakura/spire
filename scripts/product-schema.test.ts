@@ -8,7 +8,7 @@ import { productExamples } from './product-examples'
 import { productSchemaText, schemaId } from './product-schema'
 
 // The schema is generated from the domain types. These tests keep it current, check it accepts the products the model supports, check
-// its numeric limits and its two conditions agree with validateProduct, which states them a second time, and keep it readable.
+// its numeric limits and its three conditions agree with validateProduct, which states them a second time, and keep it readable.
 type Json = Record<string, any>
 let generated = ''
 let schema: Json
@@ -50,6 +50,8 @@ const base: Product = {
   payoff: { participations: [] },
 }
 const withPayoff = (payoff: Product['payoff'], overrides: Partial<Product> = {}): Product => ({ ...base, ...overrides, payoff })
+// A tiered range return of one range, on the base's single underlier or on a rate.
+const tiered = (lowerBound: number, upperBound: number, amount = 0.1, onRate = false) => withPayoff({ participations: [], tieredRange: { tiers: [{ lowerBound, upperBound, amount }] } }, onRate ? { underlier: { kind: 'rate', name: 'Synthetic rate', final: { kind: 'final-date' } } } : {})
 const downside = (terms: Partial<DownsideParticipation>) => withPayoff({ participations: [{ direction: 'downside', rate: 1, ...terms }] })
 const upside = (terms: Partial<UpsideParticipation>) => withPayoff({ participations: [{ direction: 'upside', rate: 1, ...terms }] })
 const bothWays = (terms: Partial<BarrierAbsoluteReturn>, payoff: Partial<Product['payoff']> = {}, overrides: Partial<Product> = {}) => withPayoff({
@@ -114,9 +116,9 @@ describe('product schema', () => {
     })
   })
 
-  // Each case changes one value across a limit, or breaks one of the two conditions. The schema and validateProduct state these
+  // Each case changes one value across a limit, or breaks one of the three conditions. The schema and validateProduct state these
   // separately, so they must agree.
-  describe('agrees with validateProduct on the numeric limits and the two conditions', () => {
+  describe('agrees with validateProduct on the numeric limits and the three conditions', () => {
     const cases: Array<[string, Product, boolean]> = [
       ...[[0, false], [-1, false], [0.01, true]].map(([value, ok]): [string, Product, boolean] => [`principal ${value}`, { ...base, principalAmount: value as number }, ok as boolean]),
       ...[[0, false], [-1, false], [0.01, true], [1, true], [1.5, true]].map(([value, ok]): [string, Product, boolean] => [`adjustment factor ${value}`, { ...base, redemption: { kind: 'bullet', adjustmentFactor: value as number } }, ok as boolean]),
@@ -172,6 +174,13 @@ describe('product schema', () => {
       ['a blank reference rate name', withFloating({ reference: ' ' }), false],
       ...[[-0.051, false], [-0.05, true], [0.2, true], [0.201, false]].map(([value, ok]): [string, Product, boolean] => [`range accrual upper bound ${value}`, withAccrual({ upperBound: value as number }), ok as boolean]),
       ['a blank range accrual reference name', withAccrual({ reference: ' ' }), false],
+      ['tiered range return 0', tiered(0.9, 1.1, 0), false], ['tiered range return 0.01', tiered(0.9, 1.1, 0.01), true],
+      ...[[0, false], [0.01, true], [-0.01, false]].map(([value, ok]): [string, Product, boolean] => [`tiered range lower bound ${value} of the initial level`, tiered(value as number, 1.1), ok as boolean]),
+      ...[[2, true], [2.01, false]].map(([value, ok]): [string, Product, boolean] => [`tiered range upper bound ${value} of the initial level`, tiered(0.9, value as number), ok as boolean]),
+      // Condition: on a rate the bounds are rates a year from −5% to 20%.
+      ...[[-0.051, false], [-0.05, true], [0, true]].map(([value, ok]): [string, Product, boolean] => [`tiered range lower bound ${value} on a rate`, tiered(value as number, 0.1, 0.1, true), ok as boolean]),
+      ...[[0.2, true], [0.201, false], [1.1, false]].map(([value, ok]): [string, Product, boolean] => [`tiered range upper bound ${value} on a rate`, tiered(0.01, value as number, 0.1, true), ok as boolean]),
+      ['a blank rate name', { ...tiered(0.01, 0.1, 0.1, true), underlier: { kind: 'rate', name: ' ', final: { kind: 'final-date' } } }, false],
       ...[[-0.051, false], [-0.05, true], [0.02, true], [0.201, false]].map(([value, ok]): [string, Product, boolean] => [`range accrual lower bound ${value}`, withAccrual({ lowerBound: value as number, upperBound: 0.2 }), ok as boolean]),
     ]
 

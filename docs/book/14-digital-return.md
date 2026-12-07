@@ -139,6 +139,71 @@ range with no digital return, or a threshold at another level, cannot be written
 No public note read has a cap with this form. The reference allows one, and it
 limits the whole payment.
 
+## Fixed returns in nested ranges
+
+A digital return pays one fixed amount on one side of one level. A **tiered
+range return** pays a fixed amount inside a range of levels, and several
+ranges can be nested, each inside the next and wider. The narrowest range that
+holds the final level pays, and each wider range pays less, so the payment is
+highest in the middle and steps down on both sides. Outside every range the
+note repays principal alone. Plotted against the final level, the steps look
+like the tiers of a cake from the side, and issuers have sold such notes as
+wedding cake notes.
+
+Each range includes its bounds, so a final level exactly on a bound pays the
+narrowest range it closes. The ranges are read once, on the final date: a level
+outside them during the term does not count. This reference does not model a
+range that is watched during the term.
+
+It is a payoff of its own. Nothing is paid for the size of a rise or a fall,
+so there is no participation, protection floor, digital return or minimum
+return beside it, and principal is never at risk from the level. It is on a
+note redeemed at maturity in cash, with no coupon.
+
+Assume principal of 1,000, an index that starts at 100, and three ranges: 15%
+from 85% to 120% of the initial level, 7.5% from 80% to 125%, and 5% from 75% to
+135%.
+
+```text
+Index at 100: inside all three; the narrowest, 85% to 120%, pays; payment = 1,000 × (1 + 15%) = 1,150
+Index at 120: on the first range's upper bound, inside it; payment = 1,150
+Index at 122: outside the first range, inside the second; payment = 1,075
+Index at 78: inside the third range only; payment = 1,050
+Index at 135: on the third range's upper bound, inside it; payment = 1,050
+Index at 140: outside every range; payment = 1,000
+```
+
+![Payoff of a tiered range return: 15% from 85% to 120% of the initial level, 7.5% from 80% to 125% and 5% from 75% to 135%, at a final level of 122](charts/tiered-range.svg)
+
+The level is read the way the rest of the payoff reads it. An averaged final
+level is the average, and a basket's level is its starting level of 100 moved by
+the basket return. A worst-of or best-of basket reads the worst or best
+performer, an assumption of this reference, since the public notes read one
+asset or one rate.
+
+### On a rate
+
+The ranges can also read an interest rate, which is not measured as a change
+from an initial level: a rate can be zero or negative, so the ranges are rates
+themselves. A public one-year note from 2007 read six-month USD LIBOR, since
+discontinued, five business days before maturity, and paid 10% from 5.25% to
+5.50%, 8% from 5.125% to 5.625% and 6% from 4.75% to 5.75%, and principal outside
+them. Its examples, at 1,000 a note:
+
+| Rate on the final date | Range that pays | Payment |
+| ---: | :--- | ---: |
+| 5.375% | First | 1,100 |
+| 5.60% | Second | 1,080 |
+| 5.05% | Third | 1,060 |
+| 4.625% | None | 1,000 |
+
+![Payment of a tiered range return on a rate: 10% from 5.25% to 5.5%, 8% from 5.125% to 5.625% and 6% from 4.75% to 5.75%, at a rate of 5.6%](charts/tiered-range-rate.svg)
+
+A rate underlier is read only by a tiered range return. Every other feature in
+this book measures a return from an initial level, which a rate does not have.
+The [Wedding cake note](https://sthotakura.github.io/spire/?example=wedding-cake-note)
+is this note on a synthetic rate, over 12 months.
+
 ## In the builder
 
 The [Worst-of barrier digital note](https://sthotakura.github.io/spire/?example=worst-of-barrier-digital-note) is the
@@ -148,7 +213,8 @@ the second, over 13 months. The
 [Leveraged barrier digital note](https://sthotakura.github.io/spire/?example=leveraged-barrier-digital-note) takes the
 first example with 150% of a rise, on one index over 60 months, and a 30% digital return from 60%: an end at 160 pays
 1,900, at 120 the digital return's 1,300, and at 59.99 the whole fall, 599.90. In the builder, a digital return is added from the Add feature menu, and its barrier sits
-beneath it in the outline.
+beneath it in the outline. A tiered range return is added from the same menu, with
+its ranges beneath it, narrowest first; once it is added, Rate can be chosen as the underlier.
 
 The [Autocallable basket note with a buffer and a digital return](https://sthotakura.github.io/spire/?example=autocallable-basket-note-with-buffer-and-digital-return)
 is the two-year basket note.

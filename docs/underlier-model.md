@@ -34,6 +34,16 @@ The determination has two ends. The initial end is `given` (a level stated as a 
 }
 ```
 
+A rate, added on 7 December 2026 for the wedding cake ([wedding-cake.md](wedding-cake.md)), is a third variant. It has no components and no determination, since it has no initial level, and is read once on the final date:
+
+```json
+"underlier": {
+  "kind": "rate",
+  "name": "Synthetic 6-month rate",
+  "final": { "kind": "final-date" }
+}
+```
+
 A basket adds components and a rule that combines them. The weighted basket is proposed in [basket.md](basket.md), where each initial level and each weight refers to its component. Worst-of and best-of are two more rules, and have no weights ([worst-of.md](worst-of.md)).
 
 The outline nests the same parts. A JSON list is shown as repeated rows without a heading row of its own, as the payoff features already are:
@@ -56,6 +66,7 @@ The outline nests the same parts. A JSON list is shown as repeated rows without 
 - **One determination for the whole underlier.** Averaging normally uses the same dates for every component. Per-component methods wait for a product that needs them.
 - **Each end of the determination is set on its own.** The payment reads the two levels the ends produce, so a lookback initial level can combine with an averaged final level, and the payoff does not depend on how either was measured.
 - **Each level is its own concept.** The outline nests Initial level and Final level under Determination, as the JSON nests `initial` and `final`. Each has its own colour (#8b4f2b and #6b6412, in the determination's family and checked against the downside and upside colours they sit beside on the chart) and highlights its own summary phrase, JSON lines, payment-rule line, calculation step and chart line. Selecting the determination or the underlier highlights both.
+- **A rate is an underlier variant, not an asset kind.** An asset kind changes the label, and the payoff still reads a return from an initial level. A rate has no initial level, so `SingleUnderlier` and its determination cannot hold it. The variant states only a name and the final date. Its rate on the final date is a scenario input, `finalRate`, from −5% to 20% a year, the limits this reference sets on a reference rate. Only a tiered range return reads it; validation refuses it with any other payoff, a coupon, early redemption, delivery or an adjustment factor other than 100%.
 - **Asset kind and underlier kind are separate choices.** "Equity index" answers what is tracked; "single" answers how many.
 - **A strategy index is an asset kind.** Added on 1 November 2026 for a ten-year Citigroup autocallable note on an index of S&P 500 futures with a 35% volatility target and a 6% a year decrement ([424B2](https://www.sec.gov/Archives/edgar/data/200245/000191870426031411/form424b2.htm)). It changes the label and the explanation, not the payment: the payoff reads its level as it reads any other. Its rules (excess return, volatility target, decrement) are explained in book chapter 5 and not modelled; a scenario states the level.
 - **An exchange-traded fund is an asset kind.** `'fund'`, added on 20 November 2026 so that a note can deliver fund shares, as the TD note on the SPDR S&P 500 ETF Trust does ([settlement.md](settlement.md), decision 7). Like a strategy index it changes the label and the explanation, not the payment: the payoff reads its closing price. Unlike an index it can be delivered. Its fees, holdings, the gap to its net asset value and events such as a substitute fund are not modelled. Nothing checks what a fund holds; the examples use funds on equity indices.
@@ -63,7 +74,7 @@ The outline nests the same parts. A JSON list is shown as repeated rows without 
 ## Assumptions
 
 - A fixed initial level is given as a term. In practice it is usually observed on the pricing date, sometimes averaged over several dates. With lookback no level is stated: the pricing-date level is one of the observed levels, and the level the return is measured from can be lower.
-- The asset kinds are equity, equity index, strategy index and exchange-traded fund. The initial level is fixed or by lookback; the final level is on the final date or averaged.
+- The asset kinds are equity, equity index, strategy index and exchange-traded fund. The initial level is fixed or by lookback; the final level is on the final date or averaged. A rate is read on the final date only.
 
 ## Open questions
 

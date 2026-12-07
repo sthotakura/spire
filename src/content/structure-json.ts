@@ -38,12 +38,15 @@ export function structureLines(note: Product): StructureLine[] {
     if (top === 'settlement') return 'settlement'
     if (top === 'underlier') {
       if (second === 'components' && typeof third === 'number') return 'asset'
+      // A rate underlier has no determination: its final date is a field of its own.
+      if (second === 'final') return 'final-level'
       if (second === 'determination') return third === 'initial' ? 'initial-level' : third === 'final' ? 'final-level' : third === 'basketReturn' ? 'basket-return' : 'determination'
       return 'underlier'
     }
     if (top !== 'payoff') return null
     // The note's barriers and conditional return belong to the barrier concept; the rest of the feature is its absolute return.
     if (second === 'barrierAbsoluteReturn') return third === 'lowerBarrier' || third === 'upperBarrier' || third === 'conditionalReturn' ? 'barrier' : 'absolute-return'
+    if (second === 'tieredRange') return 'tiered-range'
     if (second === 'principalProtection') return 'protection'
     if (second === 'minimumReturn') return 'minimum-return'
     if (second === 'digitalReturn') return third === 'barrier' ? 'digital-barrier' : 'digital-return'

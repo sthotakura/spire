@@ -1,6 +1,6 @@
 # Wedding cake
 
-Research into a payoff of fixed returns in nested ranges, called a wedding cake. **Nothing is built.** The sources below were found on 2 December 2026. On 7 December 2026 a plan was recorded to model source 3, the LIBOR note, as written, with the rate as its underlier ([Plan](#plan)). No questions remain open; implementation waits for the go-ahead.
+Research into a payoff of fixed returns in nested ranges, called a wedding cake. **Built on 7 December 2026** (PLAN §60), as planned below ([Plan](#plan), [As built](#as-built)). The sources were found on 2 December 2026, and on 7 December 2026 a plan was recorded to model source 3, the LIBOR note, as written, with the rate as its underlier.
 
 ## Domain meaning
 
@@ -205,3 +205,12 @@ The sample, named **Wedding cake note**, follows source 3 on a synthetic rate, s
 5. **Chart.** On a single underlier or a basket, the usual axis of the final level as a percentage of the initial level. On a rate, payment against the final rate, on absolute levels.
 6. **Sample**, Wedding cake note, in its own group, with a source note on the synthetic rate, the drafting error and the 12-month term.
 7. **Book.** A section in chapter 14 (Digital return), since both pay fixed amounts, to avoid renumbering chapters 15 to 23; a chart in `scripts/book-charts.ts`; `docs/book-outline.md`; a PLAN section.
+
+### As built
+
+The steps above were followed. Choices the plan left to the build:
+
+- **Bound limits in the schema.** The tier bounds have one range on a rate and another on any other underlier, so the schema states the union on the fields (−0.05 to 2) and narrows it with a third `if/then` condition on the underlier's kind. The boundary-case table checks both sets of limits against `validateProduct`. Rules 2, 4 and 6 and the rate's need for a tiered range return are in the validator-only list.
+- **Reaching a rate in the builder.** Rate is offered as an underlier once a tiered range return is selected, labelled "needs a tiered range return" until then; every other feature is labelled "Not with a rate underlier". Removing the tiered range return on a rate returns the underlier to the single asset, whose terms a rate keeps. The ranges on a rate are kept apart from the ranges on a level, so switching does not read a rate as a share of the initial level, and start from source 3's.
+- **Views on a rate.** The determination node is hidden, and a Rate node with its name stands in for the asset. The payoff chart is replaced by a step chart of the payment against the rate, with a filled dot where a bound pays the inner range; the path through the payoff, built from a 1:1 move, is not offered. Rates in the summary, steps and chart are written to three decimal places of a percent, as 5.125% needs.
+- **Adding a range** widens the widest by 5 points of the initial level each side, or a quarter of a point on a rate, and pays half its return, so the ranges still nest and fall outwards.

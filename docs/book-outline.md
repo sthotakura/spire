@@ -28,7 +28,7 @@ remain working research and design records. Reader-facing chapters belong in
 | 11. Buffer | Draft | [Read chapter](book/11-buffer.md) | [Buffer](buffer.md) |
 | 12. Barrier | Draft | [Read chapter](book/12-barrier.md) | [Barrier](barrier.md), [Upside barrier](upside-barrier.md), [Daily observation](daily-observation.md), [Worst-of](worst-of.md), [Relative performance](relative-performance.md) |
 | 13. Absolute return | Draft | [Read chapter](book/13-absolute-return.md) | [Absolute return](absolute-return.md), [Barrier absolute return](barrier-absolute-return.md) |
-| 14. Digital return | Draft | [Read chapter](book/14-digital-return.md) | [Digital return](digital-return.md), [Upside participation above a digital return](participation-above-digital.md) |
+| 14. Digital return | Draft | [Read chapter](book/14-digital-return.md) | [Digital return](digital-return.md), [Upside participation above a digital return](participation-above-digital.md), [Wedding cake](wedding-cake.md) |
 | 15. Market-linked deposits | Draft | [Read chapter](book/15-market-linked-deposits.md) | [Deposit](deposit.md) |
 | 16. Combining payoff features | Draft | [Read chapter](book/16-combining-features.md) | [Feature map](feature-map.md) |
 | 17. Reviews and early redemption | Draft | [Read chapter](book/17-reviews-and-early-redemption.md) | [Observation dates](observation-dates.md), [Non-call period](non-call-period.md), [Autocall observation schedule](autocall-observation-schedule.md), [Early redemption rights](early-redemption-rights.md), [Holder put](holder-put.md), [Amortization](amortization.md) |

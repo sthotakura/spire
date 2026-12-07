@@ -1,4 +1,4 @@
-import type { Product, Underlier } from '../domain/note'
+import type { Product, SingleUnderlier, Underlier } from '../domain/note'
 
 // Sample products the builder can open, each with an address of its own (?example=slug). Each is modelled on a public product
 // recorded in docs/sample-products.md, with synthetic names and levels, and uses only concepts the reference already explains.
@@ -8,7 +8,7 @@ export interface SampleProduct { slug: string; name: string; source: SampleSourc
 export interface SampleGroup { label: string; samples: SampleProduct[] }
 
 const index = (name: string) => ({ kind: 'equity-index' as const, name })
-const single = (determination: Extract<Underlier, { kind: 'single' }>['determination'] = { initial: { kind: 'given', level: 100 }, final: { kind: 'final-date' } }): Underlier => ({
+const single = (determination: SingleUnderlier['determination'] = { initial: { kind: 'given', level: 100 }, final: { kind: 'final-date' } }): SingleUnderlier => ({
   kind: 'single',
   components: [{ asset: index('Synthetic Index') }],
   determination,
@@ -199,6 +199,25 @@ export const sampleGroups: SampleGroup[] = [
         name: 'Barrier absolute return note without a conditional return',
         source: { title: 'Barclays Bank PLC barrier absolute return market linked notes, 2025', url: 'https://www.sec.gov/Archives/edgar/data/312070/000095010325010558/dp233273_424b2-7706ubs.htm', note: 'The filing’s term is approximately 13 months; this takes 13.' },
         product: product(13, { participations: [], barrierAbsoluteReturn: { rate: 1, lowerBarrier: { level: 0.84, observation: 'daily-close' }, upperBarrier: { level: 1.16, observation: 'daily-close' } } }),
+      },
+    ],
+  },
+  // A tiered range return on a rate, read as a level on the final date: the narrowest of three nested ranges that holds the rate pays.
+  {
+    label: 'Wedding cake notes',
+    samples: [
+      {
+        slug: 'wedding-cake-note',
+        name: 'Wedding cake note',
+        source: {
+          title: 'Lehman Brothers 1yr “Wedding Cake” Range Note linked to 6-month USD LIBOR, 2007',
+          url: 'https://www.sec.gov/Archives/edgar/data/806085/000110465907022941/a07-6969_52fwp.htm',
+          note: 'The filing reads 6-month USD LIBOR, since discontinued; this reads a synthetic rate. The filing defines its third range with the first range’s barriers, a drafting error; its separately stated barriers and its third example give 4.75% to 5.75%, which this takes. Its term of a year and six days is taken as 12 months.',
+        },
+        product: product(12, {
+          participations: [],
+          tieredRange: { tiers: [{ lowerBound: 0.0525, upperBound: 0.055, amount: 0.1 }, { lowerBound: 0.05125, upperBound: 0.05625, amount: 0.08 }, { lowerBound: 0.0475, upperBound: 0.0575, amount: 0.06 }] },
+        }, { underlier: { kind: 'rate', name: 'Synthetic 6-month rate', final: { kind: 'final-date' } } }),
       },
     ],
   },

@@ -1,5 +1,5 @@
 import { amortizationSummary } from './amortization'
-import { amortizationOf, autocallOf, issuerCallOf, holderPutOf, downsideOf, firstReviewMonthOf, floatingRateOf, hasNonCallPeriod, isExplicitSchedule, monthsPerReview, upsideOf, type CallMechanism, type Coupon, type Product, type RangeAccrual, type ReviewedMechanism } from '../domain/note'
+import { amortizationOf, autocallOf, issuerCallOf, holderPutOf, downsideOf, firstReviewMonthOf, floatingRateOf, hasNonCallPeriod, isExplicitSchedule, monthsPerReview, upsideOf, type CallMechanism, type Coupon, type Product, type RangeAccrual, type RateUnderlier, type ReviewedMechanism, type TieredRange } from '../domain/note'
 import type { ConceptId } from './concepts'
 
 // The stated months of a call's reviews, as the sentence and the rule name them: "the review in month 12", or "the reviews in months 6,
@@ -31,6 +31,7 @@ const listed = (items: SummarySegment[][]): SummarySegment[] => items.flatMap((i
 // best-of basket names the assets and which one sets the return; nothing is weighted.
 function underlierPhrase(note: Product): SummarySegment[] {
   const { underlier } = note
+  if (underlier.kind === 'rate') return [{ text: underlier.name.trim() || 'the rate', concept: 'underlier' }]
   if (underlier.kind === 'single') return [{ text: underlier.components[0].asset.name.trim() || 'the underlier', concept: 'asset' }]
   const { components } = underlier
   const rule = underlier.determination.basketReturn.kind
@@ -54,9 +55,43 @@ function termPhrase(months: number): { article: string; text: string } {
   return { article: /^(8\d*|11|18)$/.test(String(number)) ? 'An ' : 'A ', text }
 }
 
+// A tier's bounds and a rate are stated to three decimal places of a percent, such as 5.125%.
+const boundPercent = (fraction: number) => Number.isFinite(fraction) ? `${(fraction * 100).toLocaleString('en-US', { maximumFractionDigits: 3 })}%` : '—'
+
+// Each range with the return it pays, narrowest first: "15% from 85% to 120%, 7.5% from 80% to 125% and 5% from 75% to 135%".
+export const rangesPhrase = (tiered: TieredRange): string => {
+  const ranges = tiered.tiers.map(({ lowerBound, upperBound, amount: paid }) => `${weightPercent(paid)} from ${boundPercent(lowerBound)} to ${boundPercent(upperBound)}`)
+  return ranges.length === 1 ? ranges[0] : `${ranges.slice(0, -1).join(', ')} and ${ranges.at(-1)}`
+}
+
+// A rate underlier is read by a tiered range return only, on a note redeemed at maturity with no coupon, so its sentence is short: the rate,
+// read on the final date, and the ranges, which are rates themselves.
+function rateSummary(note: Product & { underlier: RateUnderlier }, tiered: TieredRange): SummarySegment[] {
+  const term = termPhrase(note.term.months)
+  const one = tiered.tiers.length === 1
+  return [
+    { text: term.article },
+    { text: `${term.text} ${note.wrapper}`, concept: 'wrapper' },
+    { text: ' that redeems ' },
+    { text: 'at maturity', concept: 'redemption' },
+    { text: ' and pays a ' },
+    { text: 'tiered range return', concept: 'tiered-range' },
+    { text: ' on ' },
+    ...underlierPhrase(note),
+    { text: ', ' },
+    { text: 'read on the final date', concept: 'final-level' },
+    { text: ', with ' },
+    { text: `${one ? 'a fixed return' : 'fixed returns'} of ${rangesPhrase(tiered).replace(' from ', ' for a rate from ')}, and principal alone outside ${one ? 'it' : 'them'}`, concept: 'tiered-range' },
+    { text: '.' },
+  ]
+}
+
 export function summarize(note: Product): SummarySegment[] {
   // An amortizing note's payments read no level, so its sentence names no underlier or payoff.
   if (amortizationOf(note.redemption) !== undefined) return amortizationSummary(note, termPhrase(note.term.months))
+  const { underlier: read } = note
+  if (read.kind === 'rate' && note.payoff.tieredRange !== undefined) return rateSummary({ ...note, underlier: read }, note.payoff.tieredRange)
+  if (read.kind === 'rate') return [{ text: 'A note on ' }, ...underlierPhrase(note), { text: ', which needs a tiered range return.' }]
   const upside = note.payoff.participations.find(({ direction }) => direction === 'upside')
   const downside = note.payoff.participations.find(({ direction }) => direction === 'downside')
   const underlier = underlierPhrase(note)
@@ -68,7 +103,7 @@ export function summarize(note: Product): SummarySegment[] {
   const upsideBarrier = upsideOf(note)?.barrier
   const absoluteReturn = downsideOf(note)?.absoluteReturn
   const bothWays = note.payoff.barrierAbsoluteReturn
-  const { initial, final } = note.underlier.determination
+  const { initial, final } = read.determination
   const count = (value: number) => Number.isFinite(value) ? value : '—'
   // Each level of the determination adds its own phrase. A fixed initial level and a final level on the final date is point-to-point.
   const measured: SummarySegment[] = []
@@ -76,8 +111,11 @@ export function summarize(note: Product): SummarySegment[] {
   measured.push({ text: initial.kind === 'lookback' ? `from the lowest level on the pricing date and ${count(initial.observationCount)} dates after it` : 'levels' in initial ? 'from each asset’s initial level' : `from ${amount(initial.level)}`, concept: 'initial-level' })
   if (final.kind === 'averaging') measured.push({ text: ' to ' }, { text: `the average of ${count(final.observationCount)} observed levels`, concept: 'final-level' })
 
+  const tiered = note.payoff.tieredRange
   const payoff: SummarySegment[] = []
-  if (bothWays) {
+  if (tiered) {
+    payoff.push({ text: ' and pays a ' }, { text: 'tiered range return', concept: 'tiered-range' }, { text: ' on ' }, ...underlier)
+  } else if (bothWays) {
     payoff.push({ text: ' and pays ' }, { text: `${percent(bothWays.rate)} of the absolute return`, concept: 'absolute-return' }, { text: ' of ' }, ...underlier)
   } else if (upside || downside) {
     payoff.push({ text: ' and pays ' })
@@ -125,6 +163,12 @@ export function summarize(note: Product): SummarySegment[] {
       : `a lower barrier at ${percent(lowerBarrier.level)} of the ${barrierFrom} observed ${observedBy(lowerBarrier.observation)} and an upper barrier at ${percent(upperBarrier.level)} of the ${barrierFrom} observed ${observedBy(upperBarrier.observation)}`
     const after = conditionalReturn !== undefined && conditionalReturn > 0 ? ` and pay a fixed ${weightPercent(conditionalReturn)}` : ' and leave only principal'
     clauses.push({ text: `${levels} that end the absolute return${after}`, concept: 'barrier' })
+  }
+  // Each range with the return it pays, narrowest first, and principal outside them all. The bounds are fractions of the level the
+  // return is measured from, as a barrier's are.
+  if (tiered) {
+    const one = tiered.tiers.length === 1
+    clauses.push({ text: `${one ? 'a fixed return' : 'fixed returns'} of ${rangesPhrase(tiered)} of the ${barrierFrom}, and principal alone outside ${one ? 'it' : 'them'}`, concept: 'tiered-range' })
   }
   const features: SummarySegment[] = clauses.flatMap((clause, index) => [{ text: index === 0 ? ', with ' : index === clauses.length - 1 ? ' and ' : ', ' }, clause])
 
@@ -211,7 +255,7 @@ export function summarize(note: Product): SummarySegment[] {
   // Delivery is how the product pays, not part of what it pays, so it is a sentence of its own.
   const settling: SummarySegment[] = note.settlement !== 'delivery' ? [] : [
     { text: ' Where the holder bears a fall, it ' },
-    { text: `delivers shares of ${basket ? 'the worst asset' : note.underlier.components[0].asset.name}`, concept: 'settlement' },
+    { text: `delivers shares of ${read.kind === 'basket' ? 'the worst asset' : read.components[0].asset.name}`, concept: 'settlement' },
     { text: '.' },
   ]
 

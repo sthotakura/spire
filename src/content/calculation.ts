@@ -1,4 +1,4 @@
-import { annualisedReturn, deliveryFrom, downsideOf, type BarrierAbsoluteReturn, finalLevelFrom, initialLevelFrom, upsideOf, type BasketBreakdown, type ParticipationDirection, type PaymentBreakdown, type Product, type SingleProduct } from '../domain/note'
+import { annualisedReturn, barrierLevelAt, deliveryFrom, downsideOf, type BarrierAbsoluteReturn, finalLevelFrom, type TieredRange, initialLevelFrom, upsideOf, type BasketBreakdown, type ParticipationDirection, type PaymentBreakdown, type Product, type SingleProduct } from '../domain/note'
 import type { ConceptId } from './concepts'
 import { deliveryStep } from './settlement'
 
@@ -178,12 +178,44 @@ function basketSteps(basket: BasketBreakdown): Array<Omit<CalculationStep, 'n'>>
   return steps
 }
 
+// Each range of a tiered range return as levels of the underlier, whether the final level is in it, and which pays: the narrowest that
+// holds it. A wider range that also holds it does not pay. Then the payment, which is principal outside every range.
+// A rate's ranges are rates themselves, so they need no conversion; stated to three decimal places of a percent, such as 5.125%.
+const ratePercent = (fraction: number) => `${(fraction * 100).toLocaleString('en-US', { maximumFractionDigits: 3 })}%`
+
+function tieredRangeSteps(note: Product, tiered: TieredRange, b: PaymentBreakdown, finalName: string, finalLevel: number): Array<Omit<CalculationStep, 'n'>> {
+  const t = b.tieredRange!
+  const rate = note.underlier.kind === 'rate'
+  const steps = tiered.tiers.map(({ lowerBound, upperBound, amount }, index): Omit<CalculationStep, 'n'> => {
+    const reason = index === t.tier ? 'inside it, the narrowest range that holds it, so it pays'
+      : t.tier !== undefined && index > t.tier ? `inside it, but range ${t.tier + 1} is narrower` : 'outside it'
+    const range = rate ? `${ratePercent(lowerBound)} to ${ratePercent(upperBound)} · ${finalName} ${ratePercent(finalLevel)} is ${reason}`
+      : `${formatPercent(lowerBound)} to ${formatPercent(upperBound)} of ${formatAmount(b.initialLevel)} = ${formatAmount(barrierLevelAt(lowerBound, b.initialLevel))} to ${formatAmount(barrierLevelAt(upperBound, b.initialLevel))} · ${finalName} ${formatAmount(finalLevel)} is ${reason}`
+    return { title: `Range ${index + 1}`, how: range, value: signedPercent(amount), muted: index !== t.tier, concept: 'tiered-range' }
+  })
+  steps.push({ title: 'Tiered range return', how: t.tier === undefined ? `${finalName} is outside every range, so nothing is added` : `The return of range ${t.tier + 1}`, value: t.amount === 0 ? '0%' : signedPercent(t.amount), muted: t.tier === undefined, concept: 'tiered-range' })
+  steps.push({ title: 'Payment at maturity', how: `${formatAmount(note.principalAmount)} × (1 + ${formatPercent(t.amount)})`, value: formatAmount(b.payment), result: true })
+  return steps
+}
+
 // The worked calculation of the maturity payment from the observed levels: those on the final dates and, for lookback, those
 // from the pricing date on. A basket's levels come measured, asset by asset, in its breakdown. Every number comes from the
 // payment breakdown.
 export function calculationSteps(note: Product, breakdown: PaymentBreakdown, observedLevels: number[], initialObservations: number[], basket?: BasketBreakdown): CalculationStep[] {
   const b = breakdown
   const principal = note.principalAmount
+  // A rate is read as it is on the final date, by a tiered range return, the only payoff it takes.
+  if (note.underlier.kind === 'rate') {
+    const tiered = note.payoff.tieredRange
+    if (tiered === undefined || b.tieredRange === undefined) return []
+    const name = note.underlier.name.trim() || 'the rate'
+    const years = note.term.months / 12
+    return [
+      { title: `${name[0].toUpperCase()}${name.slice(1)} on the final date`, how: 'The rate the ranges read, as a rate a year', value: ratePercent(b.tieredRange.level), concept: 'final-level' as const },
+      ...tieredRangeSteps(note, tiered, b, 'the rate', b.tieredRange.level),
+      { title: 'Annualised return', how: `(${formatAmount(b.payment)} ÷ ${formatAmount(principal)})^(1 ÷ ${formatAmount(years)} ${years === 1 ? 'year' : 'years'}) − 1`, value: `${twoDecimalPercent(annualisedReturn(b.payment, principal, note.term.months))} a year` },
+    ].map((step, index) => ({ ...step, n: index + 1 }))
+  }
   const { principalProtection } = note.payoff
   const cap = upsideOf(note)?.cap
   const buffer = downsideOf(note)?.buffer
@@ -194,6 +226,14 @@ export function calculationSteps(note: Product, breakdown: PaymentBreakdown, obs
   const withProtection = principalProtection !== undefined
   const hasDownside = downsideOf(note) !== undefined
   const steps = note.underlier.kind === 'basket' ? basketSteps(basket!) : singleSteps({ ...note, underlier: note.underlier }, b, observedLevels, initialObservations)
+  // A tiered range return is a payoff of its own, with no participation, cap or floor beside it.
+  const tiered = note.payoff.tieredRange
+  if (tiered !== undefined) {
+    steps.push(...tieredRangeSteps(note, tiered, b, basket ? 'basket level' : 'final level', basket ? basket.levels.final : finalLevelFrom(note.underlier.determination.final, observedLevels)))
+    const years = note.term.months / 12
+    steps.push({ title: 'Annualised return', how: `(${formatAmount(b.payment)} ÷ ${formatAmount(principal)})^(1 ÷ ${formatAmount(years)} ${years === 1 ? 'year' : 'years'}) − 1`, value: `${twoDecimalPercent(annualisedReturn(b.payment, principal, note.term.months))} a year` })
+    return steps.map((step, index) => ({ ...step, n: index + 1 }))
+  }
   const factor = note.redemption.adjustmentFactor ?? 1
   if (factor !== 1) {
     const final = basket ? basket.levels.final : finalLevelFrom(note.underlier.determination.final, observedLevels)

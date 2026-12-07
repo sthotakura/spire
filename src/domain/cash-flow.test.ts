@@ -95,7 +95,9 @@ describe('the payments of a scenario', () => {
         const rates = note.coupon !== undefined && floatingRateOf(note.coupon) !== undefined ? Array<number>(scheduleReviews(note.term, note.coupon.schedule)!.length).fill(0.04) : undefined
         // A range accrual reads a share of days in range on each of its reviews: 80% on each here.
         const shares = note.coupon?.accrual !== undefined ? Array<number>(scheduleReviews(note.term, note.coupon.schedule)!.length).fill(0.8) : undefined
-        const outcome = redemptionOutcome(note, reviewLevels, { initial: 100, final: level, ...(rates ? { lastReferenceRate: 0.04 } : {}), ...(shares ? { lastAccrualShare: 0.8 } : {}) }, { referenceRates: rates?.slice(1), accrualShares: shares?.slice(1) })
+        // A rate underlier is read as a rate a year on the final date: 2%, 3.75%, 5% and 6.5% here, the third inside the sample's widest range.
+        const finalRate = note.underlier.kind === 'rate' ? { finalRate: level / 2000 } : {}
+        const outcome = redemptionOutcome(note, reviewLevels, { initial: 100, final: level, ...finalRate, ...(rates ? { lastReferenceRate: 0.04 } : {}), ...(shares ? { lastAccrualShare: 0.8 } : {}) }, { referenceRates: rates?.slice(1), accrualShares: shares?.slice(1) })
         expect(outcome.payments.reduce((sum, { amount }) => sum + amount, 0)).toBeCloseTo(outcome.totalPaid, 8)
         expect(outcome.payments.at(-1)).toMatchObject({ month: outcome.months, amount: outcome.payment })
         const months = outcome.payments.map(({ month }) => month)

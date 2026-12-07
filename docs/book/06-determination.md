@@ -1,7 +1,9 @@
 # Determination methods
 
-Determination specifies how the initial and final levels are obtained. Those
-levels produce the return that the payoff uses:
+Determination specifies how the initial and final levels are obtained. A rate
+underlier has none: it is read as a level on the final date, as the
+[Underliers](05-underliers.md#a-rate) chapter explains. For every other
+underlier the two levels produce the return that the payoff uses:
 
 ```text
 Return = determined final level ÷ determined initial level − 1

@@ -22,6 +22,8 @@ const ofInitial = (note: Product, level: number) => `${formatPercent(level)} of 
 // (1 + the return still moving 1:1 + the terms the rules have settled so far); each rule turns part of the first into the second. A
 // product has the same stages at every final level, and the last is the payment the payoff chart draws there.
 export function lineStages(note: Product, b: PaymentBreakdown, levels: DeterminedLevels): LineStage[] {
+  // A rate is read as a level, not as a change from an initial level, so no line is built from a 1:1 move.
+  if (note.underlier.kind === 'rate') return []
   const principal = note.principalAmount
   const r = b.underlierReturn
   let pending = b.unadjustedReturn
@@ -54,6 +56,14 @@ export function lineStages(note: Product, b: PaymentBreakdown, levels: Determine
     }
   }
 
+  // A tiered range return pays the narrowest range's return, or nothing outside every range, in place of the move.
+  const tiered = note.payoff.tieredRange
+  if (tiered !== undefined && b.tieredRange !== undefined) {
+    pending = 0
+    settled = b.tieredRange.amount
+    add('Tiered range return', 'tiered-range', `Pays a fixed return by the narrowest of ${tiered.tiers.length === 1 ? 'its range' : `its ${tiered.tiers.length} ranges`} that holds the final level, and nothing outside them`)
+  }
+
   const downside = downsideOf(note)
   if (downside?.buffer !== undefined) {
     if (b.bufferAbsorbs) pending = r + b.bufferAbsorbs
@@ -81,7 +91,7 @@ export function lineStages(note: Product, b: PaymentBreakdown, levels: Determine
       add('Rebate', 'barrier', `Above the barrier it pays ${formatPercent(upside.barrier.rebate)} in place of upside participation`)
     }
   }
-  if (!bothWays) {
+  if (!bothWays && !tiered) {
     if (b.direction === 'downside') {
       if (pending !== 0) settled += b.downsideTerm
       pending = 0

@@ -11,6 +11,7 @@ type Closes = { lowestClose?: number; highestClose?: number }
 // Every level a product reads in a scenario: the initial level, set to 100 or a basket's starting level, the final level, and a level
 // on each review before the last. The calculation list is built as the app builds it, so stages can be checked against its titles.
 function scenario(note: Product, final: number, review: number, issuerCallsOnReview?: number, closes: Closes = {}) {
+  if (note.underlier.kind === 'rate') throw new Error('A rate is read as a level, so it has no payoff line drawn against a change.')
   const initial = note.underlier.kind === 'basket' ? basketStartingLevel : note.underlier.determination.initial.kind === 'given' ? note.underlier.determination.initial.level : 100
   const finalLevel = final * initial / 100
   const observed = Array(observationCountOf(note.underlier.determination.final)).fill(finalLevel)
@@ -56,8 +57,9 @@ function checkLines(note: Product, closes: (final: number) => Closes = () => ({}
 }
 
 describe('the calculation path', () => {
-  // An amortizing note has no payoff line: its payments read no level, so the panel draws no chart.
-  for (const { name, product } of sampleProducts.filter(({ product }) => amortizationOf(product.redemption) === undefined)) {
+  // An amortizing note has no payoff line: its payments read no level, so the panel draws no chart. A rate is read as a level, so its
+  // chart is drawn against the rate, with no line built from a change.
+  for (const { name, product } of sampleProducts.filter(({ product }) => amortizationOf(product.redemption) === undefined && product.underlier.kind !== 'rate')) {
     it(`builds the payoff line of ${name}`, () => checkLines(product))
   }
 

@@ -132,13 +132,14 @@ export const keyDelta = (key: string, shift: boolean, step: number): number | nu
 // The rule that sets the payment at a final level. The line is drawn in one colour per rule, so the reader can see which one binds where.
 // The digital return is the rule where its floor sets the payment, as the protection floor is where that does.
 // Barrier absolute return adds two: the fixed return paid when the final level is itself below the lower barrier, and above the upper one.
-export type Regime = 'call' | 'principal' | 'buffer' | 'barrier' | 'upside-barrier' | 'absolute' | 'downside' | 'upside' | 'floor' | 'digital' | 'cap' | 'event-below' | 'event-above'
+export type Regime = 'call' | 'tier' | 'principal' | 'buffer' | 'barrier' | 'upside-barrier' | 'absolute' | 'downside' | 'upside' | 'floor' | 'digital' | 'cap' | 'event-below' | 'event-above'
 
 // A fall the buffer absorbs in full leaves principal unchanged, but it is the buffer, not the absence of participation, that holds the payment there.
 // A fall that ends at or above a barrier is held at principal by the barrier in the same way. A fall within the buffer that
 // absolute return pays as a gain is absolute return's. A rise that reaches an upside barrier is paid the rebate, or principal,
 // by that barrier, which is the same concept as the barrier on downside participation but a different piece of the line.
-export const regimeOf = (b: PaymentBreakdown): Regime => b.barrierAbsolute ? (b.barrierAbsolute.reached ? (b.barrierAbsolute.lowerReached ? 'event-below' : 'event-above') : 'absolute') : b.floorApplies ? (b.digitalReturn?.reached && b.floor === b.digitalReturn.floor ? 'digital' : 'floor') : b.capApplies ? 'cap' : b.absoluteReturnApplies ? 'absolute' : b.participationRate === undefined ? 'principal'
+// A tiered range return's piece in a range is the tier's; outside every range it repays principal.
+export const regimeOf = (b: PaymentBreakdown): Regime => b.tieredRange ? (b.tieredRange.tier === undefined ? 'principal' : 'tier') : b.barrierAbsolute ? (b.barrierAbsolute.reached ? (b.barrierAbsolute.lowerReached ? 'event-below' : 'event-above') : 'absolute') : b.floorApplies ? (b.digitalReturn?.reached && b.floor === b.digitalReturn.floor ? 'digital' : 'floor') : b.capApplies ? 'cap' : b.absoluteReturnApplies ? 'absolute' : b.participationRate === undefined ? 'principal'
   : b.direction === 'downside' && b.barrierReached === false ? 'barrier'
     : b.direction === 'upside' && b.upsideBarrierReached ? 'upside-barrier'
       : b.direction === 'downside' && b.bufferAbsorbs && b.participatedReturn === 0 ? 'buffer' : b.direction
@@ -165,6 +166,12 @@ export const jumpsOf = (product: Product, initialLevel: number): Jump[] => {
   const bothWays = product.payoff.barrierAbsoluteReturn
   if (bothWays !== undefined) {
     jumps.push({ level: barrierLevelAt(bothWays.lowerBarrier.level, initialLevel), paysAbove: true }, { level: barrierLevelAt(bothWays.upperBarrier.level, initialLevel), paysAbove: false })
+  }
+  // A tiered range return jumps at each bound. A bound is inside its range, so a lower bound pays like the samples above it and an upper
+  // bound like those below it.
+  const tiered = product.payoff.tieredRange
+  if (tiered !== undefined) {
+    for (const { lowerBound, upperBound } of tiered.tiers) jumps.push({ level: barrierLevelAt(lowerBound, initialLevel), paysAbove: true }, { level: barrierLevelAt(upperBound, initialLevel), paysAbove: false })
   }
   // A digital return is earned at and above its barrier, so its level pays like the samples above it.
   const digital = product.payoff.digitalReturn

@@ -213,9 +213,11 @@ the same types the calculation uses, so it changes whenever a feature is added.
 It also carries an example product for each family of features, and each one
 passes both the schema and the validation.
 
-A schema describes shape and ranges. It states two rules that tie fields
-together: barrier absolute return replaces participation, and a deposit has no
-downside participation or principal protection. It leaves the others to the
+A schema describes shape and ranges. It states three rules that tie fields
+together: barrier absolute return replaces participation, a deposit has no
+downside participation or principal protection, and the ranges of a tiered
+range return are rates on a rate underlier and fractions of the initial level
+on any other. It leaves the others to the
 validation that runs before a payment is calculated, for example that a buffer
 and a barrier cannot both apply to one downside participation. The schema's own
 description lists which rules are in it and which are not.

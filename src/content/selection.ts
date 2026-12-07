@@ -10,7 +10,7 @@ const nestedConcepts: Partial<Record<ConceptId, readonly ConceptId[]>> = {
   'holder-put': ['put-schedule', 'put-first-review'],
   trigger: ['trigger-step'],
   coupon: ['coupon-schedule', 'coupon-barrier', 'memory'],
-  payoff: ['protection', 'minimum-return', 'digital-return', 'upside', 'downside'],
+  payoff: ['protection', 'minimum-return', 'digital-return', 'tiered-range', 'upside', 'downside'],
   'digital-return': ['digital-barrier'],
   downside: ['buffer', 'barrier', 'absolute-return'],
   upside: ['measured-from', 'barrier', 'cap'],
