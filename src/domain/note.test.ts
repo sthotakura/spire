@@ -579,6 +579,19 @@ describe('absolute return', () => {
     expect(maturityPayment(dualDirectional, { initial: 80, final: 70 })).toBeCloseTo(1125, 8)
   })
 
+  // The final level is entered as the decimal at the buffer level, which floating point can place a hair below initial × (1 − buffer).
+  it.each([
+    [0.41, 100, 59, 1410],
+    [0.43, 100, 57, 1430],
+    [0.01, 123.4, 122.166, 1010],
+    [0.41, 87.5, 51.625, 1410],
+    [0.58, 12.5, 5.25, 1580],
+  ])('pays the fall as a gain at a %s buffer level from an initial level of %s', (buffer, initial, final, expected) => {
+    const product = withDownside(dualDirectional, { buffer })
+    expect(maturityPayment(product, { initial, final })).toBeCloseTo(expected, 6)
+    expect(paymentBreakdown(product, { initial, final: final - 0.001 }).absoluteReturnApplies).toBe(false)
+  })
+
   it('reports whether the fall is paid as a gain', () => {
     const atBuffer = paymentBreakdown(dualDirectional, { initial: 100, final: 85 })
     expect(atBuffer.absoluteReturnApplies).toBe(true)

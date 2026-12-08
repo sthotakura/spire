@@ -1639,10 +1639,11 @@ export function paymentBreakdown(note: Product, levels: DeterminedLevels): Payme
   const barrierHolds = direction === 'downside' && barrierReached === false
   // A fall downside participation does not reach is paid as a gain: one the buffer absorbs whole, or one that ends at or above
   // the barrier. Public notes compare the final level with the buffer level, and a final level at it is within the buffer.
-  // Comparing levels also keeps 85 ÷ 100 − 1 from falling just outside a 15% buffer.
+  // Comparing levels also keeps 85 ÷ 100 − 1 from falling just outside a 15% buffer, and the buffer level is rounded as a barrier
+  // level is, since 100 × (1 − 41%) works out a hair above 59.
   const absoluteReturn = downsideOf(note)?.absoluteReturn
   const absoluteReturnApplies = absoluteReturn === undefined ? undefined
-    : direction === 'downside' && (buffer !== undefined ? levels.final >= levels.initial * (1 - buffer) : barrierReached === false)
+    : direction === 'downside' && (buffer !== undefined ? levels.final >= barrierLevelAt(1 - buffer, levels.initial) : barrierReached === false)
   // Observed on the final date, reaching the upside barrier means a rise, so the downside features above cannot also apply.
   // Observed daily it can be reached before a fall, so the two sides each keep their own term: see upsideTerm and downsideTerm below.
   const upsideBarrier = upsideOf(note)?.barrier
