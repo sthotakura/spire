@@ -91,13 +91,13 @@ describe('the payments of a scenario', () => {
     for (const { product: note } of sampleProducts) {
       for (const level of [40, 75, 100, 130]) {
         const reviewLevels = Array<number>(Math.max(reviewDates(note).length - 1, 0)).fill(level)
-        // A floating coupon reads a reference rate on each of its reviews: 4% a year on each here.
-        const rates = note.coupon !== undefined && floatingRateOf(note.coupon) !== undefined ? Array<number>(scheduleReviews(note.term, note.coupon.schedule)!.length).fill(0.04) : undefined
-        // A range accrual reads a share of days in range on each of its reviews: 80% on each here.
-        const shares = note.coupon?.accrual !== undefined ? Array<number>(scheduleReviews(note.term, note.coupon.schedule)!.length).fill(0.8) : undefined
+        // A floating coupon reads a reference rate on each of its reviews: 2%, 2.5%, 3%, … a year here, different on each so a misplaced review shows.
+        const rates = note.coupon !== undefined && floatingRateOf(note.coupon) !== undefined ? Array.from(scheduleReviews(note.term, note.coupon.schedule)!, (_, i) => 0.02 + 0.005 * i) : undefined
+        // A range accrual reads a share of days in range on each of its reviews: 100%, 90%, 80%, 70%, 60%, then again, here.
+        const shares = note.coupon?.accrual !== undefined ? Array.from(scheduleReviews(note.term, note.coupon.schedule)!, (_, i) => 1 - 0.1 * (i % 5)) : undefined
         // A rate underlier is read as a rate a year on the final date: 2%, 3.75%, 5% and 6.5% here, the third inside the sample's widest range.
         const finalRate = note.underlier.kind === 'rate' ? { finalRate: level / 2000 } : {}
-        const outcome = redemptionOutcome(note, reviewLevels, { initial: 100, final: level, ...finalRate, ...(rates ? { lastReferenceRate: 0.04 } : {}), ...(shares ? { lastAccrualShare: 0.8 } : {}) }, { referenceRates: rates?.slice(1), accrualShares: shares?.slice(1) })
+        const outcome = redemptionOutcome(note, reviewLevels, { initial: 100, final: level, ...finalRate, ...(rates ? { lastReferenceRate: rates.at(-1) } : {}), ...(shares ? { lastAccrualShare: shares.at(-1) } : {}) }, { referenceRates: rates?.slice(0, -1), accrualShares: shares?.slice(0, -1) })
         expect(outcome.payments.reduce((sum, { amount }) => sum + amount, 0)).toBeCloseTo(outcome.totalPaid, 8)
         expect(outcome.payments.at(-1)).toMatchObject({ month: outcome.months, amount: outcome.payment })
         const months = outcome.payments.map(({ month }) => month)
