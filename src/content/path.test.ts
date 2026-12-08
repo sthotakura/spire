@@ -144,3 +144,36 @@ describe('the calculation path', () => {
     expect(scenario(deposit, 90, 0).stages.at(-2)).toMatchObject({ step: 'Minimum return', amount: 1020 })
   })
 })
+
+// A scenario held to maturity reads the last review's reference rate or share of days in range, and a rate underlier's final rate, from
+// the levels; the aside must pass them on when it works out what the line pays. Each review reads a different rate and share.
+describe('the aside at maturity', () => {
+  const floats = (note: Product) => note.coupon !== undefined && floatingRateOf(note.coupon) !== undefined
+  const accrues = (note: Product) => note.coupon?.accrual !== undefined
+  const reads = sampleProducts.filter(({ product }) => product.underlier.kind === 'rate' || floats(product) || accrues(product))
+
+  it('covers a floating coupon, a range accrual and a rate underlier', () => {
+    expect(reads.some(({ product }) => floats(product))).toBe(true)
+    expect(reads.some(({ product }) => accrues(product))).toBe(true)
+    expect(reads.some(({ product }) => product.underlier.kind === 'rate')).toBe(true)
+  })
+
+  it.each(reads.map(({ slug, product }) => [slug, product] as const))('explains %s held to maturity', (_, note) => {
+    const before = note.coupon === undefined ? 0 : scheduleReviews(note.term, note.coupon.schedule)!.length - 1
+    const levels: DeterminedLevels = {
+      initial: 100, final: 100,
+      ...(floats(note) ? { lastReferenceRate: 0.061 } : {}),
+      ...(accrues(note) ? { lastAccrualShare: 0.9 } : {}),
+      ...(note.underlier.kind === 'rate' ? { finalRate: 0.042 } : {}),
+    }
+    const options = {
+      referenceRates: floats(note) ? Array.from({ length: before }, (_, i) => 0.03 + 0.001 * i) : undefined,
+      accrualShares: accrues(note) ? Array.from({ length: before }, (_, i) => 0.5 + 0.01 * i) : undefined,
+    }
+    const outcome = note.redemption.kind !== 'bullet' || note.coupon ? redemptionOutcome(note, reviewDates(note).slice(0, -1).map(() => 90), levels, options) : undefined
+    expect(outcome?.calledAtReview).toBeUndefined()
+    const earlier = outcome ? outcome.totalPaid - outcome.payment : 0
+    const amount = earlier.toLocaleString('en-US', { maximumFractionDigits: 2 })
+    expect(scenarioAside(note, levels, outcome)).toBe(earlier > 0 ? `It also pays ${amount} in coupons on earlier reviews.` : '')
+  })
+})

@@ -181,7 +181,9 @@ export function scenarioAside(note: Product, levels: DeterminedLevels, outcome?:
   if (outcome?.calledAtReview !== undefined && (issuer || outcome.calledAtReview < outcome.reviews)) {
     return `In this scenario ${issuer ? 'the issuer calls it' : 'it is called'} on review ${outcome.calledAtReview} and pays ${formatAmount(outcome.payment)}, which the line does not show.${coupons}`
   }
-  const onLine = paymentAtEnd(note, { initial: levels.initial, final: levels.final })
+  // The line reads every level but the closes: the last review's rate or share of days in range, and a rate underlier's final rate.
+  const { lowestClose, highestClose, ...lineLevels } = levels
+  const onLine = paymentAtEnd(note, lineLevels)
   const withCloses = paymentAtEnd(note, levels)
   const reasons = [
     ...(Math.abs(withCloses - onLine) > 1e-9 ? ['a close reached a barrier'] : []),
