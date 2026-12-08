@@ -61,7 +61,7 @@ npm install
 npm run dev
 ```
 
-Use `npm test` for the domain scenarios and `npm run build` for type checking and a static production build. Amounts displayed in the interface are rounded to two decimal places; the calculator uses JavaScript numbers for this learning example and is not a production money calculation. The calculator reads synthetic scenario levels, not market data.
+Use `npm test` for the domain scenarios, `npm run test:coverage` for the same tests with a coverage report of the TypeScript modules (it fails below the thresholds in `vite.config.ts`; the HTML report is written to `coverage/`), and `npm run build` for type checking and a static production build. Amounts displayed in the interface are rounded to two decimal places; the calculator uses JavaScript numbers for this learning example and is not a production money calculation. The calculator reads synthetic scenario levels, not market data.
 
 ## After adding or changing a feature
 
