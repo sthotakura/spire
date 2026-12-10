@@ -1,6 +1,6 @@
 # Floating coupon
 
-Proposed on 26 November 2026, revised on 27 November 2026 after a review, agreed on 27 November 2026, and built on 27 November 2026 as below. A floating coupon is a coupon whose rate is reset each period from a reference rate, plus or minus a spread, often within a floor and a cap. It is the Floating rate type in the builder (PLAN.md, sections 51 and 52). This document covers a floating rate on a non-contingent coupon. It does not cover a fixed rate for an initial period, range accrual, or a coupon on the spread between two rates. A floating rate on a contingent coupon is proposed below, under [A floating rate on a contingent coupon](#a-floating-rate-on-a-contingent-coupon).
+Proposed on 26 November 2026, revised on 27 November 2026 after a review, agreed on 27 November 2026, and built on 27 November 2026 as below. A floating coupon is a coupon whose rate is reset each period from a reference rate, plus or minus a spread, often within a floor and a cap. It is the Floating rate type in the builder (PLAN.md, sections 51 and 52). This document covers a floating rate on a non-contingent coupon. It does not cover a fixed rate for an initial period, range accrual, or a coupon on the spread between two rates. A floating rate on a contingent coupon was added on 10 December 2026, under [A floating rate on a contingent coupon](#a-floating-rate-on-a-contingent-coupon) (PLAN.md, section 63).
 
 ## What it means
 
@@ -78,11 +78,11 @@ The coupon rate for a period is max(floor, reference rate + spread), and with a 
 
 The reference rate for each coupon review is a **scenario input**, a rate a year, like the final level: the reader states what the compounded reference rate turned out to be for each period. Daily compounding, the observation period, any lookback or observation shift, and the cut-off before maturity are calculation conventions: they change the rate the period ends up with, so they matter to what the holder is paid. The reference does not model them; it delegates them to the scenario, which states the rate they produce. The payment a few days after the period ends is a calendar detail of issuance. This follows the daily close barrier, where the scenario states the lowest close rather than every close.
 
-This reference currently supports floating rates only on non-contingent coupons. Floating describes how the rate is set and contingent describes when the coupon is paid, so the two can combine; the restriction is the scope of this change, since no note read has both, and Contingent is unavailable beside Floating. Amortization keeps needing a fixed coupon.
+This change supported floating rates only on non-contingent coupons; a later one lifted that, below. Floating describes how the rate is set and contingent describes when the coupon is paid, so the two can combine; the restriction is the scope of this change, since no note read has both, and Contingent is unavailable beside Floating. Amortization keeps needing a fixed coupon.
 
 ## The rules
 
-1. This reference allows a floating rate only on a non-contingent coupon.
+1. This reference allows a floating rate only on a non-contingent coupon. *Replaced on 10 December 2026:* a floating rate may be on a contingent coupon, without memory (below).
 2. Amortization needs a fixed rate.
 3. A floating rate has a floor, zero or above, and any cap is at or above the floor.
 4. The scenario gives a reference rate for every coupon review, including those before an issuer call's first review and the last one, as it gives a level for every review of a contingent coupon today. Payments stop when the product is redeemed: a rate on a review after a call is part of the hypothetical path but is not read, and changing it does not change the result. Keeping the whole path lets the reader move the call without losing the rates.
@@ -142,7 +142,7 @@ All five were agreed on 27 November 2026, as recommended.
 
 ## A floating rate on a contingent coupon
 
-Proposed on 10 December 2026 and agreed the same day, all five decisions as recommended. Open question 2 below asked for a source; one has been found.
+Proposed on 10 December 2026, agreed the same day with all five decisions as recommended, and built as below (PLAN.md, section 63). Open question 2 below asked for a source; one has been found.
 
 ### What it means
 

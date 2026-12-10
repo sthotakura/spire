@@ -637,8 +637,9 @@ export type Redemption = Bullet | EarlyRedemption
 /**
  * A coupon rate reset for each coupon review from a reference rate: the reference rate for the period plus the spread, at least the
  * floor and, with a cap, at most the cap. The level of the reference rate for each review is part of a scenario, as a rate a year: how
- * it is compounded and observed over the period is a calculation convention the scenario has already applied. This reference allows a
- * floating rate only on a coupon with no barrier.
+ * it is compounded and observed over the period, or whether it is fixed at the start of the period, is a calculation convention the
+ * scenario has already applied. On a coupon with a barrier the underlier decides whether a review pays and the rate how much; this
+ * reference does not combine a floating rate with memory.
  */
 export interface FloatingRate {
   /**
@@ -740,7 +741,8 @@ export interface Coupon {
   /**
    * Whether a coupon missed on a review below the barrier is paid later, with the coupon of the next review that meets it. Without
    * memory a missed coupon is never paid. Remembered coupons that no later review pays are never paid either. Only a coupon with a
-   * barrier can miss, so memory needs one.
+   * barrier can miss, so memory needs one. This reference allows memory only at a fixed rate: what a missed floating coupon pays later
+   * is not defined.
    * @default false
    */
   memory?: boolean
@@ -1160,8 +1162,9 @@ function couponIssues(note: Product): ProductIssue[] {
     if (typeof coupon.rate !== 'number' || !Number.isFinite(coupon.rate) || coupon.rate <= 0) issues.push({ field: 'coupon', message: 'Coupon rate must be greater than zero.' })
   } else {
     issues.push(...floatingRateIssues(floating))
-    // Floating says how the rate is set and contingent when the coupon is paid, so the two could combine; no note read has both.
-    if (coupon.barrier !== undefined) issues.push({ field: 'coupon', message: 'A floating rate is available only on a non-contingent coupon in this reference.' })
+    // Memory pays a missed coupon with a later one, and no source says at which period's rate a missed floating coupon is paid
+    // (docs/floating-coupon.md).
+    if (coupon.memory) issues.push({ field: 'coupon', message: 'Memory is available only at a fixed rate in this reference: what a missed floating coupon pays later is not defined.' })
   }
   if (coupon.accrual !== undefined) issues.push(...rangeAccrualIssues(coupon, coupon.accrual))
   if (coupon.barrier === undefined) {

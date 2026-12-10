@@ -299,6 +299,19 @@ export const sampleGroups: SampleGroup[] = [
           redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { months: [12] }, trigger: 1, triggerStep: 0, callAmount: 0.265, callAmountBasis: 'flat', callOnFinalReview: false }] },
         }),
       },
+      // The coupon is "0.50 times" 10-year CMS plus 2.75%, which its examples read as half a year at the rate plus the spread. The rate is
+      // fixed on the observation date before; the reference rate for each review is a scenario input here, under a synthetic name. The
+      // filing states no floor, and this reference requires one: a 0% floor applies only below a rate of −2.75%.
+      {
+        slug: 'worst-of-autocallable-floating-contingent-coupon-note',
+        name: 'Worst-of autocallable floating contingent coupon note',
+        source: { title: 'Barclays Bank PLC Phoenix AutoCallable Notes on the lesser of two exchange-traded funds, due 2019', url: 'https://www.sec.gov/Archives/edgar/data/312070/000119312514270787/d758304d424b2.htm', note: 'The filing is a preliminary pricing supplement, and its additional percentage was set at pricing at 2.75% or more; this takes 2.75%, as its examples do. Its coupon is 10-year CMS plus 2.75% a year, each rate fixed on the observation date before: the reference rate for each review is set in the review table. The filing states no floor; this takes 0%, which applies only below a rate of −2.75%. The funds stand as synthetic funds.' },
+        product: product(60, { participations: [{ direction: 'downside', barrier: { level: 0.65, observation: 'final' }, rate: 1 }] }, {
+          redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { frequency: 'semi-annual' }, trigger: 1, firstReviewMonth: 12, triggerStep: 0, callAmount: 0, callAmountBasis: 'flat', callOnFinalReview: false }] },
+          coupon: { schedule: { frequency: 'semi-annual' }, rate: { reference: 'Synthetic 10-year swap rate', spread: 0.0275, floor: 0 }, barrier: 0.65, memory: false },
+          underlier: worstOfFunds('Fund A', 'Fund B'),
+        }),
+      },
       // The filing's first call test is in month 6, so the call's first review is in month 6; its triggers of 95% to 80% are a trigger
       // of 95% there stepping down 5% a review.
       {

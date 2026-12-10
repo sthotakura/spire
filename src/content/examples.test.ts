@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { startingProduct } from '../domain/starting-note'
 import { redemptionOutcome } from '../domain/autocall'
-import { deliveryFrom, paymentBreakdown, reviewDates } from '../domain/note'
+import { basketLevelFrom, deliveryFrom, paymentBreakdown, reviewDates, type BasketUnderlier } from '../domain/note'
 import { sameProduct, sampleBySlug, sampleGroups, sampleProducts } from './examples'
 
 describe('sample products', () => {
@@ -291,4 +291,44 @@ describe('the autocallable dual directional barrier note', () => {
       expect(notCalled.payment).toBeCloseTo(payment, 9)
       expect(paymentBreakdown(product, { initial: 100, final }).payment).toBeCloseTo(payment, 9)
     })
+})
+
+// The Barclays Phoenix AutoCallable Notes' examples, on initial prices of $100 for both funds and a reference rate of 2.00% on every date,
+// so a coupon of 0.50 × (2.00% + 2.75%) × $1,000 = $23.75. Each date gives both funds' closes; the lesser decides the coupon and the call.
+describe('the worst-of autocallable floating contingent coupon note', () => {
+  const { product } = sampleBySlug('worst-of-autocallable-floating-contingent-coupon-note')!
+  const level = (a: number, b: number) => basketLevelFrom(product.underlier as BasketUnderlier, [a, b])
+  // Ten dates of two closes each; the last pair is the final level.
+  const outcome = (dates: Array<[number, number]>) => redemptionOutcome(
+    product,
+    dates.slice(0, -1).map(([a, b]) => level(a, b)),
+    { initial: 100, final: level(...dates.at(-1)!), lastReferenceRate: 0.02 },
+    { referenceRates: Array<number>(9).fill(0.02) },
+  )
+  const after = (dates: Array<[number, number]>) => [...dates, ...Array.from({ length: 10 - dates.length }, (): [number, number] => [100, 100])]
+
+  it('reviews every six months, the coupon from month 6 and the call from month 12', () => {
+    expect(reviewDates(product).map(({ month }) => month)).toEqual([6, 12, 18, 24, 30, 36, 42, 48, 54, 60])
+  })
+
+  // Single-date examples: the lesser fund at or above 65% pays $23.75, and below it nothing.
+  it.each<[number, number, number]>([[85, 105, 23.75], [105, 55, 0], [50, 55, 0]])('pays %s and %s on a date with a coupon of %s', (a, b, paid) => {
+    expect(outcome(after([[a, b]])).coupons[0].paid).toBeCloseTo(paid, 9)
+  })
+
+  it.each<[string, Array<[number, number]>, number, number]>([
+    ['Example 1: called on the second date', after([[102, 110], [105, 115]]), 12, 1047.5],
+    ['Example 2: called on the fifth date', after([[103, 120], [48, 80], [45, 55], [75, 105], [105, 103]]), 30, 1071.25],
+    ['Example 3: not called, the lesser fund at 70% at the end', [[66, 75], [40, 50], [45, 105], [70, 90], [72, 110], [35, 65], [45, 75], [65, 72], [66, 53], [80, 70]], 60, 1118.75],
+    ['Example 4: not called, the lesser fund at 40% at the end', [[60, 60], [60, 60], [60, 60], [60, 60], [60, 60], [60, 60], [60, 60], [60, 60], [60, 60], [105, 40]], 60, 400],
+  ])('%s', (_, dates, months, total) => {
+    const result = outcome(dates)
+    expect(result.months).toBe(months)
+    expect(result.totalPaid).toBeCloseTo(total, 9)
+  })
+
+  it('pays a coupon on a date where the lesser fund is exactly at the coupon barrier, as Example 3’s eighth date does', () => {
+    const result = outcome([[66, 75], [40, 50], [45, 105], [70, 90], [72, 110], [35, 65], [45, 75], [65, 72], [66, 53], [80, 70]])
+    expect(result.coupons.map(({ met }) => met)).toEqual([true, false, false, true, true, false, false, true, false, true])
+  })
 })

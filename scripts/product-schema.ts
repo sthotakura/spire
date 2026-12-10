@@ -30,7 +30,7 @@ const rulesInValidator = [
   'An autocall, an issuer call, a holder put or a contingent coupon cannot be combined with a barrier observed on every close.',
   'An adjustment factor other than 1 cannot be combined with a buffer, a barrier, a digital return, barrier absolute return, a tiered range return or delivery.',
   'Memory needs a coupon barrier: a non-contingent coupon, which has none, is paid on every review.',
-  'A floating rate is on a non-contingent coupon only, and its cap, if any, is at or above its floor.',
+  'A floating rate has no memory, and its cap, if any, is at or above its floor.',
   'A range accrual coupon has a fixed rate and no barrier, and any lower bound is below its upper bound.',
   'Amortization is the only mechanism of its redemption, on a note. It needs a non-contingent coupon at a fixed rate, with no range accrual, on the same schedule, a payoff with no features, and no adjustment factor other than 1.',
   'Delivery needs downside participation; one stock or fund share, or a worst-of basket of stocks or fund shares; a final level on the final date; no principal protection; and downside rate × (1 − buffer) of at most 1.',

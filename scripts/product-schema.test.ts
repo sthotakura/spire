@@ -65,7 +65,7 @@ const issuerCallable =(terms: Partial<IssuerCall>): Product => ({ ...base, term:
 const callable = (terms: Partial<Autocall>): Product => ({ ...base, term: { months: 12 }, redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { frequency: 'monthly' }, trigger: 1, callAmount: 0.08, ...terms }] } })
 const withCoupon = (terms: { rate?: number; barrier?: number }): Product => ({ ...base, term: { months: 12 }, coupon: { schedule: { frequency: 'quarterly' }, rate: 0.1, barrier: 0.7, ...terms } })
 const withAccrual = (terms: Partial<RangeAccrual>, coupon: { barrier?: number } = {}): Product => ({ ...base, term: { months: 12 }, coupon: { schedule: { frequency: 'quarterly' }, rate: 0.08, accrual: { reference: 'Synthetic 10-year rate', upperBound: 0.05, ...terms }, ...coupon } })
-const withFloating = (terms: Partial<FloatingRate>, coupon: { barrier?: number } = {}): Product => ({ ...base, term: { months: 12 }, coupon: { schedule: { frequency: 'quarterly' }, rate: { reference: 'Synthetic overnight rate', spread: 0.0275, floor: 0, ...terms }, ...coupon } })
+const withFloating = (terms: Partial<FloatingRate>, coupon: { barrier?: number; memory?: boolean } = {}): Product => ({ ...base, term: { months: 12 }, coupon: { schedule: { frequency: 'quarterly' }, rate: { reference: 'Synthetic overnight rate', spread: 0.0275, floor: 0, ...terms }, ...coupon } })
 const determined = (determination: Extract<Product['underlier'], { kind: 'single' }>['determination']) => ({ ...base, underlier: { ...(base.underlier as object), determination } }) as Product
 const basket = (levels: number[], names = ['Index A', 'Index B'], weights?: number[]): Product => ({
   ...base,
@@ -205,7 +205,7 @@ describe('product schema', () => {
       ['a quarterly call schedule over a term of 10 months', { ...callable({ schedule: { frequency: 'quarterly' } }), term: { months: 10 } }],
       ['an annual coupon schedule over a term of 18 months', { ...withCoupon({}), term: { months: 18 }, coupon: { schedule: { frequency: 'annual' }, rate: 0.1, barrier: 0.7 } } as Product],
       ['a floating rate with its cap below its floor', withFloating({ floor: 0.03, cap: 0.02 })],
-      ['a floating rate on a contingent coupon', withFloating({}, { barrier: 0.7 })],
+      ['memory on a floating rate', withFloating({}, { barrier: 0.7, memory: true })],
       ['a range accrual on a contingent coupon', withAccrual({}, { barrier: 0.7 })],
       ['a range accrual with its lower bound at its upper bound', withAccrual({ lowerBound: 0.05 })],
       ['a range accrual at a floating rate', { ...withAccrual({}), coupon: { ...withAccrual({}).coupon!, rate: { reference: 'Synthetic overnight rate', spread: 0, floor: 0 } } } as Product],

@@ -126,24 +126,19 @@ function mechanismFormula(mechanism: CallMechanism, lead: string): FormulaLine {
 
 // The coupon rule: tested on each of its reviews until the product ends, paid on its own before then, and with the call or the maturity
 // payment on the date the product ends. Memory adds the coupons missed since the last one paid. A fixed coupon is paid on each review
-// with no test. Empty without a coupon.
+// with no test. A floating coupon states its rate, and with a barrier its test. Empty without a coupon.
 export function couponFormula(note: Product): FormulaLine[] {
   if (note.coupon === undefined) return []
   const floating = floatingRateOf(note.coupon)
   if (floating !== undefined) {
     const bounds = `at least ${floating.floor === 0 ? '0%' : 'Floor'}${floating.cap === undefined ? '' : ' and at most Cap'}`
-    return [{
-      lead: 'Coupon',
-      segments: [
-        { text: 'On each ' },
-        { text: 'coupon review', concept: 'coupon-schedule' },
-        { text: ' until it ends, pay ' },
-        { text: 'Principal × Rate × Months between coupon reviews ÷ 12', concept: 'coupon' },
-        { text: ', whatever the level, where ' },
-        { text: `Rate = Reference rate on the review + Spread, ${bounds}`, concept: 'coupon' },
-        { text: '. A coupon review on the date the product ends pays with it' },
-      ],
-    }]
+    const rate: FormulaLine['segments'][number] = { text: `Rate = Reference rate on the review + Spread, ${bounds}`, concept: 'coupon' }
+    const pay: FormulaLine['segments'][number] = { text: 'Principal × Rate × Months between coupon reviews ÷ 12', concept: 'coupon' }
+    // Floating takes no memory, so a missed coupon is never paid later.
+    const segments: FormulaLine['segments'] = note.coupon.barrier === undefined
+      ? [{ text: 'On each ' }, { text: 'coupon review', concept: 'coupon-schedule' }, { text: ' until it ends, pay ' }, pay, { text: ', whatever the level, where ' }, rate]
+      : [{ text: 'On each ' }, { text: 'coupon review', concept: 'coupon-schedule' }, { text: ' until it ends, if ' }, { text: 'Level ≥ Coupon barrier × Initial level', concept: 'coupon-barrier' }, { text: ', pay ' }, pay, { text: ', where ' }, rate, { text: '; a missed coupon is not paid later', concept: 'memory' }]
+    return [{ lead: 'Coupon', segments: [...segments, { text: '. A coupon review on the date the product ends pays with it' }] }]
   }
   const { accrual } = note.coupon
   if (accrual !== undefined) {
@@ -460,11 +455,17 @@ export function explainCoupons(note: Product, outcome: RedemptionOutcome): strin
   const paid = outcome.coupons.reduce((sum, test) => sum + test.paid, 0)
   const [first] = outcome.coupons
   const floating = floatingRateOf(coupon)
+  // A floating coupon is paid at each paying review's own rate; the floor or the cap held only those that paid.
+  let rates = ''
   if (floating !== undefined) {
-    const floored = outcome.coupons.filter((test) => test.referenceRate !== undefined && test.rate === floating.floor && test.referenceRate + floating.spread < floating.floor).length
-    const capped = outcome.coupons.filter((test) => test.referenceRate !== undefined && floating.cap !== undefined && test.rate === floating.cap && test.referenceRate + floating.spread > floating.cap).length
+    const paying = outcome.coupons.filter((test) => test.met && test.referenceRate !== undefined)
+    const floored = paying.filter((test) => test.rate === floating.floor && test.referenceRate! + floating.spread < floating.floor).length
+    const capped = paying.filter((test) => floating.cap !== undefined && test.rate === floating.cap && test.referenceRate! + floating.spread > floating.cap).length
     const bounds = [floored ? `the floor held ${floored === 1 ? 'one' : floored} at ${ratePercent(floating.floor)}` : '', capped ? `the cap held ${capped === 1 ? 'one' : capped} at ${ratePercent(floating.cap!)}` : ''].filter(Boolean).join(' and ')
-    return `It paid its floating coupon on ${tested === 1 ? 'the one coupon review' : `each of the ${tested} coupon reviews`} it lasted for, whatever the underlier did, each at its own reference rate${bounds ? `; ${bounds}` : ''}: ${units(paid)} in coupons.${total}`
+    rates = `${met === 1 ? '' : ' each'} at its own reference rate${bounds ? `; ${bounds}` : ''}`
+  }
+  if (floating !== undefined && coupon.barrier === undefined) {
+    return `It paid its floating coupon on ${tested === 1 ? 'the one coupon review' : `each of the ${tested} coupon reviews`} it lasted for, whatever the underlier did,${rates}: ${units(paid)} in coupons.${total}`
   }
   if (coupon.accrual !== undefined) {
     const full = outcome.coupons.filter((test) => test.accrualShare === 1).length
@@ -476,6 +477,7 @@ export function explainCoupons(note: Product, outcome: RedemptionOutcome): strin
   const barrier = units(first.barrierLevel)
   const opening = met === 0
     ? `None of the ${tested} coupon reviews it lasted for was at or above the ${barrier} coupon barrier, so it paid no coupon.`
+    : rates ? `${met} of the ${tested} coupon reviews it lasted for ${met === 1 ? 'was' : 'were'} at or above the ${barrier} coupon barrier, paying a floating coupon${rates}: ${units(paid)} in coupons.`
     : `${met} of the ${tested} coupon reviews it lasted for ${met === 1 ? 'was' : 'were'} at or above the ${barrier} coupon barrier, paying ${units(paid)} in coupons.`
   const unpaid = coupon.memory ? outcome.coupons.at(-1)!.remembered : tested - met
   const lost = unpaid === 0 ? ''

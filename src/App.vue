@@ -61,7 +61,7 @@ const hints = {
   'accrual-lower': 'A day is in range only when the reference is at or above this level, as well as at or below the upper bound. It must be below the upper bound.',
   'accrual-bound': 'A day is in range when the reference is at or below this level, and at or above any lower bound. A period entirely in range pays the full coupon, and one entirely out of range pays nothing. Days the reference is not published usually take the level of the business day before, and some notes freeze it for a few days before each payment; the share in the scenario is after those rules.',
   'coupon-rate': 'The coupon as a rate a year, a share of principal. Each review pays its share: 12% a year on monthly reviews is 1% of principal a review. A fixed rate is set in the terms. A floating rate is reset each period from a reference rate, such as SOFR, plus or minus a spread, sometimes with a floor or a cap; older notes used LIBOR, which has been discontinued.',
-  'reference-rate': 'The rate a floating coupon is reset from on each review, such as SOFR, an overnight rate compounded over each period. It is a name here: its level on each review is part of the scenario, set in the review table, not market data.',
+  'reference-rate': 'The rate a floating coupon is reset from on each review, such as SOFR, an overnight rate compounded over each period, or a 10-year swap rate fixed at the start of each period. It is a name here: its level on each review is part of the scenario, set in the review table, not market data.',
   'coupon-spread': 'A rate a year added to the reference rate on every review to give the coupon rate. A negative spread is subtracted.',
   'coupon-floor': 'The lowest the coupon rate can be on a review: below it, the reference rate plus the spread is raised to the floor. A floor of 0% means the coupon is never negative, and can be zero.',
   'coupon-cap': 'The highest the coupon rate can be on a review: above it, the reference rate plus the spread is lowered to the cap. Many floating coupons have none.',
@@ -525,9 +525,8 @@ const putBlockedReason = computed(() => {
   if (note.value.settlement === 'delivery') return 'not with delivery'
   return null
 })
-// Why a contingent coupon cannot be chosen, or null: a daily barrier, or a floating rate, which this reference allows only on a
-// non-contingent coupon.
-const couponBlockedReason = computed(() => dailySelected.value || bothWaysSelected.value ? 'not with a daily barrier' : couponRateKind.value === 'floating' ? 'not with a floating rate' : isRate.value ? 'not with a rate underlier' : null)
+// Why a contingent coupon cannot be chosen, or null: a daily barrier, or a rate underlier, which has no initial level for its barrier.
+const couponBlockedReason = computed(() => dailySelected.value || bothWaysSelected.value ? 'not with a daily barrier' : isRate.value ? 'not with a rate underlier' : null)
 // Early redemption on a rate starts with an issuer call, since an autocall cannot read a rate.
 watch(redemptionKind, (kind) => {
   if (kind === 'early-redemption' && isRate.value && autocallTicked.value) {
@@ -541,8 +540,11 @@ const rateBlockedReason = computed(() => !tieredSelected.value ? 'needs a tiered
 // Why a range accrual cannot be chosen, or null: a floating rate, which this reference does not combine with one, or amortization, whose
 // level instalments need the same coupon on every review.
 const rangeAccrualBlockedReason = computed(() => couponRateKind.value === 'floating' ? 'not with a floating rate' : amortized.value ? 'not with amortization' : null)
-// Why a floating rate cannot be chosen, or null: a contingent coupon or a range accrual, or amortization, whose level instalments need a fixed rate.
-const floatingBlockedReason = computed(() => contingentCoupon.value ? 'not with a contingent coupon' : rangeAccrualCoupon.value ? 'not with a range accrual' : amortized.value ? 'not with amortization' : null)
+// Why a floating rate cannot be chosen, or null: memory, whose payment of a missed floating coupon is not defined, a range accrual, or
+// amortization, whose level instalments need a fixed rate.
+const floatingBlockedReason = computed(() => contingentCoupon.value && couponMemory.value ? 'not with memory' : rangeAccrualCoupon.value ? 'not with a range accrual' : amortized.value ? 'not with amortization' : null)
+// A floating rate takes no memory, so choosing one drops memory, which a contingent coupon switched back on would otherwise bring back.
+watch(floatingCoupon, (floating) => { if (floating) couponMemory.value = false })
 // A coupon switched back on keeps its last condition, unless that condition is now blocked: it then comes back non-contingent.
 watch(couponSelected, (selected) => {
   if (selected && ((couponCondition.value === 'contingent' && couponBlockedReason.value) || (couponCondition.value === 'range-accrual' && rangeAccrualBlockedReason.value))) couponCondition.value = 'non-contingent'
@@ -801,6 +803,7 @@ const formulaWords = computed(() => {
   const coupon = !note.value.coupon ? ''
     : note.value.coupon.accrual !== undefined ? ' On each coupon review it also pays a range accrual coupon, in proportion to the days of the period its reference was in range, whatever the underlier does.'
     : note.value.coupon.barrier === undefined ? ` On each coupon review it also pays a ${floatingCoupon.value ? 'floating coupon, at that review’s reference rate plus the spread within its bounds' : 'fixed coupon'}, whatever the underlier does.`
+      : floatingCoupon.value ? ' On each coupon review at or above the coupon barrier it also pays a floating coupon, at that review’s reference rate plus the spread within its bounds.'
       : ` On each coupon review at or above the coupon barrier it also pays a coupon${note.value.coupon.memory ? ', with any coupons missed before it' : ''}.`
   // The payment rule in words starts with "The", "Each" or, for a tiered range return, "If", which the call's clause lowers; an
   // underlier's name would keep its capital.
@@ -2100,7 +2103,7 @@ const chooseSample = (event: Event) => {
                         <li :class="['node', { sel: highlighted('memory') }]" :style="conceptStyle('memory')">
                           <div class="nrow" @click="select('memory')" @focusin="focusRow('memory')">
                             <span class="nlabel">Memory<HintToggle id="memory" about="memory" :text="hints.memory" :active="activeHint === 'memory'" @toggle="toggleHint('memory')" /></span>
-                            <span class="ctrl pick"><select id="coupon-memory" v-model="couponMemory" aria-label="Memory"><option :value="false">Without memory</option><option :value="true">With memory</option></select></span>
+                            <span class="ctrl pick"><select id="coupon-memory" v-model="couponMemory" aria-label="Memory"><option :value="false">Without memory</option><option :value="true" :disabled="!couponMemory && floatingCoupon">With memory{{ !couponMemory && floatingCoupon ? ' (not with a floating rate)' : '' }}</option></select></span>
                           </div>
                         </li>
                       </ul>

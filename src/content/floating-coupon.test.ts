@@ -76,3 +76,31 @@ describe('the words for a floating coupon', () => {
     expect(marketingNames(fixed).map(({ name }) => name)).toContain('Barrier reverse convertible')
   })
 })
+
+// A floating rate on a contingent coupon: the same note with a 70% coupon barrier, reading a level on each quarterly review.
+describe('the words for a contingent floating coupon', () => {
+  const contingent = note({ coupon: { schedule: { frequency: 'quarterly' }, rate: rate(), barrier: 0.7 } })
+  const levels = [80, 60, 80, 80, 80, 80, 80]
+  const outcome = redemptionOutcome(contingent, levels, { initial: 100, final: 75, lastReferenceRate: 0.03 }, { referenceRates: rates })
+
+  it('states the rate and the barrier in the summary, without memory', () => {
+    expect(sentence(contingent)).toContain('a floating coupon at Synthetic overnight rate plus 2.75% a year, at least 0%,')
+    expect(sentence(contingent)).toContain('at or above 70% of the initial level')
+    expect(sentence(contingent)).toContain('without memory')
+  })
+
+  it('tests the barrier before the rate in the payment rule, and pays no missed coupon later', () => {
+    expect(couponFormula(contingent)[0].segments.map((segment) => segment.text).join('')).toBe('On each coupon review until it ends, if Level ≥ Coupon barrier × Initial level, pay Principal × Rate × Months between coupon reviews ÷ 12, where Rate = Reference rate on the review + Spread, at least 0%; a missed coupon is not paid later. A coupon review on the date the product ends pays with it')
+  })
+
+  it('says a missed review missed, and works out a paid one at its own rate', () => {
+    expect(couponCell(contingent, outcome.coupons[1])).toBe('Missed')
+    expect(couponCell(contingent, outcome.coupons[0])).toBe('1,000 × 6.75% × 3/12 = 16.88')
+  })
+
+  it('says how many reviews met the barrier, at their own rates, and counts the floor only on a review that paid', () => {
+    expect(explainCoupons(contingent, outcome)).toMatch(/^7 of the 8 coupon reviews it lasted for were at or above the 70 coupon barrier, paying a floating coupon each at its own reference rate; the floor held one at 0%: 65 in coupons\. 1 coupon missed below the barrier was not paid, since it has no memory\./)
+    const floorMissed = redemptionOutcome(contingent, [80, 80, 80, 80, 60, 80, 80], { initial: 100, final: 75, lastReferenceRate: 0.03 }, { referenceRates: rates })
+    expect(explainCoupons(contingent, floorMissed)).toMatch(/paying a floating coupon each at its own reference rate: /)
+  })
+})

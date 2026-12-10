@@ -313,6 +313,10 @@ public notes they are modelled on:
   two years on a synthetic index, with one call, in month 12, at or above the starting level, paying 26.50%.
   Not called, it pays 150% of any rise at maturity, pays a fall down to 70% of the starting level as a gain,
   as the [Absolute return chapter](13-absolute-return.md) describes, and below that loses one for one.
+- [Worst-of autocallable floating contingent coupon note](https://sthotakura.github.io/spire/?example=worst-of-autocallable-floating-contingent-coupon-note):
+  five years on the worst of two synthetic funds, reviewed every six months, called from month 12 at or above the
+  starting levels. Each review at or above 65% pays a coupon at that review's reference rate plus 2.75% a year,
+  as the [Coupons chapter](18-coupons.md) describes, and a call pays principal with that review's coupon.
 - [Autocallable basket note with a buffer and a digital return](https://sthotakura.github.io/spire/?example=autocallable-basket-note-with-buffer-and-digital-return):
   an equally weighted basket of four stocks over two years, called after the first annual review if the basket is
   at or above its starting level, paying 23.72%. Not called, the final level averages five dates and a digital

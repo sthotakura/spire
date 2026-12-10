@@ -245,6 +245,14 @@ export const productExamples: ReadonlyArray<readonly [string, Product]> = [
     }),
   ],
   [
+    'an autocall at 100% on any semiannual review from month 12, with a contingent coupon at a 65% barrier, floating at a reference rate plus 2.75% a year, at least 0%, and a 65% downside barrier at the end of the term',
+    note({ participations: [{ direction: 'downside', barrier: { level: 0.65, observation: 'final' }, rate: 1 }] }, {
+      term: { months: 60 },
+      redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { frequency: 'semi-annual' }, trigger: 1, firstReviewMonth: 12, callAmount: 0 }] },
+      coupon: { schedule: { frequency: 'semi-annual' }, barrier: 0.65, rate: { reference: 'Synthetic 10-year swap rate', spread: 0.0275, floor: 0 } },
+    }),
+  ],
+  [
     'an issuer call on any quarterly review from month 12, with a range accrual coupon of 8% a year that accrues on each day a reference rate is at or below 5%, and principal at maturity',
     note({ participations: [] }, {
       term: { months: 120 },

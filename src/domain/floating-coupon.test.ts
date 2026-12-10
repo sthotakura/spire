@@ -43,8 +43,10 @@ describe('validation of a floating rate', () => {
     expect(fieldsOf(note({ coupon: coupon({ cap: 0.21 }) }))).toEqual(['coupon'])
   })
 
-  it('is not available on a contingent coupon, which is the scope of this reference', () => {
-    expect(messagesOf(note({ coupon: coupon({}, { barrier: 0.7 }) }))).toEqual(['A floating rate is available only on a non-contingent coupon in this reference.'])
+  it('is available on a contingent coupon, but not with memory, whose payment of a missed floating coupon is not defined', () => {
+    expect(validateProduct(note({ coupon: coupon({}, { barrier: 0.7 }) }))).toEqual([])
+    expect(messagesOf(note({ coupon: coupon({}, { barrier: 0.7, memory: true }) }))).toEqual(['Memory is available only at a fixed rate in this reference: what a missed floating coupon pays later is not defined.'])
+    expect(validateProduct(note({ coupon: { schedule: { frequency: 'quarterly' }, rate: 0.08, barrier: 0.7, memory: true } }))).toEqual([])
   })
 
   it('cannot carry amortization, whose level instalments need a fixed rate', () => {
@@ -131,5 +133,60 @@ describe('the outcome of a floating coupon', () => {
     expect(paymentAtEnd(note(), { initial: 100, final: 75, lastReferenceRate: lastRate })).toBeCloseTo(1014.375, 9)
     expect(paymentAtEnd(note(), { initial: 100, final: 50, lastReferenceRate: -0.04 })).toBe(500)
     expect(() => paymentAtEnd(note(), { initial: 100, final: 75 })).toThrow('reference rate')
+  })
+})
+
+// Synthetic: a contingent floating coupon. One year, principal 1,000, a quarterly coupon paid at or above 70% of the initial level at the
+// reference rate + 2.75% with a 0% floor, an autocall at 100% on the review in month 6, and a 60% downside barrier on the final date.
+// The coupon and the call keep separate schedules: the reviews in months 3 and 9 read a level for the coupon only.
+describe('the outcome of a contingent floating coupon', () => {
+  const contingent = (rate: Partial<FloatingRate> = {}): Product => note({
+    term: { months: 12 },
+    redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { frequency: 'semi-annual' }, trigger: 1, callAmount: 0 }] },
+    coupon: coupon(rate, { barrier: 0.7 }),
+  })
+  const outcome = (levels: number[], referenceRates: number[], final = 80, lastReferenceRate = 0.01, product = contingent()) =>
+    redemptionOutcome(product, levels, { initial: 100, final, lastReferenceRate }, { referenceRates })
+
+  it('reads a level on the coupon reviews and the call review alike', () => {
+    expect(reviewDates(contingent()).map(({ month }) => month)).toEqual([3, 6, 9, 12])
+  })
+
+  it('pays a review at or above the barrier at its own rate, and nothing below it whatever its rate', () => {
+    const result = outcome([69.99, 70, 90], [0.04, 0.03, 0.02])
+    expect(result.coupons.map(({ met }) => met)).toEqual([false, true, true, true])
+    expect(result.coupons.map(({ paid }) => paid)).toEqual([0, 14.375, 11.875, 9.375].map((amount) => expect.closeTo(amount, 9)))
+    expect(result.payment).toBeCloseTo(1009.375, 9)
+    expect(result.totalPaid).toBeCloseTo(1035.625, 9)
+  })
+
+  it('pays more on a met review when its rate is higher, and the same when only a missed review\'s rate changes', () => {
+    const base = outcome([69.99, 70, 90], [0.04, 0.03, 0.02])
+    expect(outcome([69.99, 70, 90], [0.04, 0.05, 0.02]).coupons[1].paid).toBeCloseTo(19.375, 9)
+    const missedRate = outcome([69.99, 70, 90], [0.19, 0.03, 0.02])
+    expect(missedRate.payments).toEqual(base.payments)
+    expect(missedRate.totalPaid).toBe(base.totalPaid)
+  })
+
+  it('holds a met review at the floor and lowers it to a cap', () => {
+    expect(outcome([80, 80, 80], [-0.04, 0.03, 0.02]).coupons[0]).toMatchObject({ met: true, rate: 0, paid: 0 })
+    expect(outcome([80, 80, 80], [0.05, 0.03, 0.02], 80, 0.01, contingent({ cap: 0.04 })).coupons[0]).toMatchObject({ met: true, rate: 0.04, paid: 10 })
+  })
+
+  it('pays the call review\'s coupon at its rate with principal on a call, and reads no level or rate after it', () => {
+    const called = outcome([75, 100, 90], [0.04, 0.03, 0.02])
+    expect(called.months).toBe(6)
+    expect(called.payments).toEqual([
+      { month: 3, coupon: expect.closeTo(16.875, 9), redemption: 0, amount: expect.closeTo(16.875, 9) },
+      { month: 6, coupon: expect.closeTo(14.375, 9), redemption: 1000, amount: expect.closeTo(1014.375, 9) },
+    ])
+    expect(outcome([75, 100, 10], [0.04, 0.03, 0.19], 10, 0.19).payments).toEqual(called.payments)
+  })
+
+  it('pays the last coupon beside the payoff when the final level meets the barrier, and none below it', () => {
+    expect(outcome([80, 80, 80], [0.04, 0.03, 0.02], 65).payment).toBe(1000)
+    expect(outcome([80, 80, 80], [0.04, 0.03, 0.02], 50).payment).toBe(500)
+    expect(paymentAtEnd(contingent(), { initial: 100, final: 70, lastReferenceRate: 0.01 })).toBeCloseTo(1009.375, 9)
+    expect(paymentAtEnd(contingent(), { initial: 100, final: 69.99, lastReferenceRate: 0.01 })).toBe(1000)
   })
 })
