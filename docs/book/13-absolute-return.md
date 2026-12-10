@@ -123,6 +123,10 @@ terms of the public note it is modelled on:
 - [Worst-of dual directional barrier note](https://sthotakura.github.io/spire/?example=worst-of-dual-directional-barrier-note):
   the worst of two indices, 125% of a rise, and a 70% downside barrier read on
   the final date with 50% absolute return. A 5% fall pays 1,025.
+- [Autocallable dual directional barrier note](https://sthotakura.github.io/spire/?example=autocallable-dual-directional-barrier-note):
+  two years with one [call](17-reviews-and-early-redemption.md), in month 12, at or above the initial level,
+  paying 26.50%. Not called, it pays 150% of a rise and a 70% downside barrier read on the final date with
+  100% absolute return. A 5% fall pays 1,050, a 30% fall, at the barrier, 1,300, and a 55% fall 450.
 - [Dual directional buffered note with an upside payment](https://sthotakura.github.io/spire/?example=dual-directional-buffered-jump-note):
   a 53% [digital return](14-digital-return.md) at the initial level beside 100% of a rise, so a rise
   pays the greater of the two, and a 20% buffer with 100% absolute return. A 20%

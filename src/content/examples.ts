@@ -289,6 +289,16 @@ export const sampleGroups: SampleGroup[] = [
           redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { months: [12] }, trigger: 1, triggerStep: 0, callAmount: 0.14, callAmountBasis: 'flat', callOnFinalReview: false }] },
         }),
       },
+      // Its "trigger value" pays a fall at or above 70% as a gain and loses one for one below it: a barrier read on the final date with
+      // absolute return. The filing's limit of $300 on that gain is the 30% fall to the barrier, so it needs no cap of its own.
+      {
+        slug: 'autocallable-dual-directional-barrier-note',
+        name: 'Autocallable dual directional barrier note',
+        source: { title: 'Barclays Bank PLC auto-callable dual directional trigger PLUS on one stock, due 2028', url: 'https://www.sec.gov/Archives/edgar/data/312070/000095010326018695/dp258019_424b2-10234ms.htm', note: 'The stock stands as a synthetic index. Its one call observation date, about 12 months after pricing, is a call in month 12 of a 24-month term.' },
+        product: product(24, { participations: [{ direction: 'downside', barrier: { level: 0.7, observation: 'final' }, absoluteReturn: { rate: 1 }, rate: 1 }, { direction: 'upside', rate: 1.5 }] }, {
+          redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { months: [12] }, trigger: 1, triggerStep: 0, callAmount: 0.265, callAmountBasis: 'flat', callOnFinalReview: false }] },
+        }),
+      },
       // The filing's first call test is in month 6, so the call's first review is in month 6; its triggers of 95% to 80% are a trigger
       // of 95% there stepping down 5% a review.
       {

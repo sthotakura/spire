@@ -309,6 +309,10 @@ public notes they are modelled on:
   three years on a synthetic index, with one call, in month 12, at or above the starting level, paying 14%.
   Not called, it pays 150% of any rise at maturity, repays principal down to 75% of the starting level, and
   below that loses one for one.
+- [Autocallable dual directional barrier note](https://sthotakura.github.io/spire/?example=autocallable-dual-directional-barrier-note):
+  two years on a synthetic index, with one call, in month 12, at or above the starting level, paying 26.50%.
+  Not called, it pays 150% of any rise at maturity, pays a fall down to 70% of the starting level as a gain,
+  as the [Absolute return chapter](13-absolute-return.md) describes, and below that loses one for one.
 - [Autocallable basket note with a buffer and a digital return](https://sthotakura.github.io/spire/?example=autocallable-basket-note-with-buffer-and-digital-return):
   an equally weighted basket of four stocks over two years, called after the first annual review if the basket is
   at or above its starting level, paying 23.72%. Not called, the final level averages five dates and a digital

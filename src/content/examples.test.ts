@@ -263,3 +263,32 @@ describe('the range accrual note on an overnight rate', () => {
     expect(outcome.totalPaid).toBeCloseTo(1078, 9)
   })
 })
+
+// The Barclays auto-callable dual directional trigger PLUS on one stock, due 2028, on an initial level of 100. Called at or above the
+// initial level on the one call date, it pays $1,265. Not called, its examples read: a 5% fall is a 5% gain, and a 55% fall pays $450.
+// The others are its formula: 150% of a rise, the fall paid as a gain at or above the 70% trigger, one for one below it.
+describe('the autocallable dual directional barrier note', () => {
+  const { product } = sampleBySlug('autocallable-dual-directional-barrier-note')!
+  const outcome = (callLevel: number, final: number) => redemptionOutcome(product, [callLevel], { initial: 100, final })
+
+  it('reviews once, in month 12, before the end of the term in month 24', () => {
+    expect(reviewDates(product).map(({ month }) => month)).toEqual([12, 24])
+  })
+
+  it.each([[100], [140]])('is called at a level of %s on the call date, paying 1,265 whatever comes later', (callLevel) => {
+    for (const final of [0, 50, 130]) {
+      const called = outcome(callLevel, final)
+      expect(called.months).toBe(12)
+      expect(called.payment).toBeCloseTo(1265, 9)
+      expect(called.payments).toHaveLength(1)
+    }
+  })
+
+  it.each([[130, 1450], [100, 1000], [95, 1050], [70, 1300], [69.99, 699.9], [50, 500], [45, 450]])(
+    'is not called just below the initial level, and a final level of %s pays %s at maturity', (final, payment) => {
+      const notCalled = outcome(99.99, final)
+      expect(notCalled.months).toBe(24)
+      expect(notCalled.payment).toBeCloseTo(payment, 9)
+      expect(paymentBreakdown(product, { initial: 100, final }).payment).toBeCloseTo(payment, 9)
+    })
+})

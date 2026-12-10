@@ -721,6 +721,16 @@ Two issuer base prospectuses, Natixis's 2019 EMTN programme and Mediobanca's 202
 - **Book.** Chapter 14 and chapter 5 say what can sit beside the ranges.
 - **Not modelled.** A wedding cake coupon, the nested ranges setting each period's coupon: no issued note with one was found.
 
+## 62. Add an autocallable dual directional barrier sample
+
+A Barclays note puts the dual directional trigger payoff behind a single autocall: called at or above the initial level on its one call date, about 12 months in, it pays 126.50%; not called, it pays 150% of a rise, a fall at or above a 70% trigger as a gain, and the whole fall below it. It composes features the reference already has, so nothing in the model, schema or validator changes. See [docs/absolute-return.md](docs/absolute-return.md) and [docs/sample-products.md](docs/sample-products.md).
+
+- **Sample.** Autocallable dual directional barrier note, in the Autocallable notes group: 24 months, a call reviewed on stated month 12 at a 100% trigger paying 26.50%, the final review not a call, 150% upside participation with no cap, and a 70% downside barrier on the final date with 100% absolute return. The stock stands as a synthetic index. Tests check the call, a call ignoring later levels, the filing's examples (a 5% fall pays 1,050, a 55% fall 450), the trigger edge (70 pays 1,300, 69.99 pays 699.90) and a rise (130 pays 1,450).
+- **Source limits.** The filing was read through a summarising fetch tool. The cover and the terms were read in full; most of its worked examples, in diagrams, were not.
+- **Names.** The sample gets the descriptive Leveraged participation note and Autocallable note, as the single-call GS sample does. The issuer titles, Dual directional trigger PLUS among them, stay with notes redeemed at maturity only, as their filings are; an issuer title for the autocallable form is not added.
+- **Book.** The sample is listed in chapters 13 and 17.
+- **Not added.** A separate sample for an autocall with leveraged upside and a barrier without absolute return: the single-call GS sample already has that shape.
+
 ## Later direction: a composable form
 
 Eventually the outline should become a composable form, where the reader builds a note by dragging concepts into place. The model already suits this: the note is composed from small named parts rather than one universal object, the outline has the same shape as the Structure JSON, and each concept has its own row, colour and highlights. The form would be another way to edit the same tree. It is worth building once there are enough concepts to arrange; it is not planned yet.
