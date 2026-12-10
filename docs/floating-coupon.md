@@ -1,6 +1,6 @@
 # Floating coupon
 
-Proposed on 26 November 2026, revised on 27 November 2026 after a review, agreed on 27 November 2026, and built on 27 November 2026 as below. A floating coupon is a coupon whose rate is reset each period from a reference rate, plus or minus a spread, often within a floor and a cap. It is the Floating rate type in the builder (PLAN.md, sections 51 and 52). This document covers a floating rate on a non-contingent coupon. It does not cover a fixed rate for an initial period, a floating rate on a contingent coupon, range accrual, or a coupon on the spread between two rates.
+Proposed on 26 November 2026, revised on 27 November 2026 after a review, agreed on 27 November 2026, and built on 27 November 2026 as below. A floating coupon is a coupon whose rate is reset each period from a reference rate, plus or minus a spread, often within a floor and a cap. It is the Floating rate type in the builder (PLAN.md, sections 51 and 52). This document covers a floating rate on a non-contingent coupon. It does not cover a fixed rate for an initial period, range accrual, or a coupon on the spread between two rates. A floating rate on a contingent coupon is proposed below, under [A floating rate on a contingent coupon](#a-floating-rate-on-a-contingent-coupon).
 
 ## What it means
 
@@ -140,10 +140,106 @@ All five were agreed on 27 November 2026, as recommended.
 4. **The fixed rate for an initial period left for later.** Recommended; the Citi sample does not need it, and only MS 6,751 has one.
 5. **The Citi note as a sample**, though preliminary. Recommended, as the GS sample was accepted.
 
+## A floating rate on a contingent coupon
+
+Proposed on 10 December 2026 and agreed the same day, all five decisions as recommended. Open question 2 below asked for a source; one has been found.
+
+### What it means
+
+Two separate terms decide a contingent floating coupon. The underlier decides **whether** a review pays: at or above the coupon barrier it does, below it the coupon is missed. The reference rate decides **how much** it pays: the rate for that review, plus the spread, within any floor and cap. The two are independent, so a review can meet the barrier when rates are low and pay little, or miss it when rates are high and pay nothing.
+
+### The source
+
+Barclays Bank PLC, Phoenix AutoCallable Notes due 26 July 2019, linked to the lesser return of the SPDR S&P 500 ETF and the iShares Russell 2000 ETF. Preliminary pricing supplement dated 16 July 2014 ([424B2](https://www.sec.gov/Archives/edgar/data/312070/000119312514270787/d758304d424b2.htm)). Read on 10 December 2026 through a summarising fetch tool. The cover, the terms and the examples were read verbatim. The last fifth, the ETF descriptions and the CMS rate section, came only as a summary.
+
+| Finding | Source wording |
+| :--- | :--- |
+| **One list of observation dates for everything.** Ten semiannual dates, the last of them the final valuation date, about five years after pricing. The coupon, the call and the payment at maturity all read them. | "Observation Dates" |
+| **The coupon is contingent on the worst of the two.** It is paid if the closing price of each ETF "is equal to or greater than their respective Coupon Barrier Prices", 65% of each initial price. Otherwise it "will not accrue or be payable". There is no memory, and the examples do not pay a missed coupon later. | "Contingent Coupon" |
+| **The rate floats on 10-year CMS.** The coupon is "$1,000 × Coupon Rate", and the coupon rate is "(a) 0.50 times (b) the Reference Rate for such Observation Date plus the Additional Percentage". The examples read this as 0.50 × (reference rate + additional percentage): 0.50 × (2.00% + 2.75%) = 2.375%, or $23.75. Read the other way, 0.50 × 2.00% + 2.75%, it would be 3.75%. The 0.50 is half a year, so the rate a year is the reference rate plus 2.75%. | "Coupon Rate", examples |
+| **The rate is set at the start of the period.** The reference rate is "the 10 Year CMS Rate on the relevant Reference Rate Determination Date". For the first observation that is the pricing date, and after it "the immediately preceding Observation Date". The SOFR notes above set the rate at the end of the period instead. | "Reference Rate Determination Date" |
+| **The spread was not final.** The additional percentage "will not be less than 2.75%" and is set at pricing. The examples take 2.75%. | "Additional Percentage" |
+| **No floor or cap was found** in the text read. The prospectus supplement's CMS section was not read. | |
+| **A call pays principal and that date's coupon.** From the second observation date, the notes are called if each ETF closes at or above its initial price. A call pays $1,000 plus the contingent coupon "otherwise due". Because 100% is above the 65% coupon barrier, a call always pays the coupon. "No further amounts will be owed to you under the Notes after the Call Settlement Date". | "Automatic Call" |
+| **At maturity, a barrier on the worst of the two.** At or above 65% of its initial price, the worst ETF repays $1,000. Below it, "$1,000 + [$1,000 × Reference Asset Return of the Lesser Performing Reference Asset]". The final coupon is paid beside either. | "Payment at Maturity" |
+| **Four paths with totals**, at a reference rate of 2.00% on every date, which makes a coupon of $23.75. Called on date 2 after a coupon on date 1: $1,047.50. Called on date 5, with coupons on dates 1 and 4: $1,071.25. Not called, with five coupons and the worst ETF at 70% at the end: $1,118.75. Not called, with no coupons and the worst ETF at 40%: $400.00. | Examples |
+
+### Fit with the model
+
+Every term maps to something the model already has, except the one combination this reference refuses today. That combination is a floating rate on a coupon with a barrier.
+
+```ts
+coupon: {
+  schedule: { frequency: 'semi-annual' },
+  barrier: 0.65,
+  rate: { reference: 'Synthetic 10-year swap rate', spread: 0.0275, floor: 0 },
+}
+```
+
+The calculation path already reads both terms independently. `couponTests` decides each review from its level against the barrier and works its amount out at that review's rate. `paymentAtEnd` adds the last coupon, at the last rate, when the final level meets the barrier. A call pays the coupon due on its review, and nothing is read after a call. The one place the two terms meet is memory. A review that meets the barrier pays its own coupon plus every remembered one, all at its own rate. For a floating coupon that would pay a missed coupon at a later period's rate, and no source says whether a missed coupon takes the rate of its own period or of the period that pays it.
+
+### Proposed rules
+
+1. **A floating rate may be put on a contingent coupon.** The rule that a floating rate is available only on a non-contingent coupon is removed.
+2. **Memory is refused with a floating rate**, until a source defines what a missed floating coupon pays. The message would read: "Memory is available only at a fixed rate in this reference: what a missed floating coupon pays later is not defined."
+3. **Everything else stays as built.** The floor is required at 0% or above, the cap is optional, the limits are unchanged, and the scenario states the reference rate for each review. A range accrual still needs a fixed rate, and amortization still needs one too.
+4. **When the rate is set is a convention, not a term.** The scenario's rate for a review is the rate that review's coupon uses, whether it was fixed at the start of the period (CMS) or compounded to its end (SOFR). Nothing in the product model changes. The ⓘ for the reference rate, which now describes only an overnight rate compounded over the period, would also mention a rate fixed at the start.
+
+### Proposed sample
+
+**Worst-of autocallable floating contingent coupon note**, in the Autocallable notes group:
+
+- 60 months, on the worst of two synthetic funds starting at 100.
+- A semiannual coupon at a 65% barrier, without memory, floating at a synthetic 10-year swap rate plus 2.75% with a 0% floor and no cap.
+- A semiannual autocall at 100% from month 12, with no call amount, the final review not a call.
+- A 65% downside barrier read on the final date.
+
+**Where it differs from the source.**
+
+- **The floor is an assumption.** The text read has no floor. A 0% floor makes no difference unless the rate falls below −2.75%, which this reference allows down to −5%. The required floor stays (open question 3).
+- **Spread:** 2.75%, as the examples take. The filing says "not less than 2.75%".
+- **Underliers:** the ETFs appear as synthetic funds.
+- **Not modelled:** the dates and the business-day payment lag, which belong to issuance.
+
+### Proposed tests
+
+- **The filing's examples.** The three single-date examples and the four paths with their totals: 1,047.50, 1,071.25, 1,118.75 and 400.
+- **The coupon barrier.** On a synthetic variant: a level below the barrier misses the coupon, at the barrier pays it, and above it pays it.
+- **Rates.** Different rates on different reviews pay different coupons on reviews that meet the barrier. A rate on a missed review changes nothing.
+- **Floor and cap.** The floor applies below it, and a cap of 4% lowers a coupon set at 5% + 2.75%.
+- **A call.** A coupon is due on the call review at that review's rate. Coupon and call schedules can differ: a quarterly coupon beside a semiannual call.
+- **No payments after redemption.** Levels and rates after a call change nothing.
+- **Memory.** The validator refuses memory with a floating rate. A fixed rate with memory is unchanged.
+
+### Proposed interface
+
+- **Choosing the coupon.** Contingent and Floating can be chosen together. Memory is shown unavailable with a floating rate ("not with a floating rate"), and Floating is shown unavailable while memory is selected ("not with memory").
+- **Review table.** The review table shows a Level column and a Reference rate column side by side for each coupon review. A missed review keeps its rate, shown as not read.
+- **Calculation.** A paid review shows the rate's working ("Floating at 2.00% + 2.75% = 4.75%") and a missed one says it missed the barrier.
+- **Summary sentence.** It states both terms: a floating coupon at the reference rate plus the spread, paid when the underlier is at or above the barrier.
+- **Payoff chart.** It adds the last coupon at the last rate where the final level meets the barrier, as it does today for a fixed coupon.
+- **Coupon-rate chart.** No change: it shows the rate each review would pay.
+
+### Book and schema
+
+- **Book.** Chapter 18 gains a short section on a floating rate on a contingent coupon, with the Barclays example. Chapter 23's list of what is not modelled changes, and the sample is listed in chapter 17.
+- **Schema.** The `FloatingRate` JSDoc no longer says "only on a coupon with no barrier", and the schema is regenerated. A schema example of a contingent floating coupon is added. The validator-only rules in `scripts/product-schema.ts` gain the memory rule.
+
+### Decisions agreed
+
+All five were agreed on 10 December 2026, as recommended.
+
+
+1. **Allow a floating rate on a contingent coupon,** with the Barclays note as the source. Recommended.
+2. **Refuse memory with a floating rate** rather than define it. Recommended. Paying a missed coupon at its own period's rate, or at the rate of the period that pays it, are both plausible, and neither has a source.
+3. **The Barclays note as a sample, with a 0% floor as a stated assumption.** Recommended. It is preliminary, as the Citi sample is. The alternative is to build open question 3, a coupon with no floor, first, which needs a source of its own.
+4. **When the rate is set stays a scenario convention,** with no product field. Recommended, as for SOFR compounding.
+5. **No Phoenix name in this change.** This note is an issuer's "Phoenix" title without memory, which is evidence that memory is not part of the name ([call-and-coupon-names.md](call-and-coupon-names.md)). Adding the name is a separate change to the naming rules.
+
 ## Open questions
 
 1. **A fixed rate for an initial period, then a floating one** (MS 6,751). It could be an initial fixed rate for a whole number of coupon reviews on the floating rate.
-2. **A floating rate on a contingent coupon**, such as a rate coupon paid only when an equity index is at or above a barrier, and what memory would pay for a missed floating coupon. No source read.
+2. **A floating rate on a contingent coupon**, such as a rate coupon paid only when an equity index is at or above a barrier, and what memory would pay for a missed floating coupon. *Source found* on 10 December 2026, without memory, and proposed above. What memory would pay remains open.
 3. **A coupon without a floor.** All three notes have a floor at or above zero, so what a coupon without one pays, and whether a holder could ever owe interest, is not shown. The floor is required until a source shows otherwise.
 4. **Actual/360 and broken periods** (MS 1,703). Actual/360 is how interest is calculated, and changes the coupon; both it and a broken period need calendar dates, which the reference does not model.
 5. **Other rate coupons:** a multiple of the reference rate, the spread between two rates (CMS), and range accrual, where the coupon accrues only on days a rate or an index is within a range. Not proposed; each needs its own sources. Range accrual at a fixed rate was built later ([range-accrual.md](range-accrual.md)).

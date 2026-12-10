@@ -731,6 +731,10 @@ A Barclays note puts the dual directional trigger payoff behind a single autocal
 - **Book.** The sample is listed in chapters 13 and 17.
 - **Not added.** A separate sample for an autocall with leveraged upside and a barrier without absolute return: the single-call GS sample already has that shape.
 
+## 63. Allow a floating rate on a contingent coupon
+
+Proposed and agreed on 10 December 2026. The underlier decides whether a review pays, and a reference rate decides how much it pays. The source is Barclays Phoenix AutoCallable Notes on the lesser of two ETFs (preliminary pricing supplement dated 16 July 2014), with a 65% coupon barrier and a coupon of 0.50 × (10-year CMS + 2.75%) on each semiannual date. The rules, the sample, the tests and the five agreed decisions are in [docs/floating-coupon.md](docs/floating-coupon.md), under A floating rate on a contingent coupon.
+
 ## Later direction: a composable form
 
 Eventually the outline should become a composable form, where the reader builds a note by dragging concepts into place. The model already suits this: the note is composed from small named parts rather than one universal object, the outline has the same shape as the Structure JSON, and each concept has its own row, colour and highlights. The form would be another way to edit the same tree. It is worth building once there are enough concepts to arrange; it is not planned yet.
