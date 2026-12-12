@@ -36,7 +36,10 @@ interact.
 
 - A buffer and a downside barrier on the same downside participation.
 - A cap and an upside barrier on the same upside participation.
-- Lookback or a basket with a barrier observed on every close.
+- Lookback with a barrier observed on every close, a best-of basket with one, and
+  any basket with an upside barrier observed on every close.
+- A digital barrier observed on every close with upside participation measured
+  from the digital return, which would pay the digital return after a breach.
 - A downside barrier observed on every close with absolute return on a fall,
   which the public trigger note reads on the final date.
 - A digital return with an upside barrier, or with absolute return in both

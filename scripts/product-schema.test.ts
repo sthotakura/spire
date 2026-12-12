@@ -108,7 +108,6 @@ describe('product schema', () => {
       ['a misspelled key inside a feature', clone(withPayoff({ participations: [{ direction: 'upside', rate: 1, caps: 0.2 } as unknown as UpsideParticipation] }))],
       ['a wrapper it does not know', { ...clone(startingProduct), wrapper: 'certificate' }],
       ['an observation it does not know', clone(downside({ barrier: { level: 0.7, observation: 'daily' as never } }))],
-      ['a digital barrier observed on every close', clone(withPayoff({ participations: [], digitalReturn: { amount: 0.26, barrier: { level: 0.7, observation: 'daily-close' as never } } }))],
       ['an underlier kind it does not know', { ...clone(startingProduct), underlier: { kind: 'worst-of' } }],
       ['a missing required key', (({ term: _term, ...rest }) => rest)(clone(startingProduct))],
     ])('%s', (_, product) => {

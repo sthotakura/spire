@@ -742,6 +742,17 @@ Proposed, agreed and built on 10 December 2026. The underlier decides whether a 
 - **Book.** Chapter 18 has a section on a floating rate on a contingent coupon, with the Barclays note's third example, and its not-modelled list now names memory on a floating coupon. Chapter 23 says a floating coupon can be contingent. The sample is listed in chapters 17 and 18.
 - **Not done:** memory on a floating coupon, which needs a source; a coupon without a floor (open question 3); a Phoenix name.
 
+## 64. Observe a digital barrier on every close
+
+Proposed, answered and built on 12 December 2026. A digital return paid only if no close from pricing to the final date falls below its barrier, and the downside barrier observed on every close on a worst-of basket, from JPMorgan Digital Barrier Notes on the least performing of three indices (final pricing supplement, 16 April 2025): a 16.25% digital return with a 70% barrier and a 60% trigger, both on every close. The rules, the filing's table as worked examples, the schema change and six decisions for the owner are in [docs/digital-return.md](docs/digital-return.md), under Proposal: a digital barrier observed on every close.
+
+- **Model.** `DigitalBarrier.observation` takes `"daily-close"` beside `"final"`. No new field: both barriers read the lowest close.
+- **Baskets.** A downside or digital barrier observed daily is allowed on a worst-of basket, whose lowest close is the lowest of each index's own, and on a weighted basket, which reads its lowest weighted close, as JPMorgan's capped daily observation knock-out notes on 12 stocks (2011) do. Best-of baskets, lookback, the upside barrier and barrier absolute return stay as they were.
+- **Not with participation above the digital return.** A daily digital barrier is refused beside upside participation measured from the digital return, which would pay the digital return a breach forfeited once the underlier recovers above the threshold.
+- **Samples.** Worst-of daily digital barrier note (2025 note) and Capped basket note with a daily barrier (2011 note); both tables are tests.
+- **Book.** Chapters 12, 14 and 16.
+- **Open:** the owner's review of the chart, and participation above the digital return after a breach, refused until a source shows what a breach leaves.
+
 ## Later direction: a composable form
 
 Eventually the outline should become a composable form, where the reader builds a note by dragging concepts into place. The model already suits this: the note is composed from small named parts rather than one universal object, the outline has the same shape as the Structure JSON, and each concept has its own row, colour and highlights. The form would be another way to edit the same tree. It is worth building once there are enough concepts to arrange; it is not planned yet.

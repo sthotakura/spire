@@ -131,11 +131,107 @@ Every step is done: the domain, the schema, the content, the interface, two samp
 - **More sources.** Three BofA and Bank of Nova Scotia notes were read afterwards (sources 5 to 7). One is a sample: Autocallable basket note with a buffer and a digital return. The first BofA note's contradiction is settled in favour of its formula (source 5), and it is now a sample: Leveraged barrier digital note. The metals note became a sample later, Worst-of fund digital note with leverage above the digital return (source 6).
 - **Not checked:** the chart at phone width and keyboard use of the handles with a screen reader.
 
+## Proposal: a digital barrier observed on every close
+
+Proposed, answered by the owner and built on 12 December 2026; see Decisions and As built below. It answers open question 3, from the search in [digital-daily-source-search.md](digital-daily-source-search.md), and adds observation on every close to the digital barrier, and to the downside barrier on a worst-of basket.
+
+### Domain meaning
+
+The digital barrier is the same concept, read over the whole term instead of on the final date. A digital return observed on every close is paid only if no closing level from pricing to the final date falls below the digital barrier. One close below it loses the digital return for good, even if the underlier recovers, just as a downside barrier observed on every close stays reached ([daily-observation.md](daily-observation.md)). Below the barrier, the rest of the payoff applies as if the digital return were absent, as it does on the final date.
+
+### Source
+
+JPMorgan Chase Financial Company LLC, Digital Barrier Notes Linked to the Least Performing of the S&P 500 Index, the Russell 2000 Index and the EURO STOXX 50 Index due July 21, 2026, final pricing supplement dated 16 April 2025 ([SEC 424B2](https://www.sec.gov/Archives/edgar/data/19617/000121390025033399/ea0238775-01_424b2.htm)). Re-read on 12 December 2026 through a summarising fetch tool; its table is text, and every row below was read. Pricing 16 April 2025, observation date 16 July 2026 (15 months), maturity 21 July 2026. No coupon, no call, no interest; "your maximum gain on the notes is limited to the Contingent Digital Return".
+
+- **Digital Barrier Event:** "the closing level of any Index is less than its Digital Barrier" on any day of the Monitoring Period. The Digital Barrier is 70% of each index's initial value.
+- **Trigger Event:** "the closing level of any Index is less than its Trigger Value" on any day of the Monitoring Period. The Trigger Value is 60%.
+- **Monitoring Period:** "from but excluding the Pricing Date to and including the Observation Date".
+- **Payment per $1,000:** with no Digital Barrier Event, $1,000 + $1,000 × 16.25%, whatever the final values. With a Digital Barrier Event but no Trigger Event, $1,000. With a Trigger Event, $1,000 if every index ends at or above its initial value, and otherwise $1,000 + $1,000 × the Least Performing Index Return.
+
+Corroborating: the same issuer's 2023 note, with a 9.00% digital return and the same wording ([SEC 424B2](https://www.sec.gov/Archives/edgar/data/19617/000121390023084070/ea165053_424b2.htm)), and an HSBC preliminary note of 2019 with one 70% barrier serving both ([SEC FWP](https://www.sec.gov/Archives/edgar/data/83246/000114420419000188/tv510130_fwp.pdf)).
+
+### In the reference's terms
+
+| Term | Note | Reference |
+| :--- | :--- | :--- |
+| Contingent Digital Return 16.25%, Digital Barrier 70% on every close | a digital return | `digitalReturn: { amount: 0.1625, barrier: { level: 0.7, observation: "daily-close" } }` *(new)* |
+| Trigger Value 60% on every close, then a 1-to-1 loss | downside participation with a barrier | `{ direction: "downside", rate: 1, barrier: { level: 0.6, observation: "daily-close" } }` *(new on a worst-of basket)* |
+| Least performing of three indices | a worst-of basket | as today |
+| No gain beyond the digital return | no upside participation | as today |
+
+Both barriers read one scenario number, the lowest close, so the scenario stays one extra input as it is for the other daily barriers.
+
+### Proposed rules
+
+1. **Met at or above.** A digital barrier observed on every close is met while the lowest close is at or above it, and missed on a close strictly below it, as the filing's "less than" says and as the digital barrier is met on the final date today. The barrier level is rounded as every barrier is, so a close entered at 70 meets a 70% barrier.
+2. **Baskets.** A basket's lowest close is the basket's own lowest level over the term, on the scale of its starting level of 100.
+   - *Worst-of:* 100 × (1 + the lowest return any index reached on any close). Whether any index closed below its barrier is the same test as whether that level is below the barrier, because the lowest of each index's own lowest close is the basket's lowest close.
+   - *Weighted:* the lowest of the basket's weighted closing levels. A second JPMorgan note observes its barrier this way: an equally weighted basket of 12 stocks has a Knock-Out Event "if, on any day during the Monitoring Period, the Basket Closing Level is less than the Starting Basket Level by more than the Knock-Out Buffer Amount" of 25.57%, the Basket Closing Level on any trading day being "100 × [1 + sum of (Share Return of each Reference Stock × 1⁄12)]" (Capped Daily Observation Knock-Out Notes Linked to a Basket of 12 Reference Stocks due April 18, 2012, term sheet dated 29 March 2011, [SEC FWP](https://www.sec.gov/Archives/edgar/data/19617/000089109211002007/e42858fwp.pdf)). Its table is a test: with a 0% contingent minimum return and a 20% maximum return, an ending basket level of 95 returns 0% without a knock-out and −5% with one, 74.43 returns 0% or −25.57%, and 74.42 can only follow a knock-out.
+   - *Best-of:* not covered. No source was read, and a basket's lowest level is not the lowest of the best asset's closes.
+   - The highest close is not extended to a basket. A worst-of basket's highest level is not the lowest of the indices' highest closes, and no source observes a basket's upside on every close.
+3. **Which barriers.** On a single underlier with a given initial level, the digital barrier may be observed on every close. On a worst-of or a weighted basket, the downside barrier and the digital barrier may be. The upside barrier and both barriers of barrier absolute return stay single-underlier only, and best-of baskets and lookback take no daily barrier.
+4. **Not with a call or a coupon.** A daily digital barrier is refused beside an autocall, an issuer call, a holder put or a coupon, as the other daily barriers are, with the same reasons.
+5. **Not with upside participation measured from the digital return.** That term pays `a + rate × (R − a)` once the return `R` passes the digital return `a`, without testing the barrier ([participation-above-digital.md](participation-above-digital.md)). On the final date this is safe: the digital barrier is at most 100%, so it is always met at the threshold of 100% + `a`. Observed on every close, the barrier can be breached and the underlier recover above the threshold, and the formula would pay the digital return the breach forfeited. No source shows a daily digital barrier with participation above the digital return, so the two are refused together: "Upside participation measured from the digital return needs a digital barrier observed on the final date." Upside participation measured from the initial level stays allowed: after a breach the greater-of floor is gone and the participation pays on its own, which is defined.
+6. **The rest is unchanged.** With a cap, the amount stays below it; the combinations of decision 4 above stand for a final-date digital barrier.
+
+### Worked example (the filing's table)
+
+Initial level 100, principal 1,000, digital return 16.25% with its barrier at 70% on every close, downside participation at 100% with its barrier at 60% on every close. Each row would be a domain test.
+
+| Final level | Lowest close | Payment |
+| :--- | :--- | :--- |
+| 180, 116.25, 100, 95, 70 | at or above 70 (70 at the final level of 70) | 1,162.50 |
+| 180, 100, 69.99, 60 | from 60 to 69.99 | 1,000.00 |
+| 180, 100 | below 60 | 1,000.00 |
+| 95, 70, 69.99, 59.99, 40, 0 | below 60 (at most the final level) | 950.00, 700.00, 699.90, 599.90, 400.00, 0.00 |
+
+The filing marks the impossible cells N/A: no Digital Barrier Event below a final value of 70, and no Trigger Event avoided below 60. The reference reaches the same result, since the lowest close can be no higher than the final level.
+
+### What changes in the schema
+
+- **`DigitalBarrier.observation`** changes from the constant `"final"` to `BarrierObservation`, `"final"` or `"daily-close"`, as every other barrier has. Its JSDoc and the digital return's description say that observed daily it reads the lowest close.
+- **One example:** a worst-of note with both barriers observed on every close, from this note, in `scripts/product-examples.ts`.
+- **Validator-only rules** in `scripts/product-schema.ts`: the rule on daily barriers would read "A downside or digital barrier observed daily needs a single underlier with a fixed initial level or a worst-of basket; an upside or upper barrier observed daily needs a single underlier", the rules refusing a daily barrier with a call or a coupon would name the digital barrier, and a new one would say that upside participation measured from the digital return needs a digital barrier observed on the final date (rule 5).
+- **No new field.** The lowest close is a scenario input, which the product schema does not describe.
+
+### Interface, sample and book
+
+- **Interface.** An Observed choice, Final date or Every close, on the digital barrier row, as on the other barriers. The lowest close field shows for a daily digital barrier and on a worst-of basket, where it is the basket's lowest level. The payment rule, the calculation step and the outcome name the lowest close in place of the final level.
+- **Sample.** Worst-of daily digital barrier note, in the group of the other digital samples: 15 months, three synthetic indices, a 16.25% digital return with its barrier at 70% on every close, downside participation at 100% with its barrier at 60% on every close, and no upside. No issuer title is added.
+- **Book.** Chapter 14 gains a section on a digital barrier observed on every close, with this example; chapter 12 says a downside barrier may be observed on every close on a worst-of basket, and why not on the other baskets. The outline entries, [daily-observation.md](daily-observation.md) (open question 4, the basket part) and PLAN.md follow.
+
+### Decisions
+
+Answered by the owner on 12 December 2026.
+
+1. **Source.** The 2025 JPMorgan note is the source and the sample. *Agreed.*
+2. **Basket scope.** Daily observation of the downside barrier and the digital barrier on a worst-of **or a weighted** basket. *Agreed, widened from the proposal's worst-of only.* The weighted basket reads its basket closing level on every close, as the 2011 JPMorgan note does (rule 2), and that note becomes a second sample.
+3. **One lowest close.** One input, the basket's lowest level. *Agreed.*
+4. **The chart.** To be reviewed by the owner once built. The build draws the path for the scenario's lowest close, as the other daily barriers do.
+5. **Order.** Left to the build: the single-underlier part and the basket extension in one change, since the sample needs both.
+6. **Participation above the digital return after a breach.** *Not decided.* The build refuses the combination (rule 5), which can be lifted when a source shows what a breach leaves.
+
+### As built
+
+- **Domain.** `DigitalBarrier.observation` is `BarrierObservation`. A daily digital barrier is met while the lowest close is at or above its rounded level, and the payment breakdown reports the lowest close when it reads one. A downside or digital barrier observed daily is allowed on a single underlier with a given initial level and on a worst-of or weighted basket; the validator refuses it with lookback or a best-of basket, beside a call or a coupon, and, for the digital barrier, beside upside participation measured from the digital return. Both filings' tables are tests (`src/domain/daily-digital-barrier.test.ts`).
+- **A fix found while building.** The calculation's downside barrier step and the outcome took a reported lowest close to mean a daily downside barrier. With a daily digital barrier beside a final-date downside barrier that was wrong, so they now read the downside barrier's own observation.
+- **Content.** The summary says "on every close", the payment rule tests the lowest close, the words say "never closes below … whatever the final level", and the calculation step and the outcome name the lowest close. On a basket, the payment rule's test reads "Lowest basket close".
+- **Chart.** As for the other daily barriers, the dashed path takes every daily barrier as reached: with both barriers daily it is the path below the trigger, and with only the digital barrier daily it is the path without the digital return, labelled so. The band between the two barriers is not drawn. The owner is to review the chart.
+- **Interface.** The digital barrier's Observed choice offers Daily close, with the reason when it is unavailable, and the downside barrier's Daily close is available on a worst-of or weighted basket. The lowest close field shows for a daily digital barrier, and on a basket is a basket level, kept within the starting level and the basket's final level. Upside measured from the digital return says it is unavailable with a daily digital barrier.
+- **Samples.** Worst-of daily digital barrier note, in Digital return notes, from the 2025 note; Capped basket note with a daily barrier, in Participation notes, from the 2011 note, with the preliminary maximum return taken at 20% and the contingent minimum return at 0%.
+- **Schema.** Regenerated, with an example of each note and the validator-only rules updated.
+- **Book.** Chapter 14 has a section on a digital barrier observed on every close with the 2025 note's table; chapter 12 explains a daily downside barrier on a worst-of or weighted basket with the 2011 note's table; chapter 16's list of combinations not made is updated. [daily-observation.md](daily-observation.md) open question 4 is settled for the lowest close on a basket.
+- **Not checked:** the interface in a browser. Tests, a type check and a build were run.
+
+### Not in scope
+
+Intraday observation (decided 7 December 2026 not to model), a separate period start (the filing excludes the pricing date, which changes nothing, as [daily-observation.md](daily-observation.md) decision 6 says), a lowest close for lookback, and a highest close on a basket.
+
 ## Open questions
 
 1. What does the JPMorgan note pay on a rise: the digital return only, or the greater of it and a participation? *Partly settled:* the BMO note pays the digital return only and the Citigroup note the greater of the two, and the model covers both. The JPMorgan note is still to re-read.
 2. Does the Jump note have a downside buffer or absolute return, so that it can be a second sample? *Settled 2026-12-02:* both, a 20% buffer with absolute return at 100%, which the model expresses; it is the sample Dual directional buffered note with an upside payment.
-3. Is there a public note with a digital return observed on every close, or with a cap? *Candidates found 27 November 2026, not yet agreed:* [digital-daily-source-search.md](digital-daily-source-search.md).
+3. Is there a public note with a digital return observed on every close, or with a cap? *Candidates found 27 November 2026, not yet agreed:* [digital-daily-source-search.md](digital-daily-source-search.md). *Proposed on 12 December 2026* above, under Proposal: a digital barrier observed on every close, with the owner's answers to its six decisions.
 4. Should the minimum return become a digital return with no barrier (or a barrier at 0%), so the reference has one floor concept instead of two?
 5. Should upside participation be allowed to start at a level above the initial level, so that a digital return followed by participation beyond a higher level (source 6) can be written? *Settled:* it is a term of upside participation, `measuredFrom`, with no level of its own, since the level was 100% plus the digital return in all four notes read ([participation-above-digital.md](participation-above-digital.md)).
 6. Which does the first BofA note pay above a 20% rise, its formula or its illustrative table (source 5)? *Settled:* its formula. Both preliminary supplements print a table that follows it, and the final table is the same amounts moved down one row.

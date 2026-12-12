@@ -1060,22 +1060,26 @@ describe('daily close observation', () => {
 
     it('does not allow lookback', () => {
       const lookback = (product: SingleProduct): SingleProduct => ({ ...product, underlier: { ...product.underlier, determination: { initial: { kind: 'lookback', observationCount: 3 }, final: { kind: 'final-date' } } } })
-      expect(productIssues(lookback(dailyDownside))).toEqual([{ field: 'barrier', message: 'A downside barrier cannot be observed daily with lookback or a basket.' }])
+      expect(productIssues(lookback(dailyDownside))).toEqual([{ field: 'barrier', message: 'A downside barrier cannot be observed daily with lookback or a best-of basket.' }])
       expect(productIssues(lookback(dailyUpside))).toEqual([{ field: 'upsideBarrier', message: 'An upside barrier cannot be observed daily with lookback or a basket.' }])
       expect(productIssues(lookback(finalDownside))).toEqual([])
     })
 
-    it('does not allow a basket', () => {
-      const basket = (product: SingleProduct): Product => ({
+    it('allows a downside barrier on a worst-of or a weighted basket, but not a best-of one, and no upside barrier on any basket', () => {
+      const basket = (product: SingleProduct, kind: 'weighted' | 'worst-of' | 'best-of'): Product => ({
         ...product,
         underlier: {
           kind: 'basket',
-          components: [{ asset: { kind: 'equity-index', name: 'Index A' }, weight: 0.5 }, { asset: { kind: 'equity-index', name: 'Index B' }, weight: 0.5 }],
-          determination: { initial: { kind: 'given', levels: [{ asset: 'Index A', level: 100 }, { asset: 'Index B', level: 100 }] }, final: { kind: 'final-date' }, basketReturn: { kind: 'weighted' } },
+          components: [{ asset: { kind: 'equity-index', name: 'Index A' }, ...(kind === 'weighted' ? { weight: 0.5 } : {}) }, { asset: { kind: 'equity-index', name: 'Index B' }, ...(kind === 'weighted' ? { weight: 0.5 } : {}) }],
+          determination: { initial: { kind: 'given', levels: [{ asset: 'Index A', level: 100 }, { asset: 'Index B', level: 100 }] }, final: { kind: 'final-date' }, basketReturn: { kind } },
         },
       })
-      expect(productIssues(basket(dailyDownside))).toEqual([{ field: 'barrier', message: 'A downside barrier cannot be observed daily with lookback or a basket.' }])
-      expect(productIssues(basket(dailyUpside))).toEqual([{ field: 'upsideBarrier', message: 'An upside barrier cannot be observed daily with lookback or a basket.' }])
+      expect(productIssues(basket(dailyDownside, 'weighted'))).toEqual([])
+      expect(productIssues(basket(dailyDownside, 'worst-of'))).toEqual([])
+      expect(productIssues(basket(dailyDownside, 'best-of'))).toEqual([{ field: 'barrier', message: 'A downside barrier cannot be observed daily with lookback or a best-of basket.' }])
+      for (const kind of ['weighted', 'worst-of', 'best-of'] as const) {
+        expect(productIssues(basket(dailyUpside, kind))).toEqual([{ field: 'upsideBarrier', message: 'An upside barrier cannot be observed daily with lookback or a basket.' }])
+      }
     })
 
     it('does not allow a downside barrier with absolute return', () => {

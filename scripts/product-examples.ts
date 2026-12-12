@@ -82,6 +82,28 @@ export const productExamples: ReadonlyArray<readonly [string, Product]> = [
       },
     }),
   ],
+  [
+    'a digital return lost if any of three assets closes below 70% of its initial level on any day, and a 1:1 loss if any closes below 60%, with no upside participation',
+    note({ participations: [{ direction: 'downside', rate: 1, barrier: { level: 0.6, observation: 'daily-close' } }], digitalReturn: { amount: 0.1625, barrier: { level: 0.7, observation: 'daily-close' } } }, {
+      term: { months: 15 },
+      underlier: {
+        kind: 'basket',
+        components: [{ asset: asset('Index A') }, { asset: asset('Index B') }, { asset: asset('Index C') }],
+        determination: { initial: { kind: 'given', levels: [{ asset: 'Index A', level: 100 }, { asset: 'Index B', level: 50 }, { asset: 'Index C', level: 200 }] }, final: { kind: 'final-date' }, basketReturn: { kind: 'worst-of' } },
+      },
+    }),
+  ],
+  [
+    'a downside barrier observed on every close of an equally weighted basket, beside capped upside participation',
+    note({ participations: [{ direction: 'downside', rate: 1, barrier: { level: 0.7443, observation: 'daily-close' } }, { direction: 'upside', rate: 1, cap: 0.2 }] }, {
+      term: { months: 12 },
+      underlier: {
+        kind: 'basket',
+        components: [{ asset: asset('Index A'), weight: 0.5 }, { asset: asset('Index B'), weight: 0.5 }],
+        determination: { initial: { kind: 'given', levels: [{ asset: 'Index A', level: 100 }, { asset: 'Index B', level: 50 }] }, final: { kind: 'final-date' }, basketReturn: { kind: 'weighted' } },
+      },
+    }),
+  ],
   ['a digital return whose barrier is the initial level itself, beside participation both ways', note({ participations: [{ direction: 'downside', rate: 1 }, { direction: 'upside', rate: 1 }], digitalReturn: { amount: 0.15, barrier: { level: 1, observation: 'final' } } })],
   ['a deposit with upside participation and a minimum return', note({ participations: [{ direction: 'upside', rate: 1 }], minimumReturn: 0.05 }, { wrapper: 'deposit' })],
   [

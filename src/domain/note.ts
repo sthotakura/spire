@@ -164,7 +164,8 @@ export interface BarrierAbsoluteReturn {
 
 // See docs/digital-return.md.
 /**
- * A level as a fraction of the initial level, reached at or above it. It reads the final level the determination produces.
+ * A level as a fraction of the initial level, met at or above it. Observed on the final date it reads the final level the
+ * determination produces; observed daily, the lowest close from pricing to the final date, so one close below it loses the digital return.
  */
 export interface DigitalBarrier {
   /**
@@ -173,8 +174,7 @@ export interface DigitalBarrier {
    * @maximum 1
    */
   level: number
-  /** The final date only: the barrier reads the final level. */
-  observation: 'final'
+  observation: BarrierObservation
 }
 
 /**
@@ -922,6 +922,12 @@ function finalIssues(final: FinalDetermination): ProductIssue[] {
 // Daily observation reads closes of the underlier from pricing. Lookback and a basket have no verified public note that settles how.
 const dailyCloseAllowedOn = (underlier: Underlier) => underlier.kind === 'single' && underlier.determination.initial.kind === 'given'
 
+// A barrier read on the lowest close may also be observed daily on a worst-of or a weighted basket, whose lowest close is the basket's own
+// lowest level: for worst-of the lowest of each asset's lowest close, for weighted the lowest weighted closing level. Best-of has no
+// verified note, and its lowest level is not the lowest of any one asset's closes (docs/digital-return.md, rule 2).
+const lowestCloseAllowedOn = (underlier: Underlier) => dailyCloseAllowedOn(underlier)
+  || (underlier.kind === 'basket' && underlier.determination.basketReturn.kind !== 'best-of')
+
 // The trigger on one review, as a fraction of the initial level: it moves by the step on each review after the first.
 export const triggerAtReview = (redemption: Autocall, review: number): number => redemption.trigger + (redemption.triggerStep ?? 0) * (review - 1)
 
@@ -1081,7 +1087,7 @@ function mechanismIssues(note: Product, redemption: EarlyMechanism): ProductIssu
   const { payoff } = note
   // Lookback is allowed with an autocall on the assumption that the lookback period ends before the first review, so the trigger is a
   // share of a level already known when it is first tested. Lookback dates are counted, not dated, so this is not checked.
-  const observations = [downsideOf(note)?.barrier, upsideOf(note)?.barrier, payoff.barrierAbsoluteReturn?.lowerBarrier, payoff.barrierAbsoluteReturn?.upperBarrier]
+  const observations = [downsideOf(note)?.barrier, upsideOf(note)?.barrier, payoff.barrierAbsoluteReturn?.lowerBarrier, payoff.barrierAbsoluteReturn?.upperBarrier, payoff.digitalReturn?.barrier]
   if (observations.some((barrier) => barrier?.observation === 'daily-close')) issues.push({ field: 'schedule', message: `A barrier observed on every close cannot be combined with ${named.toLowerCase()}: a called product ends before the observation period does.` })
   return issues
 }
@@ -1175,7 +1181,7 @@ function couponIssues(note: Product): ProductIssue[] {
   if (!Number.isFinite(coupon.barrier) || coupon.barrier <= 0 || coupon.barrier > 2) issues.push({ field: 'coupon', message: 'Coupon barrier must be greater than 0% and at most 200% of the initial level.' })
   const { payoff } = note
   // Lookback is allowed on the assumption that the lookback period ends before the first coupon review, as for an autocall.
-  const observations = [downsideOf(note)?.barrier, upsideOf(note)?.barrier, payoff.barrierAbsoluteReturn?.lowerBarrier, payoff.barrierAbsoluteReturn?.upperBarrier]
+  const observations = [downsideOf(note)?.barrier, upsideOf(note)?.barrier, payoff.barrierAbsoluteReturn?.lowerBarrier, payoff.barrierAbsoluteReturn?.upperBarrier, payoff.digitalReturn?.barrier]
   if (observations.some((barrier) => barrier?.observation === 'daily-close')) issues.push({ field: 'couponSchedule', message: 'A barrier observed on every close cannot be combined with a coupon: the levels on the coupon reviews are closes that the lowest and highest close would have to agree with.' })
   return issues
 }
@@ -1348,7 +1354,7 @@ export function productIssues(note: Product): ProductIssue[] {
   // No public note combining the two was verified, so they are not combined.
   if (barrier !== undefined && buffer !== undefined) issues.push({ field: 'barrier', message: 'A downside barrier and a buffer cannot both apply to downside participation.' })
   if (barrier?.observation === 'daily-close') {
-    if (!dailyCloseAllowedOn(note.underlier)) issues.push({ field: 'barrier', message: 'A downside barrier cannot be observed daily with lookback or a basket.' })
+    if (!lowestCloseAllowedOn(note.underlier)) issues.push({ field: 'barrier', message: 'A downside barrier cannot be observed daily with lookback or a best-of basket.' })
     if (downsideOf(note)?.absoluteReturn !== undefined) issues.push({ field: 'barrier', message: 'Absolute return reads a downside barrier on the final date only.' })
   }
   const absoluteReturn = downsideOf(note)?.absoluteReturn
@@ -1409,6 +1415,12 @@ export function productIssues(note: Product): ProductIssue[] {
     if (upsideBarrier !== undefined) issues.push({ field: 'digitalReturn', message: 'A digital return cannot be combined with an upside barrier.' })
     if (bothWays !== undefined) issues.push({ field: 'digitalReturn', message: 'A digital return cannot be combined with absolute return in both directions.' })
     if (note.payoff.minimumReturn !== undefined) issues.push({ field: 'digitalReturn', message: 'A digital return cannot be combined with a minimum return.' })
+    if (digitalBarrier.observation === 'daily-close') {
+      if (!lowestCloseAllowedOn(note.underlier)) issues.push({ field: 'digitalReturn', message: 'A digital barrier cannot be observed daily with lookback or a best-of basket.' })
+      // Measured from the digital return, a rise past 100% plus it pays the digital return without testing the barrier, which a final-date
+      // barrier at most 100% always meets there. A daily barrier can be breached before such a rise, and no source says what is paid then.
+      if (upsideOf(note)?.measuredFrom === 'digital-return') issues.push({ field: 'participations', message: 'Upside participation measured from the digital return needs a digital barrier observed on the final date.' })
+    }
   }
   if (note.payoff.tieredRange !== undefined) issues.push(...tieredRangeIssues(note, note.payoff.tieredRange))
   // A rate is read as a level, not as a return from an initial level, and only a tiered range return reads a level (docs/wedding-cake.md).
@@ -1693,12 +1705,14 @@ export function paymentBreakdown(note: Product, levels: DeterminedLevels): Payme
   const capApplies = capAmount !== undefined && direction === 'upside' && uncappedPayment > capAmount
   const unflooredPayment = capApplies ? capAmount : uncappedPayment
   const { minimumReturn, principalProtection } = note.payoff
-  // The digital barrier reads the final level at or above its level, the edge the downside barrier is not reached at.
+  // The digital barrier reads the final level, or observed daily the lowest close, at or above its level, the edge the downside barrier
+  // is not reached at.
   const digital = note.payoff.digitalReturn
   let digitalReturn: DigitalReturnBreakdown | undefined
   if (digital !== undefined) {
     const digitalBarrierLevel = barrierLevelAt(digital.barrier.level, levels.initial)
-    digitalReturn = { barrierLevel: digitalBarrierLevel, reached: levels.final >= digitalBarrierLevel, floor: note.principalAmount * (1 + digital.amount) }
+    const digitalSeen = digital.barrier.observation === 'daily-close' ? lowestClose : levels.final
+    digitalReturn = { barrierLevel: digitalBarrierLevel, reached: digitalSeen >= digitalBarrierLevel, floor: note.principalAmount * (1 + digital.amount) }
   }
   const protectionFloor = note.principalAmount * (minimumReturn !== undefined ? 1 + minimumReturn : note.wrapper === 'deposit' ? 1 : principalProtection ?? 0)
   const floor = digitalReturn?.reached ? Math.max(protectionFloor, digitalReturn.floor) : protectionFloor
@@ -1713,7 +1727,7 @@ export function paymentBreakdown(note: Product, levels: DeterminedLevels): Payme
     upsideBarrierLevel,
     upsideBarrierReached,
     upsideThresholdLevel,
-    lowestClose: barrier?.observation === 'daily-close' || bothWays?.lowerBarrier.observation === 'daily-close' ? lowestClose : undefined,
+    lowestClose: barrier?.observation === 'daily-close' || bothWays?.lowerBarrier.observation === 'daily-close' || digital?.barrier.observation === 'daily-close' ? lowestClose : undefined,
     highestClose: upsideBarrier?.observation === 'daily-close' || bothWays?.upperBarrier.observation === 'daily-close' ? highestClose : undefined,
     barrierAbsolute,
     digitalReturn,

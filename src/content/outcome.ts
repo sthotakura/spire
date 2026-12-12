@@ -81,7 +81,7 @@ export function explainOutcome(note: Product, breakdown: PaymentBreakdown): stri
     const within = barrierLevel !== undefined ? `It ended at or above the ${units(barrierLevel)} downside barrier` : `The fall is within the ${percent(downsideOf(note)?.buffer ?? 0)} buffer`
     participation = `${within}, so absolute return of ${percent(downsideOf(note)?.absoluteReturn?.rate ?? 0)} adds ${percent(downsideTerm)} to principal.`
   }
-  else if (direction === 'downside' && lowestClose !== undefined) {
+  else if (direction === 'downside' && lowestClose !== undefined && downsideOf(note)?.barrier?.observation === 'daily-close') {
     participation = barrierReached
       ? `The lowest close, ${units(lowestClose)}, was below the ${units(barrierLevel ?? 0)} downside barrier, so downside participation of ${percent(participationRate)} deducts the whole ${percent(downsideTerm)} from principal.`
       : `No close was below the ${units(barrierLevel ?? 0)} downside barrier (the lowest was ${units(lowestClose)}), so downside participation does not apply and principal is unchanged.`
@@ -118,7 +118,11 @@ export function explainOutcome(note: Product, breakdown: PaymentBreakdown): stri
 
   // The digital return is its own sentence, because a floor that holds only at or above its barrier needs the level said.
   const digital = breakdown.digitalReturn
+  const digitalAmount = note.payoff.digitalReturn && twoDecimalPercent(note.payoff.digitalReturn.amount)
   const digitalSentence = digital === undefined ? ''
+    : note.payoff.digitalReturn!.barrier.observation === 'daily-close' ? (digital.reached
+      ? `No close was below the ${units(digital.barrierLevel)} digital barrier (the lowest was ${units(breakdown.lowestClose ?? 0)}), so the payment is at least ${units(digital.floor)}, principal plus the ${digitalAmount} digital return.`
+      : `The lowest close, ${units(breakdown.lowestClose ?? 0)}, was below the ${units(digital.barrierLevel)} digital barrier, so the ${digitalAmount} digital return is not paid, whatever the final level.`)
     : digital.reached ? `It ended at or above the ${units(digital.barrierLevel)} digital barrier, so the payment is at least ${units(digital.floor)}, principal plus the ${twoDecimalPercent(note.payoff.digitalReturn!.amount)} digital return.`
       : `It ended below the ${units(digital.barrierLevel)} digital barrier, so the ${twoDecimalPercent(note.payoff.digitalReturn!.amount)} digital return is not paid.`
 

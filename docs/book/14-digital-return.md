@@ -13,7 +13,7 @@ Two things set its barrier apart from the downside and upside barriers of the
 [Barrier chapter](12-barrier.md). It is **met at the level**: a final level exactly at the digital barrier earns the digital return, where a
 downside barrier is reached only strictly below its level. And the digital
 barrier belongs to the digital return, not to downside participation. It is
-read on the final date only, and its level can be at most 100% of the initial
+read on the final date or on every close, and its level can be at most 100% of the initial
 level, so a barrier at the initial level itself can be written.
 
 It is not [absolute return](13-absolute-return.md). Absolute return pays a share
@@ -88,6 +88,45 @@ One further shape measures the rise from somewhere else. A public five-year note
 payment of 96.5% if both are at or above their starting values, and adds 150% of the rise beyond 196.5% of the
 starting value. It repays principal between 80% and 100%, and loses one for one below 80%. Its rise is measured
 from the digital return, the form the next section describes, where it is a sample.
+
+## A digital barrier observed on every close
+
+Some notes read the digital barrier on every close from pricing to the final
+date, as the [Barrier chapter](12-barrier.md) describes for the other barriers. One
+close below it loses the digital return for good, even if the underlier recovers.
+A public 15-month note on the least performing of three indices pays a 16.25%
+digital return unless "the closing level of any Index is less than its Digital
+Barrier" of 70% on any day, and bears the worst index's loss if any closes below
+a Trigger Value of 60% and one ends below its initial value ([SEC
+424B2](https://www.sec.gov/Archives/edgar/data/19617/000121390025033399/ea0238775-01_424b2.htm)).
+It has no upside participation. In this reference's terms it is a digital return
+whose barrier is at 70% on every close, and downside participation at 100% with
+a barrier at 60% on every close, on a worst-of basket.
+
+Both barriers read one scenario number, the lowest close, which on a worst-of basket
+is the worst index's lowest close. With principal of 1,000:
+
+| Final level | Lowest close | Payment |
+| ---: | ---: | ---: |
+| 180 | 70 | 1,162.50 |
+| 95 | 70 | 1,162.50 |
+| 70 | 70 | 1,162.50 |
+| 180 | 65 | 1,000 |
+| 69.99 | 60 | 1,000 |
+| 100 | 55 | 1,000 |
+| 95 | 55 | 950 |
+| 59.99 | 55 | 599.90 |
+
+A lowest close exactly at 70 still pays the digital return, since the digital
+barrier is met at its level, and one exactly at 60 does not reach the trigger,
+which is reached only strictly below it. The fourth row is what daily observation
+adds: the indices ended well above 70, but one close at 65 lost the digital return.
+
+A daily digital barrier is not combined with a call or a coupon, as no barrier
+observed on every close is. Nor is it combined with upside participation measured
+from the digital return, described in the next section: that rise pays the digital
+return once it passes it, without testing the barrier, and no public note shows
+what is paid after a breach.
 
 ## Leverage above a digital return
 
@@ -213,6 +252,8 @@ The [Worst-of barrier digital note](https://sthotakura.github.io/spire/?example=
 first example above, over 36 months. The
 [Worst-of fixed-return barrier note](https://sthotakura.github.io/spire/?example=worst-of-fixed-return-barrier-note) is
 the second, over 13 months. The
+[Worst-of daily digital barrier note](https://sthotakura.github.io/spire/?example=worst-of-daily-digital-barrier-note) is
+the note with both barriers on every close, over 15 months. The
 [Leveraged barrier digital note](https://sthotakura.github.io/spire/?example=leveraged-barrier-digital-note) takes the
 first example with 150% of a rise, on one index over 60 months, and a 30% digital return from 60%: an end at 160 pays
 1,900, at 120 the digital return's 1,300, and at 59.99 the whole fall, 599.90. In the builder, a digital return is added from the Add feature menu, and its barrier sits

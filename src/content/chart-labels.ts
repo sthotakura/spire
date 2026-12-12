@@ -86,7 +86,12 @@ export function payoffLabels(product: Product, lastReferenceRate?: number, lastA
   }
   if (principalProtection !== undefined) labels.protection = `Never below ${amount(principal * principalProtection)}`
   const digital = product.payoff.digitalReturn
-  if (digital !== undefined) labels['digital-return'] = `At or above ${percent(digital.barrier.level)} of the initial level it pays at least ${amount(principal * (1 + digital.amount))}`
+  if (digital !== undefined) {
+    const daily = digital.barrier.observation === 'daily-close'
+    labels['digital-return'] = `At or above ${percent(digital.barrier.level)} of the initial level it pays at least ${amount(principal * (1 + digital.amount))}${daily ? ' if no close went below it' : ''}`
+    // The dashed path takes every daily barrier as reached, so with a daily downside barrier its label already says what that path pays.
+    if (daily && labels.breach === undefined) labels.breach = `If a close fell below ${percent(digital.barrier.level)}, the digital return is lost`
+  }
   if (minimumReturn !== undefined) labels['minimum-return'] = `Never below ${amount(principal * (1 + minimumReturn))}`
   // The line at the end of the term adds the last review's coupon at and above the coupon barrier, so the pieces that repay principal or
   // state a fixed amount say so: a cap of 1,300 is drawn at 1,350 with a coupon of 50.

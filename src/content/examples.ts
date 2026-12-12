@@ -31,6 +31,12 @@ const worstOfFunds = (...names: string[]): Underlier => ({
   components: names.map((name) => ({ asset: { kind: 'fund' as const, name } })),
   determination: { initial: { kind: 'given', levels: names.map((asset) => ({ asset, level: 100 })) }, final: { kind: 'final-date' }, basketReturn: { kind: 'worst-of' } },
 })
+// An equally weighted basket of synthetic stocks, each starting at 100, with its final level on the final date.
+const weightedBasket = (names: string[]): Underlier => ({
+  kind: 'basket',
+  components: names.map((name) => ({ asset: { kind: 'equity' as const, name }, weight: 1 / names.length })),
+  determination: { initial: { kind: 'given', levels: names.map((asset) => ({ asset, level: 100 })) }, final: { kind: 'final-date' }, basketReturn: { kind: 'weighted' } },
+})
 // An equally weighted basket of synthetic stocks, each starting at 100, whose final level is the average of several observed levels.
 const averagedBasket = (names: string[], observationCount: number): Underlier => ({
   kind: 'basket',
@@ -75,6 +81,16 @@ export const sampleGroups: SampleGroup[] = [
         name: 'Capped barrier note',
         source: { title: 'Citigroup Global Markets barrier securities on the S&P 500, due 2027', url: 'https://www.sec.gov/Archives/edgar/data/200245/000191870426029728/form424b2.htm', note: 'The cap was set at pricing at 11.25% or more; this takes 11.25%.' },
         product: product(12, { participations: [{ direction: 'downside', barrier: { level: 0.8, observation: 'final' }, rate: 1 }, { direction: 'upside', rate: 1, cap: 0.1125 }] }),
+      },
+      // The filing's knock-out is a basket closing level more than 25.57% below the start on any day, which takes away a contingent minimum
+      // return of 0%: a downside barrier at 74.43% observed on every close of the weighted basket.
+      {
+        slug: 'capped-basket-note-with-a-daily-barrier',
+        name: 'Capped basket note with a daily barrier',
+        source: { title: 'JPMorgan capped daily observation knock-out notes on an equally weighted basket of 12 stocks, due 2012', url: 'https://www.sec.gov/Archives/edgar/data/19617/000089109211002007/e42858fwp.pdf', note: 'A preliminary term sheet: the maximum return was to be set at pricing at 20% or more, and the contingent minimum return at 0% or more; this takes 20% and 0%, as the filing’s table does. Its term, from pricing to the observation date in April 2012, is taken as 12 months. The basket level’s lowest close is set in the scenario.' },
+        product: product(12, { participations: [{ direction: 'downside', rate: 1, barrier: { level: 0.7443, observation: 'daily-close' } }, { direction: 'upside', rate: 1, cap: 0.2 }] }, {
+          underlier: weightedBasket(['Stock A', 'Stock B', 'Stock C', 'Stock D', 'Stock E', 'Stock F', 'Stock G', 'Stock H', 'Stock I', 'Stock J', 'Stock K', 'Stock L']),
+        }),
       },
       // The buffer rate is the initial level divided by the buffer level, which reaches a 100% loss when the underlier falls to zero.
       {
@@ -156,6 +172,14 @@ export const sampleGroups: SampleGroup[] = [
         name: 'Worst-of fund digital note with leverage above the digital return',
         source: { title: 'BofA Finance digital return plus notes on the least performing of the SPDR Gold Shares and the iShares Silver Trust, due 2031', url: 'https://www.sec.gov/Archives/edgar/data/1682472/000191870426018506/form424b2.htm', note: 'The filing’s underliers are a gold fund and a silver fund. Its formulas are printed as images; the sample follows its conditions, its cover wording and its table, which agree. The 60 months run from pricing to valuation.' },
         product: product(60, { participations: [{ direction: 'downside', rate: 1, barrier: { level: 0.8, observation: 'final' } }, { direction: 'upside', rate: 1.5, measuredFrom: 'digital-return' }], digitalReturn: { amount: 0.965, barrier: { level: 1, observation: 'final' } } }, { underlier: worstOfFunds('Fund A', 'Fund B') }),
+      },
+      // The filing loses the digital return if any index closes below 70% of its initial level on any day, and bears the worst return if any
+      // closes below 60% and one ends below its initial level: both barriers are observed on every close, and there is no upside participation.
+      {
+        slug: 'worst-of-daily-digital-barrier-note',
+        name: 'Worst-of daily digital barrier note',
+        source: { title: 'JPMorgan digital barrier notes on the least performing of the S&P 500, the Russell 2000 and the EURO STOXX 50, due 2026', url: 'https://www.sec.gov/Archives/edgar/data/19617/000121390025033399/ea0238775-01_424b2.htm', note: 'The 15 months run from pricing to the observation date. The basket level’s lowest close, the worst index’s lowest close, is set in the scenario.' },
+        product: product(15, { participations: [{ direction: 'downside', rate: 1, barrier: { level: 0.6, observation: 'daily-close' } }], digitalReturn: { amount: 0.1625, barrier: { level: 0.7, observation: 'daily-close' } } }, { underlier: worstOf('Index A', 'Index B', 'Index C') }),
       },
       // The filing pays the digital return and nothing more on a rise, so there is no upside participation.
       {

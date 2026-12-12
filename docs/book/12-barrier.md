@@ -164,6 +164,34 @@ With a 2% rebate, the third and fourth examples pay 1,020, the fifth pays 920
 not cancel or override each other: each is read on its own and the terms are
 added.
 
+A downside barrier can also be observed on every close of a basket. The lowest
+close is then a basket level, from the starting level of 100. On a worst-of
+basket it is the worst asset's lowest close: whether any asset closed below its
+own barrier is the same test as whether the lowest of their lowest closes did,
+which is why one number is still enough. On a weighted basket it is the lowest
+of the basket's weighted closing levels. A public note on an equally weighted
+basket of 12 stocks has a knock-out event "if, on any day during the Monitoring
+Period, the Basket Closing Level is less than the Starting Basket Level by more
+than the Knock-Out Buffer Amount" of 25.57%, and a knock-out takes away its
+principal repayment on a fall ([SEC
+FWP](https://www.sec.gov/Archives/edgar/data/19617/000089109211002007/e42858fwp.pdf)).
+In this reference's terms that is a downside barrier at 74.43% observed on every
+close of the weighted basket, beside 100% of a rise capped at 20%:
+
+```text
+Basket   Lowest   Barrier   Payment
+level    close    reached?
+115      95       no        1,150
+95       80       no        1,000
+95       74.42    yes         950
+74.43    74.43    no        1,000
+74.43    74.42    yes         744.30
+50       50       yes         500
+```
+
+A best-of basket takes no daily barrier: its lowest level is not the lowest of
+any one asset's closes, and no public note was found with one.
+
 Assumptions and limits of this version:
 
 - Only closing levels count. Intraday levels, and monitoring on other schedules
@@ -172,7 +200,9 @@ Assumptions and limits of this version:
   the product. A close cannot be below the lowest of the initial level and the
   levels the final level is read from, or above the highest of them.
 - A daily barrier is available on a single underlier with a fixed initial level.
-  It is not combined with lookback or a basket. Nor is a daily downside barrier
+  A daily downside barrier is also available on a worst-of or a weighted basket;
+  a daily upside barrier is not available on any basket. Neither is combined with
+  lookback, and neither is available on a best-of basket. Nor is a daily downside barrier
   combined with the absolute return on a fall, which the public trigger note
   reads on the final date. Absolute return in both directions is a separate
   payoff that carries its own daily barriers, described in the
@@ -268,3 +298,7 @@ reads the worst of three indices over 42 months, with 141.5% of a rise and no ca
 Each index starts at 100. If the worst ends at 110, the note pays 1,141.50, whatever the other two did. If the worst
 ends at 85 it pays 1,000; at 70 it reaches the barrier, and the whole 30% fall counts: the payment is 700. On the final
 date, the worst index below 80% is the same test as any one index below 80% of its own initial level.
+
+The [Capped basket note with a daily barrier](https://sthotakura.github.io/spire/?example=capped-basket-note-with-a-daily-barrier)
+is the knock-out note above, on twelve synthetic stocks over 12 months. Its lowest close is a basket level, set in the
+scenario: with the basket ending at 95, a lowest close of 80 pays 1,000 and one of 74.42 pays 950.

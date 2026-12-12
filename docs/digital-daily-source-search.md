@@ -52,5 +52,5 @@ Both are on the least performing of the S&P 500, the Russell 2000 and the EURO S
 
 ## Open
 
-- Agree the source, and the worst-of scope, before writing the proposal and a PLAN entry.
+- Agree the source, and the worst-of scope. *Proposal written on 12 December 2026* in [digital-return.md](digital-return.md), under Proposal: a digital barrier observed on every close; the 2025 filing was re-read there and its table agrees with the mapping above.
 - The filings are not yet saved under `docs/sources/`. The SEC refused a plain download, so they need to be fetched another way. As with the other sources, the app and the book link the public SEC URLs, never the repository's copies.

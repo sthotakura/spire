@@ -231,3 +231,42 @@ describe('a call amount stated to two decimal places', () => {
     expect(redemptionSteps(note, outcome).find(({ title }) => title === 'Redemption')?.how).toContain('1 + 23.72%')
   })
 })
+
+// Synthetic: a digital barrier observed on every close, after the JPMorgan Digital Barrier Notes (docs/digital-return.md). The
+// scenario's lowest close decides the digital return, and a downside barrier on the final date still reads the final level.
+describe('a digital barrier observed on every close', () => {
+  const daily: SingleProduct = { ...downsideOnly, payoff: { participations: [{ direction: 'downside', rate: 1 }], digitalReturn: { amount: 0.1625, barrier: { level: 0.7, observation: 'daily-close' } } } }
+  const withFinalBarrier: SingleProduct = { ...daily, payoff: { ...daily.payoff, participations: [{ direction: 'downside', rate: 1, barrier: { level: 0.6, observation: 'final' } }] } }
+  const atClose = (product: SingleProduct, final: number, lowestClose: number) => paymentBreakdown(product, { initial: 100, final, lowestClose })
+  const stepsAt = (product: SingleProduct, final: number, lowestClose: number) => calculationSteps(product, atClose(product, final, lowestClose), [final], [])
+
+  it('says so in the summary', () => {
+    expect(sentence(daily)).toContain('with a digital return of 16.25%, paid as a minimum at or above 70% of the initial level on every close.')
+  })
+
+  it('tests the lowest close in the payment rule and says in words that one close below loses it', () => {
+    const lines = paymentFormula(daily).map(({ segments }) => segments.map(({ text }) => text).join(''))
+    expect(lines).toContain('floored at Principal × (1 + Digital) when Lowest close ≥ Digital barrier × Initial level')
+    expect(paymentInWords(daily)).toContain('If Synthetic Index never closes below 70% of its initial level, the payment is at least 1,162.5, principal plus a fixed 16.25%, whatever the final level.')
+  })
+
+  it('reads the lowest close in the calculation', () => {
+    expect(stepsAt(daily, 90, 75).find(({ title }) => title === 'Digital return')?.how).toBe('70% × 100 = 70 · lowest close 75 is at or above it, so the payment is at least 1,162.5')
+    expect(stepsAt(daily, 90, 65).find(({ title }) => title === 'Digital return')?.how).toBe('70% × 100 = 70 · lowest close 65 is below it, so the digital return is not paid')
+  })
+
+  it('keeps the final level for a downside barrier observed on the final date beside it', () => {
+    expect(stepsAt(withFinalBarrier, 90, 55).find(({ title }) => title === 'Downside barrier')?.how).toContain('final level 90 is not below it')
+    expect(explainOutcome(withFinalBarrier, atClose(withFinalBarrier, 90, 55))).toBe('The underlier fell 10%. It ended at or above the 60 downside barrier, so downside participation does not apply and principal is unchanged. The lowest close, 55, was below the 70 digital barrier, so the 16.25% digital return is not paid, whatever the final level. The contractual payment is 1,000, the same as principal.')
+  })
+
+  it('explains a lowest close that keeps the barrier', () => {
+    expect(explainOutcome(daily, atClose(daily, 90, 70))).toContain('No close was below the 70 digital barrier (the lowest was 70), so the payment is at least 1,162.5, principal plus the 16.25% digital return.')
+  })
+
+  it('labels the chart for the dashed path, which loses the digital return', () => {
+    const labels = payoffLabels(daily)
+    expect(labels['digital-return']).toBe('At or above 70% of the initial level it pays at least 1,162.5 if no close went below it')
+    expect(labels.breach).toBe('If a close fell below 70%, the digital return is lost')
+  })
+})

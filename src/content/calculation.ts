@@ -1,4 +1,4 @@
-import { annualisedReturn, barrierLevelAt, deliveryFrom, downsideOf, type BarrierAbsoluteReturn, finalLevelFrom, type TieredRange, initialLevelFrom, upsideOf, type BasketBreakdown, type ParticipationDirection, type PaymentBreakdown, type Product, type SingleProduct } from '../domain/note'
+import { annualisedReturn, barrierLevelAt, type Barrier, deliveryFrom, downsideOf, type BarrierAbsoluteReturn, finalLevelFrom, type TieredRange, initialLevelFrom, upsideOf, type BasketBreakdown, type ParticipationDirection, type PaymentBreakdown, type Product, type SingleProduct } from '../domain/note'
 import type { ConceptId } from './concepts'
 import { deliveryStep } from './settlement'
 
@@ -49,7 +49,7 @@ function participationStep(note: Product, breakdown: PaymentBreakdown, direction
   // The buffer and the barrier belong to downside participation, so only its step gives them as the reason.
   const reason = knockedOut ? 'the upside barrier is reached, so participation ends'
     : buffer !== undefined && breakdown.underlierReturn < 0 ? 'the buffer absorbs the whole fall'
-    : direction === 'downside' && breakdown.barrierReached === false && breakdown.underlierReturn < 0 ? `the ${breakdown.lowestClose !== undefined ? 'lowest close' : note.underlier.kind === 'basket' ? 'basket level' : 'final level'} is not below the downside barrier`
+    : direction === 'downside' && breakdown.barrierReached === false && breakdown.underlierReturn < 0 ? `the ${downsideOf(note)?.barrier?.observation === 'daily-close' ? 'lowest close' : note.underlier.kind === 'basket' ? 'basket level' : 'final level'} is not below the downside barrier`
       : `applies only when the return is ${direction === 'upside' ? 'positive' : 'negative'}`
   return contribution === 0
     ? { title, how: `${how} · ${reason}`, value: '0%', muted: true, concept: direction }
@@ -77,9 +77,11 @@ function absoluteReturnStep(rate: number, breakdown: PaymentBreakdown, withBarri
 }
 
 // Whether the final level, or for a barrier observed daily the lowest close, is below the barrier. Only then does downside participation apply, to the whole fall.
-function barrierStep(level: number, breakdown: PaymentBreakdown, finalName: string, finalLevel: number): Omit<CalculationStep, 'n'> {
+function barrierStep(barrier: Barrier, breakdown: PaymentBreakdown, finalName: string, finalLevel: number): Omit<CalculationStep, 'n'> {
+  const { level } = barrier
   const barrierLevel = breakdown.barrierLevel ?? 0
-  const [observedName, observedLevel] = breakdown.lowestClose === undefined ? [finalName, finalLevel] : ['lowest close', breakdown.lowestClose]
+  // A digital barrier observed daily also reports the lowest close, so the barrier's own observation decides which level it read.
+  const [observedName, observedLevel] = barrier.observation === 'daily-close' ? ['lowest close', breakdown.lowestClose ?? 0] : [finalName, finalLevel]
   const how = `${formatPercent(level)} × ${formatAmount(breakdown.initialLevel)} · ${observedName} ${formatAmount(observedLevel)} is ${breakdown.barrierReached ? 'below it, so downside participation applies' : 'not below it, so a fall does not reduce principal'}`
   return { title: 'Downside barrier', how, value: formatAmount(barrierLevel), muted: !breakdown.barrierReached, concept: 'barrier' }
 }
@@ -243,7 +245,7 @@ export function calculationSteps(note: Product, breakdown: PaymentBreakdown, obs
   if (bothWays !== undefined) steps.push(...barrierAbsoluteSteps(bothWays, b, finalLevelFrom(note.underlier.determination.final, observedLevels)))
   if (buffer !== undefined) steps.push(bufferStep(buffer, b))
   if (barrier !== undefined) {
-    steps.push(basket ? barrierStep(barrier.level, b, 'basket level', basket.levels.final) : barrierStep(barrier.level, b, 'final level', finalLevelFrom(note.underlier.determination.final, observedLevels)))
+    steps.push(basket ? barrierStep(barrier, b, 'basket level', basket.levels.final) : barrierStep(barrier, b, 'final level', finalLevelFrom(note.underlier.determination.final, observedLevels)))
   }
   // Absolute return comes after the buffer or barrier that decides whether it pays.
   if (absoluteReturn !== undefined) steps.push(absoluteReturnStep(absoluteReturn.rate, b, barrier !== undefined))
@@ -270,7 +272,12 @@ export function calculationSteps(note: Product, breakdown: PaymentBreakdown, obs
       : { title: 'Minimum return', how: 'Not added. A deposit repays principal in full, so the payment is never below it', value: 'Not added', muted: true, concept: 'minimum-return' })
   } else {
     // The digital return is a floor of its own, so the protection step states only the protection's.
-    if (digital !== undefined) steps.push(basket ? digitalReturnStep(digital.barrier.level, b, 'basket level', basket.levels.final) : digitalReturnStep(digital.barrier.level, b, 'final level', finalLevelFrom(note.underlier.determination.final, observedLevels)))
+    // Observed on every close it reads the lowest close in place of the final level.
+    if (digital !== undefined) {
+      const [seenName, seenLevel] = digital.barrier.observation === 'daily-close' ? ['lowest close', b.lowestClose ?? 0]
+        : basket ? ['basket level', basket.levels.final] : ['final level', finalLevelFrom(note.underlier.determination.final, observedLevels)]
+      steps.push(digitalReturnStep(digital.barrier.level, b, seenName, seenLevel))
+    }
     const protectionFloor = principal * (principalProtection ?? 0)
     steps.push(withProtection
       ? { title: 'Protection floor', how: `${formatPercent(principalProtection)} × ${formatAmount(principal)} · ${protectionFloor > b.unflooredPayment ? 'applies here' : 'not binding here'}`, value: formatAmount(protectionFloor), muted: !(protectionFloor > b.unflooredPayment), concept: 'protection' }

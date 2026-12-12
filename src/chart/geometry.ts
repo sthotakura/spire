@@ -207,7 +207,8 @@ export function reachedPayment(product: Product, levels: DeterminedLevels): numb
   }
   // Each barrier observed daily is taken as reached. With one on each side the two sides differ from the line over different final
   // levels, below the initial level and above it, so one dashed line shows both.
-  const downsideDaily = downsideOf(product)?.barrier?.observation === 'daily-close'
+  // A digital barrier observed daily reads the lowest close too, so the dashed path loses the digital return as well.
+  const downsideDaily = downsideOf(product)?.barrier?.observation === 'daily-close' || product.payoff.digitalReturn?.barrier.observation === 'daily-close'
   const upsideBarrier = upsideOf(product)?.barrier
   const upsideDaily = upsideBarrier?.observation === 'daily-close'
   if (!downsideDaily && !upsideDaily) return undefined

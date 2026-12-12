@@ -79,7 +79,7 @@ const hints = {
   buffer: 'The fall the holder does not bear, as a percentage of the initial level. A fall within it leaves principal unchanged, unless absolute return pays it as a gain. A larger fall reduces principal by the amount beyond it, at the downside participation rate.',
   barrier: 'A level of the underlier below the initial level, as a percentage of it. A knock-in barrier: once the level is below it, downside participation switches on and applies to the whole fall; otherwise a fall leaves principal unchanged, unless absolute return pays it as a gain. Observed on the final date, it reads the final level. Observed daily, it reads every closing level from pricing to the final date, so one close below it is enough, even if the underlier later recovers.',
   'upside-barrier': 'A level of the underlier above the initial level, as a percentage of it. A knock-out barrier: while the level stays at or below it, upside participation applies as usual; once it goes above it, upside participation ends and the rebate, if there is one, is paid instead. Observed on the final date, it reads the final level. Observed daily, it reads every closing level from pricing to the final date, so one close above it is enough, even if the underlier later falls back.',
-  'lowest-close': 'A hypothetical lowest closing level of the underlier from pricing to the final date, for this scenario. A daily downside barrier is reached if it is below the barrier. It cannot be above the initial level or any level observed on the final date or the averaging dates. Changing it does not change the product’s terms.',
+  'lowest-close': 'A hypothetical lowest closing level of the underlier from pricing to the final date, for this scenario. A daily downside barrier is reached if it is below the barrier, and a daily digital barrier is met while it is at or above the barrier. On a basket it is a basket level: on a worst-of basket the worst asset’s lowest close, on a weighted basket the lowest weighted close. It cannot be above the initial level or any level observed on the final date or the averaging dates. Changing it does not change the product’s terms.',
   'highest-close': 'A hypothetical highest closing level of the underlier from pricing to the final date, for this scenario. A daily upside barrier is reached if it is above the barrier. It cannot be below the initial level or any level observed on the final date or the averaging dates. Changing it does not change the product’s terms.',
   'tiered-range': 'Pays a fixed return on principal that depends on which of several nested ranges the final level is in. The narrowest range that holds the final level pays its return, and outside every range the payment is principal. Each range is listed narrowest first, as a percentage of the initial level, and a level on either bound is inside it. Each range must contain the one before it and pay less. Principal is repaid in full in every case.',
   'absolute-both': 'Pays a share of the absolute value of the underlier’s return, a rise or a fall alike, so a 10% fall pays like a 10% rise, until either barrier is reached. Once one is, the absolute return ends on both sides and the conditional return, if there is one, is paid instead, whatever the final level. The payment never falls below principal.',
@@ -443,25 +443,30 @@ const lowestCloseInput = ref<number>()
 const highestCloseInput = ref<number>()
 const dailyDownside = computed(() => barrierSelected.value && barrierObservation.value === 'daily-close')
 const dailyUpside = computed(() => upsideBarrierSelected.value && upsideBarrierObservation.value === 'daily-close')
-// The lowest close is read by a daily downside barrier or a daily lower barrier, the highest by a daily upside or upper barrier.
-const lowestCloseWanted = computed(() => dailyDownside.value || (bothWaysSelected.value && lowerObservation.value === 'daily-close'))
+const dailyDigital = computed(() => digitalSelected.value && digitalObservation.value === 'daily-close')
+// The lowest close is read by a daily downside, lower or digital barrier, the highest by a daily upside or upper barrier.
+const lowestCloseWanted = computed(() => dailyDownside.value || dailyDigital.value || (bothWaysSelected.value && lowerObservation.value === 'daily-close'))
 const highestCloseWanted = computed(() => dailyUpside.value || (bothWaysSelected.value && upperObservation.value === 'daily-close'))
 const dailySelected = computed(() => lowestCloseWanted.value || highestCloseWanted.value)
 // Why a barrier cannot be observed daily, or null when it can: the same rules productIssues enforces.
-const dailyBlockedReason = (direction: ParticipationDirection) => {
+// A barrier read on the lowest close, downside or digital, may be observed daily on a worst-of or a weighted basket too.
+const dailyBlockedReason = (barrier: ParticipationDirection | 'digital') => {
   if (scheduled.value) return autocalled.value ? 'Not with an autocall' : 'Not with an issuer call'
   // A contingent coupon reads levels the closes would have to agree with; a fixed coupon reads none.
   if (contingentCoupon.value) return 'Not with a contingent coupon'
-  if (lookingBack.value || isBasket.value) return 'Not with lookback or a basket'
-  if (direction === 'downside' && absoluteSelected.value) return 'Not with absolute return'
+  if (barrier === 'upside' && (lookingBack.value || isBasket.value)) return 'Not with lookback or a basket'
+  if (barrier !== 'upside' && (lookingBack.value || (isBasket.value && basketReturnKind.value === 'best-of'))) return 'Not with lookback or a best-of basket'
+  if (barrier === 'downside' && absoluteSelected.value) return 'Not with absolute return'
+  if (barrier === 'digital' && measuredFromDigital.value && selectedParticipation.upside) return 'Not with upside measured from the digital return'
   return null
 }
 const minimumSelected = ref(false)
 const minimumPercent = ref(firstFeatureValues.minimum)
-// A digital return: a fixed return on principal, paid as a floor at or above its barrier, which it owns. The barrier is read on the final date only.
+// A digital return: a fixed return on principal, paid as a floor at or above its barrier, which it owns. The barrier is read on the final date or on every close.
 const digitalSelected = ref(false)
 // Whether upside participation is measured from the digital return. It has no terms of its own, and needs a digital return.
 const measuredFromDigital = ref(false)
+const digitalObservation = ref<BarrierObservation>('final')
 const digitalPercent = ref(firstFeatureValues.digital)
 const digitalBarrierPercent = ref(firstFeatureValues.digitalBarrier)
 // Barrier absolute return: a payoff of its own with a lower and an upper barrier, each with its own level and observation, and an
@@ -681,6 +686,7 @@ const removeFeature = async (id: FeatureId) => {
   if (id === 'downside' || id === 'buffer' || id === 'barrier') absoluteSelected.value = false
   if (id === 'upside') { capSelected.value = false; upsideBarrierSelected.value = false; rebateSelected.value = false }
   if (id === 'upside' || id === 'digital') measuredFromDigital.value = false
+  if (id === 'digital') digitalObservation.value = 'final'
   if (id === 'upside-barrier') rebateSelected.value = false
   if (id === 'absolute-both') conditionalSelected.value = false
   // The barrier concept belongs to both barriers, so it stays selected while either remains.
@@ -789,7 +795,7 @@ const note = computed<Product>(() => ({
       conditionalReturn: conditionalSelected.value ? fractionFrom(conditionalPercent.value) : undefined,
     } : undefined,
     principalProtection: protectionSelected.value ? protectionPercent.value / 100 : undefined,
-    digitalReturn: digitalSelected.value ? { amount: fractionFrom(digitalPercent.value), barrier: { level: fractionFrom(digitalBarrierPercent.value), observation: 'final' } } : undefined,
+    digitalReturn: digitalSelected.value ? { amount: fractionFrom(digitalPercent.value), barrier: { level: fractionFrom(digitalBarrierPercent.value), observation: digitalObservation.value } } : undefined,
     minimumReturn: minimumSelected.value ? fractionFrom(minimumPercent.value) : undefined,
     tieredRange: tieredSelected.value ? { tiers: activeTiers.value.value.map(({ lowerPercent, upperPercent, amountPercent }) => ({ lowerBound: fractionFrom(lowerPercent), upperBound: fractionFrom(upperPercent), amount: fractionFrom(amountPercent) })) } : undefined,
   },
@@ -886,7 +892,8 @@ const isLowest = (level: number) => Number.isFinite(determinedInitialLevel.value
 const finalLevel = computed(() => !payoffValid.value ? Number.NaN : basketMeasure.value ? basketMeasure.value.levels.final : finalLevelFrom(determination.value.final, observations.value))
 // The closes a barrier observed daily reads. A close is a level on a date in the period, so none can be beyond the initial level
 // or any level observed on the final or averaging dates; the reader's level is moved in to stay within them.
-const lowestClose = computed(() => lowestCloseWanted.value && initialValid.value ? Math.min(Number.isFinite(lowestCloseInput.value) ? Math.max(0, lowestCloseInput.value as number) : Infinity, determinedInitialLevel.value, ...observations.value) : undefined)
+// A basket's lowest close is a basket level, so it stays within the starting level and the basket's final level.
+const lowestClose = computed(() => lowestCloseWanted.value && initialValid.value ? Math.min(Number.isFinite(lowestCloseInput.value) ? Math.max(0, lowestCloseInput.value as number) : Infinity, determinedInitialLevel.value, ...(isBasket.value ? [finalLevel.value] : observations.value)) : undefined)
 const highestClose = computed(() => highestCloseWanted.value && initialValid.value ? Math.max(Number.isFinite(highestCloseInput.value) ? highestCloseInput.value as number : -Infinity, determinedInitialLevel.value, ...observations.value) : undefined)
 // The levels the scenario gives the payment: the determined initial and final levels, and the closes a daily barrier reads. The
 // breakdown, the payment at the end of the term and the redemption outcome all read these, so they cannot disagree.
@@ -1090,7 +1097,7 @@ const payoffDescription = computed(() => {
     ? `${absoluteSelected.value ? `rises with falls ${barrierSelected.value ? 'that end at or above the downside barrier, then drops by the whole fall below it' : 'within the buffer, then drops at the buffer level'} and falls` : bufferSelected.value ? `stays at principal for falls within the buffer, then falls` : barrierSelected.value ? 'stays at principal for falls that end at or above the barrier, then drops by the whole fall below it and falls' : 'falls'} with negative underlier returns${protectionSelected.value ? ' until the protection floor applies' : ', but not below zero'}`
     : 'stays at principal for negative underlier returns'
   const rise = selectedParticipation.upside ? `rises with ${measuredFromDigital.value && digitalSelected.value ? 'underlier returns above the digital return' : 'positive underlier returns'}${capSelected.value ? ' until the cap applies' : upsideBarrierSelected.value ? `, until the upside barrier is reached, then drops to ${rebateSelected.value ? 'principal plus the rebate' : 'principal'}` : ''}` :'stays at principal for flat or positive underlier returns'
-  const digitalText = digitalSelected.value ? ` At or above ${formatPercent(digitalBarrierPercent.value / 100)} of the ${lookingBack.value ? 'lookback' : 'initial'} level it pays at least ${formatAmount(principal.value * (1 + digitalPercent.value / 100))}, principal plus the digital return, so the payment jumps there.` : ''
+  const digitalText = digitalSelected.value ? ` At or above ${formatPercent(digitalBarrierPercent.value / 100)} of the ${lookingBack.value ? 'lookback' : 'initial'} level it pays at least ${formatAmount(principal.value * (1 + digitalPercent.value / 100))}, principal plus the digital return, so the payment jumps there${dailyDigital.value ? ', unless a close went below it' : ''}.` : ''
   return `Contractual maturity payment ${fall}. It ${rise}.${digitalText}${minimumSelected.value ? ' It never falls below principal plus the minimum return.' : ''}${dailySelected.value ? ' A dashed line shows the payment if the barrier had been reached on an earlier close.' : ''}`
 })
 
@@ -1788,6 +1795,7 @@ function loadProduct(product: Product) {
   absoluteSelected.value = downside?.absoluteReturn !== undefined
   absolutePercent.value = downside?.absoluteReturn ? percent(downside.absoluteReturn.rate) : firstFeatureValues.absoluteReturn
   measuredFromDigital.value = upside?.measuredFrom === 'digital-return'
+  digitalObservation.value = payoff.digitalReturn?.barrier.observation ?? 'final'
   capSelected.value = upside?.cap !== undefined
   capPercent.value = upside?.cap !== undefined ? percent(upside.cap) : firstFeatureValues.cap
   upsideBarrierSelected.value = upside?.barrier !== undefined
@@ -2265,7 +2273,7 @@ const chooseSample = (event: Event) => {
                         <li v-if="digitalSelected" :class="['node', { sel: highlighted('measured-from') }]" :style="conceptStyle('measured-from')">
                           <div class="nrow" @click="select('measured-from')" @focusin="focusRow('measured-from')">
                             <span class="nlabel">Measured from<HintToggle id="measured-from" about="what a rise is measured from" :text="hints['measured-from']" :active="activeHint === 'measured-from'" @toggle="toggleHint('measured-from')" /></span>
-                            <span class="ctrl pick"><select id="measured-from" v-model="measuredFromDigital" aria-label="Upside participation is measured from"><option :value="false">Initial level</option><option :value="true">Digital return level ({{ formatPercent(1 + digitalPercent / 100) }})</option></select></span>
+                            <span class="ctrl pick"><select id="measured-from" v-model="measuredFromDigital" aria-label="Upside participation is measured from"><option :value="false">Initial level</option><option :value="true" :disabled="dailyDigital">Digital return level ({{ formatPercent(1 + digitalPercent / 100) }}){{ dailyDigital ? ' (not with a daily digital barrier)' : '' }}</option></select></span>
                           </div>
                         </li>
                         <li v-if="capSelected" :class="['node', { sel: highlighted('cap') }]" :style="conceptStyle('cap')">
@@ -2366,7 +2374,7 @@ const chooseSample = (event: Event) => {
                           <div class="nrow" @click="select('digital-barrier')" @focusin="focusRow('digital-barrier')">
                             <span class="nlabel">Digital barrier<HintToggle id="digital-barrier" about="digital barrier" :text="hints['digital-barrier']" :active="activeHint === 'digital-barrier'" @toggle="toggleHint('digital-barrier')" /></span>
                             <span class="ctrl"><NumberInput id="rate-digital-barrier" v-model="digitalBarrierPercent" class="num rate" :aria-label="`Digital barrier: level (% of the ${lookingBack ? 'lookback' : 'initial'} level)`" /><span class="unit">%</span></span>
-                            <span class="ctrl block"><label for="digital-barrier-observation">Observed</label><select id="digital-barrier-observation" :value="'final'"><option value="final">Final date</option><option value="daily-close" disabled>Daily close (final date only)</option></select></span>
+                            <span class="ctrl block"><label for="digital-barrier-observation">Observed</label><select id="digital-barrier-observation" v-model="digitalObservation"><option value="final">Final date</option><option value="daily-close" :disabled="dailyBlockedReason('digital') !== null">Daily close{{ dailyBlockedReason('digital') ? ` (${dailyBlockedReason('digital')!.toLowerCase()})` : '' }}</option></select></span>
                           </div>
                         </li>
                       </ul>
