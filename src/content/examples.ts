@@ -382,6 +382,24 @@ export const sampleGroups: SampleGroup[] = [
     ],
   },
   {
+    label: 'Certificates',
+    samples: [
+      // The terms are this reference's own, not the filing's: the certificate is shown for its instrument form, a certificate per
+      // denomination whose exercise is automatic, so the holder does nothing to be paid. A 9.6% fixed coupon pays 8 a month on 1,000.
+      {
+        slug: 'worst-of-autocall-certificate',
+        name: 'Worst-of autocall certificate',
+        source: { title: 'Citigroup Global Markets Funding Luxembourg worst of fixed coupon autocall certificates linked to a basket of shares, 2024', url: 'https://ise-prodnr-eu-west-1-data-integration.s3-eu-west-1.amazonaws.com/202402/2561de08-dbc5-4b09-b1b1-90ddb7a4bd96.pdf', note: 'The pricing supplement is shown for the instrument form: certificates of USD 10,000 each, whose exercise is automatic. The terms here are synthetic, chosen independently of it: it pays 0.7083% a month, reviews its call every month at a level stepping down from 100%, counts a share that has reached its call level on an earlier review, and delivers shares of the worst performer below 69.28%.' },
+        product: product(24, { participations: [{ direction: 'downside', barrier: { level: 0.6, observation: 'final' }, rate: 1 }] }, {
+          wrapper: 'certificate',
+          redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { frequency: 'quarterly' }, trigger: 1, firstReviewMonth: 6, triggerStep: 0, callAmount: 0, callAmountBasis: 'flat', callOnFinalReview: false }] },
+          coupon: { schedule: { frequency: 'monthly' }, rate: 0.096 },
+          underlier: worstOfStocks('Synthetic Equity A', 'Synthetic Equity B'),
+        }),
+      },
+    ],
+  },
+  {
     label: 'Reverse convertibles',
     samples: [
       // A strike of 80% is a buffer of 20% at a rate of 1 ÷ 0.8, so the holder bears the fall below the strike, and from it is delivered 1,000 ÷ 80.

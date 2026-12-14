@@ -42,7 +42,9 @@ remain working research and design records. Reader-facing chapters belong in
 Draft means reader-facing text exists and is available in the book view; it
 does not mean editorial review is complete. Determination and deposits have
 their own chapters because each needs an explanation beyond the overview of
-underliers and wrappers. The Coupons chapter covers when a coupon is paid and its rate, the fixed,
+underliers and wrappers. The Wrapper chapter covers the note, the certificate and the
+deposit; a certificate is paid by the same rules as a note, and its worked
+example is a worst-of autocall certificate. The Coupons chapter covers when a coupon is paid and its rate, the fixed,
 contingent, floating and range accrual coupons, and how a return a year reads payments on
 several dates.
 

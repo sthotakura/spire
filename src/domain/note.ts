@@ -753,11 +753,14 @@ export interface Coupon {
   accrual?: RangeAccrual
 }
 
+// See docs/certificate.md.
 /**
- * The legal form. A note is a debt security of its issuer. A deposit is held by a bank and repaid in full at the end of its
- * term, so it cannot pay less than principal: it has no downside participation and no principal protection term.
+ * The legal form. A note is a debt security of its issuer. A certificate is also a debt security of its issuer, the instrument form
+ * common in European markets, and here has a denomination: the principal amount. Its terms pay exactly as a note's would, so the two
+ * differ in form, not in what they pay. A deposit is held by a bank and repaid in full at the end of its term, so it cannot pay less
+ * than principal: it has no downside participation and no principal protection term.
  */
-export type Wrapper = 'note' | 'deposit'
+export type Wrapper = 'note' | 'certificate' | 'deposit'
 
 // See docs/settlement.md.
 /**

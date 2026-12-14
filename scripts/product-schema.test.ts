@@ -106,7 +106,7 @@ describe('product schema', () => {
     it.each([
       ['a key it does not define', { ...clone(startingProduct), extra: 1 }],
       ['a misspelled key inside a feature', clone(withPayoff({ participations: [{ direction: 'upside', rate: 1, caps: 0.2 } as unknown as UpsideParticipation] }))],
-      ['a wrapper it does not know', { ...clone(startingProduct), wrapper: 'certificate' }],
+      ['a wrapper it does not know', { ...clone(startingProduct), wrapper: 'warrant' }],
       ['an observation it does not know', clone(downside({ barrier: { level: 0.7, observation: 'daily' as never } }))],
       ['an underlier kind it does not know', { ...clone(startingProduct), underlier: { kind: 'worst-of' } }],
       ['a missing required key', (({ term: _term, ...rest }) => rest)(clone(startingProduct))],
@@ -155,6 +155,8 @@ describe('product schema', () => {
       ['a deposit with principal protection', withPayoff({ participations: [], principalProtection: 1 }, { wrapper: 'deposit' }), false],
       ['a deposit with upside participation', withPayoff({ participations: [{ direction: 'upside', rate: 1 }] }, { wrapper: 'deposit' }), true],
       ['a note with a minimum return', withPayoff({ participations: [], minimumReturn: 0.05 }), false],
+      ['a certificate with a minimum return', withPayoff({ participations: [], minimumReturn: 0.05 }, { wrapper: 'certificate' }), false],
+      ['a certificate with downside participation and principal protection', withPayoff({ participations: [{ direction: 'downside', rate: 1 }], principalProtection: 0.9 }, { wrapper: 'certificate' }), true],
       ...[[0, false], [0.01, true], [2, true], [2.01, false]].map(([value, ok]): [string, Product, boolean] => [`autocall trigger ${value}`, callable({ trigger: value as number }), ok as boolean]),
       ...[[0, false], [1, true], [1.5, false]].map(([value, ok]): [string, Product, boolean] => [`autocall first review month ${value}`, callable({ firstReviewMonth: value as number }), ok as boolean]),
       ['issuer call call amount -0.01', issuerCallable({ callAmount: -0.01 }), false], ['issuer call call amount 0', issuerCallable({ callAmount: 0 }), true],

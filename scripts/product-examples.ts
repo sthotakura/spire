@@ -105,6 +105,16 @@ export const productExamples: ReadonlyArray<readonly [string, Product]> = [
     }),
   ],
   ['a digital return whose barrier is the initial level itself, beside participation both ways', note({ participations: [{ direction: 'downside', rate: 1 }, { direction: 'upside', rate: 1 }], digitalReturn: { amount: 0.15, barrier: { level: 1, observation: 'final' } } })],
+  [
+    'a certificate of 1,000 on the worst of two stocks: a fixed coupon of 9.6% a year paid monthly, a quarterly autocall from month 6 at 100%, and a 60% downside barrier on the final date',
+    note({ participations: [{ direction: 'downside', barrier: { level: 0.6, observation: 'final' }, rate: 1 }] }, {
+      wrapper: 'certificate',
+      term: { months: 24 },
+      redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { frequency: 'quarterly' }, trigger: 1, firstReviewMonth: 6, triggerStep: 0, callAmount: 0, callAmountBasis: 'flat', callOnFinalReview: false }] },
+      coupon: { schedule: { frequency: 'monthly' }, rate: 0.096 },
+      underlier: stocks('Synthetic Equity A', 'Synthetic Equity B'),
+    }),
+  ],
   ['a deposit with upside participation and a minimum return', note({ participations: [{ direction: 'upside', rate: 1 }], minimumReturn: 0.05 }, { wrapper: 'deposit' })],
   [
     'lookback on the initial level and averaging on the final level',

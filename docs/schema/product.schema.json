@@ -1119,6 +1119,86 @@
       }
     },
     {
+      "wrapper": "certificate",
+      "principalAmount": 1000,
+      "term": {
+        "months": 24
+      },
+      "redemption": {
+        "kind": "early-redemption",
+        "mechanisms": [
+          {
+            "kind": "autocall",
+            "schedule": {
+              "frequency": "quarterly"
+            },
+            "trigger": 1,
+            "firstReviewMonth": 6,
+            "triggerStep": 0,
+            "callAmount": 0,
+            "callAmountBasis": "flat",
+            "callOnFinalReview": false
+          }
+        ]
+      },
+      "underlier": {
+        "kind": "basket",
+        "components": [
+          {
+            "asset": {
+              "kind": "equity",
+              "name": "Synthetic Equity A"
+            }
+          },
+          {
+            "asset": {
+              "kind": "equity",
+              "name": "Synthetic Equity B"
+            }
+          }
+        ],
+        "determination": {
+          "initial": {
+            "kind": "given",
+            "levels": [
+              {
+                "asset": "Synthetic Equity A",
+                "level": 100
+              },
+              {
+                "asset": "Synthetic Equity B",
+                "level": 100
+              }
+            ]
+          },
+          "final": {
+            "kind": "final-date"
+          },
+          "basketReturn": {
+            "kind": "worst-of"
+          }
+        }
+      },
+      "payoff": {
+        "participations": [
+          {
+            "direction": "downside",
+            "barrier": {
+              "level": 0.6,
+              "observation": "final"
+            },
+            "rate": 1
+          }
+        ]
+      },
+      "coupon": {
+        "schedule": {
+          "frequency": "monthly"
+        },
+        "rate": 0.096
+      }
+    },
+    {
       "wrapper": "deposit",
       "principalAmount": 1000,
       "term": {
@@ -2501,9 +2581,10 @@
       "type": "string",
       "enum": [
         "note",
+        "certificate",
         "deposit"
       ],
-      "description": "The legal form. A note is a debt security of its issuer. A deposit is held by a bank and repaid in full at the end of its term, so it cannot pay less than principal: it has no downside participation and no principal protection term."
+      "description": "The legal form. A note is a debt security of its issuer. A certificate is also a debt security of its issuer, the instrument form common in European markets, and here has a denomination: the principal amount. Its terms pay exactly as a note's would, so the two differ in form, not in what they pay. A deposit is held by a bank and repaid in full at the end of its term, so it cannot pay less than principal: it has no downside participation and no principal protection term."
     },
     "Term": {
       "type": "object",

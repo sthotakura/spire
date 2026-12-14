@@ -489,7 +489,7 @@ The book view has a search box above the contents (`/` focuses it, Esc clears it
 
 ## 39. Research the certificate
 
-The Wrapper dropdown lists Certificate and Warrant as two entries, both unavailable, in place of one "Certificate or warrant". Three public certificates were read: a Swiss capital protection certificate, a German express certificate and a German open-end certificate. With a denomination, a certificate is a debt security whose payment rules are the note's, so it gets no wrapper value of its own: Certificate stays unavailable, and the wrapper chapter explains the name under Note. The open-end certificate's differences (no fixed term, holder redemption, a ratio-based payment with no principal amount, a fee) each belong to another concept. The findings and open questions are in [docs/certificate.md](docs/certificate.md). The warrant is not researched yet, and is deferred.
+The Wrapper dropdown lists Certificate and Warrant as two entries, both unavailable, in place of one "Certificate or warrant". Three public certificates were read: a Swiss capital protection certificate, a German express certificate and a German open-end certificate. With a denomination, a certificate is a debt security whose payment rules are the note's, so it gets no wrapper value of its own: Certificate stays unavailable, and the wrapper chapter explains the name under Note. The open-end certificate's differences (no fixed term, holder redemption, a ratio-based payment with no principal amount, a fee) each belong to another concept. The findings and open questions are in [docs/certificate.md](docs/certificate.md). The warrant is not researched yet, and is deferred. *Superseded 14 December 2026:* Certificate is now a wrapper value of its own, with the note's rules (section 65).
 
 ## 40. Add a fixed coupon
 
@@ -752,6 +752,17 @@ Proposed, answered and built on 12 December 2026. A digital return paid only if 
 - **Samples.** Worst-of daily digital barrier note (2025 note) and Capped basket note with a daily barrier (2011 note); both tables are tests.
 - **Book.** Chapters 12, 14 and 16.
 - **Open:** the owner's review of the chart, and participation above the digital return after a breach, refused until a source shows what a breach leaves.
+
+## 65. Add a certificate wrapper
+
+Asked for and built on 14 December 2026. Certificate becomes a selectable, serializable wrapper whose terms pay exactly as a note's, so the wrapper names the instrument form and the terms decide the payment. This answers open question 1 in [docs/certificate.md](docs/certificate.md) and supersedes the proposal in section 39. The public reference for the form is Citigroup's Worst of Fixed Coupon Autocall Certificates (pricing supplement, February 2024): certificates of USD 10,000 with "Automatic Exercise applies".
+
+- **Model.** `Wrapper` is `"note" | "certificate" | "deposit"`. No rule reads a certificate apart from those that set a deposit apart, so every combination a note allows a certificate allows, and a minimum return is refused on both. Saved notes and deposits read as before.
+- **Schema.** The `Wrapper` description and enum changed and the schema was regenerated, with a certificate example. The boundary table checks a certificate with a minimum return.
+- **Interface.** Certificate is available in the Wrapper dropdown, and unavailable with a minimum return, as Note is. Copy that names the wrapper says "certificate". Names and the Swiss category treat a certificate as a note.
+- **Sample.** Worst-of autocall certificate, in a Certificates group, with synthetic terms chosen independently of the Citigroup certificates: EUR 1,000, 24 months, worst of two synthetic stocks, a fixed coupon of 9.6% a year paid monthly, an autocall at 100% quarterly from month 6 to month 21, and a 60% downside barrier on the final date, in cash. The acceptance cases are tests.
+- **Book.** Chapter 2 has a Certificate section with the worked example; chapter 1 names the certificate among the wrappers.
+- **Not done:** daily observation on this example, per-share autocall memory, coupon proration, delivery on this example, business-day calendars and programme terms.
 
 ## Later direction: a composable form
 

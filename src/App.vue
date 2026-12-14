@@ -31,7 +31,7 @@ const baseUrl = import.meta.env.BASE_URL
 const activeHint = ref<string | null>(null)
 const toggleHint = (hint: string) => { activeHint.value = activeHint.value === hint ? null : hint }
 const hints = {
-  wrapper: 'The legal form sets what the holder owns and who owes the payments. A note is a debt of its issuer, so every payment depends on the issuer’s ability to pay. A deposit is held by a bank and repaid in full at the end of its term. It is usually insured up to a limit; any payment above the limit depends on the bank’s ability to pay.',
+  wrapper: 'The legal form sets what the holder owns and who owes the payments. A note is a debt of its issuer, so every payment depends on the issuer’s ability to pay. A certificate is the same kind of debt, stated per denomination: the same terms pay the same amounts. A deposit is held by a bank and repaid in full at the end of its term. It is usually insured up to a limit; any payment above the limit depends on the bank’s ability to pay.',
   settlement: 'How the product pays where the holder bears a fall. Cash pays the amount. Delivery hands over shares of the underlier, a count fixed when the product is priced: principal × downside rate ÷ initial level, of the worst asset in a worst-of. They are worth the payment on the final date, with any cash the terms add, and the holder then bears their price. A fraction of a share is paid in cash, and an issuer may keep the right to pay cash instead. A coupon, a call and a payment of principal or more are always in cash.',
   redemption: 'Sets when the product ends and principal is paid back: at scheduled maturity, earlier if its terms allow a call or a put, or in instalments through the term. Bullet redemption pays once, at maturity.',
   term: 'The length of the product, stated as a duration such as 3 years. Principal is repaid at the end of the term. The issue and maturity dates that put the term on a calendar are set when the product is issued.',
@@ -101,7 +101,7 @@ const hints = {
 const wrapperOptions = [
   { id: 'note', label: 'Note', description: 'A debt security with payments defined by its terms and subject to the issuer’s ability to pay.', available: true },
   { id: 'deposit', label: 'Deposit', description: 'Money held by a bank and repaid in full at the end of the term.', available: true },
-  { id: 'certificate', label: 'Certificate', description: 'A debt security of its issuer, the name Swiss and German markets commonly give to structured products.', available: false },
+  { id: 'certificate', label: 'Certificate', description: 'A debt security of its issuer, stated per denomination, the form European markets commonly give to structured products.', available: true },
   { id: 'warrant', label: 'Warrant', description: 'A security that pays the underlier’s move beyond a strike at expiry, as a call or a put, and can expire worthless.', available: false },
   { id: 'etf', label: 'ETF', description: 'A fund whose shares trade on an exchange and represent an interest in a portfolio.', available: false },
 ] as const
@@ -611,11 +611,11 @@ const wrapperBlockedReason = (id: string) => {
   if (id === 'deposit' && protectionSelected.value) return 'Not with principal protection'
   if (id === 'deposit' && digitalSelected.value) return 'Not with a digital return'
   if (id === 'deposit' && tieredSelected.value) return 'Not with a tiered range return'
-  if (id === 'note' && minimumSelected.value) return 'Not with a minimum return'
+  if ((id === 'note' || id === 'certificate') && minimumSelected.value) return 'Not with a minimum return'
   return null
 }
 const setWrapper = (id: string) => {
-  if (id !== 'note' && id !== 'deposit') return
+  if (id !== 'note' && id !== 'certificate' && id !== 'deposit') return
   beginGesture()
   wrapper.value = id
 }

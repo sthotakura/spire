@@ -11,7 +11,7 @@ payment.
 
 SPIRe describes a product as several separate concepts:
 
-- **Wrapper:** the contractual form, such as a note or deposit.
+- **Wrapper:** the contractual form, such as a note, certificate or deposit.
 - **Redemption:** when the product ends, and whether it pays the maturity payoff or a call amount, or repays principal in instalments.
 - **Term:** the scheduled length of the product, as a duration.
 - **Underlier:** what the product reads, and how its change is determined.

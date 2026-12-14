@@ -33,9 +33,9 @@ export function productCategory(note: Product): ProductCategory | undefined {
   if (note.coupon?.accrual !== undefined && !payoff.participations.length && payoff.principalProtection === undefined && payoff.digitalReturn === undefined && payoff.barrierAbsoluteReturn === undefined && payoff.minimumReturn === undefined) return undefined
   if (note.wrapper === 'deposit' && isRate(upside)) return 'Capital Protection'
   // A coupon in place of upside, fixed or contingent, as in the Swiss Express and reverse convertible types, with or without a call.
-  if (note.wrapper === 'note' && note.coupon !== undefined && upside === undefined) return 'Yield Enhancement'
+  if (note.wrapper !== 'deposit' && note.coupon !== undefined && upside === undefined) return 'Yield Enhancement'
   // A call without a coupon, or a coupon beside upside participation, is not placed, so it gets no category.
-  if (note.wrapper === 'note' && maturityOrPut(note) && note.coupon === undefined && (isRate(upside) || isRate(downside))) return 'Participation'
+  if (note.wrapper !== 'deposit' && maturityOrPut(note) && note.coupon === undefined && (isRate(upside) || isRate(downside))) return 'Participation'
   return undefined
 }
 
@@ -71,6 +71,7 @@ function adjustmentFactorNote(note: Product): string {
 }
 
 // Names a structure like this one is commonly sold under. They are hints, not definitions, and several can apply at once.
+// A certificate's terms pay as a note's do, so it is named and placed as a note is; only a deposit is set apart.
 // The rules are recorded in docs/marketing-names.md. A note that fits none returns an empty list.
 export function marketingNames(note: Product): MarketingName[] {
   const protection = note.payoff.principalProtection
@@ -125,7 +126,7 @@ export function marketingNames(note: Product): MarketingName[] {
   // describe a note that only follows the underlier, to maturity or to a holder's put, so a call or a coupon rules them out. Outperformance allows a cap
   // because the SSPA map's glossary lists capped participation as an additional feature that can be added to a product type, not a type of its own.
   const unprotected = protection === undefined || protection === 0
-  if (note.wrapper === 'note' && maturityOrPut(note) && note.coupon === undefined && note.payoff.digitalReturn === undefined && unprotected && buffer === undefined && barrier === undefined && upsideBarrier === undefined && (cap === undefined || hasCap) && isRate(upside) && (downside === undefined || isRate(downside))) {
+  if (note.wrapper !== 'deposit' && maturityOrPut(note) && note.coupon === undefined && note.payoff.digitalReturn === undefined && unprotected && buffer === undefined && barrier === undefined && upsideBarrier === undefined && (cap === undefined || hasCap) && isRate(upside) && (downside === undefined || isRate(downside))) {
     if (downside === 1 && upside === 1 && cap === undefined) {
       names.push({ name: 'Tracker', vocabulary: 'SSPA', reason: 'Participation is one for one, up and down: a rate of 100% in each direction.', concepts: ['upside', 'downside'] })
       // The same payoff under the name in the titles of public notes. Seller usage, and the filings read do not define it, so the reason gives the general meaning of delta.
@@ -155,7 +156,7 @@ export function marketingNames(note: Product): MarketingName[] {
   // SSPA's. The name follows the shape of the payoff chart, so it fits either observation; sellers observe the barrier on every
   // close, so the reason says how a barrier read on the final date differs. With full protection it is a "Shark fin PP";
   // otherwise a fall must leave principal unchanged, so there is no downside participation.
-  const sharkFinShape = note.wrapper === 'note' && isRate(upside) && upsideBarrier !== undefined && Number.isFinite(upsideBarrier.level) && upsideBarrier.level > 1
+  const sharkFinShape = note.wrapper !== 'deposit' && isRate(upside) && upsideBarrier !== undefined && Number.isFinite(upsideBarrier.level) && upsideBarrier.level > 1
   const sharkFinCaveat = upsideBarrier?.observation === 'daily-close'
     ? 'The name comes from the shape of the payoff chart. The barrier is observed on every close, so a rebate is paid if the underlier ever closed above it, even if it later fell back.'
     : 'The name comes from the shape of the payoff chart. Sellers usually observe the barrier on every trading day, so a rebate is paid if the underlier ever closed above it; this barrier is observed only on the final date, so the contract differs.'
@@ -177,7 +178,7 @@ export function marketingNames(note: Product): MarketingName[] {
 
   // Principal plus the absolute value of the return until a barrier on either side is reached. The name is the product title in
   // public pricing supplements; it is seller usage, not a regulator's or the SSPA's name.
-  if (note.wrapper === 'note' && note.payoff.barrierAbsoluteReturn !== undefined) {
+  if (note.wrapper !== 'deposit' && note.payoff.barrierAbsoluteReturn !== undefined) {
     names.push({
       name: 'Barrier absolute return note',
       vocabulary: 'Market usage',
@@ -201,7 +202,7 @@ export function marketingNames(note: Product): MarketingName[] {
   // and once reached makes the note follow the underlier one for one. They describe a note that only follows the underlier to maturity.
   const absoluteReturn = downsideOf(note)?.absoluteReturn
   const initialLookback = note.underlier.kind !== 'rate' && note.underlier.determination.initial.kind === 'lookback'
-  if (note.wrapper === 'note' && note.redemption.kind === 'bullet' && note.coupon === undefined && note.payoff.digitalReturn === undefined && unprotected && buffer === undefined && barrier !== undefined && cap === undefined && upsideBarrier === undefined && downside === 1 && isRate(upside)) {
+  if (note.wrapper !== 'deposit' && note.redemption.kind === 'bullet' && note.coupon === undefined && note.payoff.digitalReturn === undefined && unprotected && buffer === undefined && barrier !== undefined && cap === undefined && upsideBarrier === undefined && downside === 1 && isRate(upside)) {
     const observed = barrier.observation === 'daily-close'
       ? 'The Swiss barrier is observed during the product’s life, as this one is, on every close.'
       : 'The Swiss barrier is observed during the product’s life; this one is read on the final date only, so the contract differs.'
@@ -233,7 +234,7 @@ export function marketingNames(note: Product): MarketingName[] {
 
   // A fixed return on principal paid as a floor while the final level is at or above its barrier. Issuers put "digital" in the titles of
   // public pricing supplements for this payoff; it is seller usage, not a regulator's or the SSPA's name.
-  if (note.wrapper === 'note' && note.payoff.digitalReturn !== undefined) {
+  if (note.wrapper !== 'deposit' && note.payoff.digitalReturn !== undefined) {
     const { amount, barrier: digitalBarrier } = note.payoff.digitalReturn
     names.push({
       name: 'Digital return note',
@@ -249,7 +250,7 @@ export function marketingNames(note: Product): MarketingName[] {
 
   // A rise shared at more than 100%, whatever else the note does. The name describes the upside only. A value that is present but invalid
   // is not absent, so a draft with one gets no name here.
-  if (note.wrapper === 'note' && isRate(upside) && upside > 1 && (cap === undefined || hasCap) && (downside === undefined || isRate(downside))) {
+  if (note.wrapper !== 'deposit' && isRate(upside) && upside > 1 && (cap === undefined || hasCap) && (downside === undefined || isRate(downside))) {
     names.push({
       name: 'Leveraged participation note',
       vocabulary: 'US descriptive',
@@ -276,7 +277,7 @@ function jumpNames(note: Product): MarketingName[] {
   const digital = payoff.digitalReturn
   const upside = upsideOf(note)
   const downside = downsideOf(note)
-  if (note.wrapper !== 'note' || note.redemption.kind !== 'bullet' || note.coupon !== undefined || note.settlement === 'delivery') return []
+  if (note.wrapper === 'deposit' || note.redemption.kind !== 'bullet' || note.coupon !== undefined || note.settlement === 'delivery') return []
   if (digital === undefined || digital.barrier.level !== 1 || digital.barrier.observation !== 'final' || !(Number.isFinite(digital.amount) && digital.amount > 0)) return []
   if (payoff.minimumReturn !== undefined || payoff.barrierAbsoluteReturn !== undefined || (payoff.principalProtection !== undefined && payoff.principalProtection !== 0)) return []
   if (upside === undefined || upside.rate !== 1 || upside.cap !== undefined || upside.barrier !== undefined || upside.measuredFrom === 'digital-return') return []
@@ -301,7 +302,7 @@ function leveragedUpsideNames(note: Product): MarketingName[] {
   const downside = downsideOf(note)
   const protection = payoff.principalProtection
   const cap = upside?.cap
-  if (note.wrapper !== 'note' || note.redemption.kind !== 'bullet' || note.coupon !== undefined || note.settlement === 'delivery') return []
+  if (note.wrapper === 'deposit' || note.redemption.kind !== 'bullet' || note.coupon !== undefined || note.settlement === 'delivery') return []
   if (payoff.minimumReturn !== undefined || payoff.barrierAbsoluteReturn !== undefined) return []
   if (protection !== undefined && !(Number.isFinite(protection) && protection >= 0 && protection <= 1)) return []
   if (upside === undefined || !isRate(upside.rate) || upside.rate <= 1 || upside.barrier !== undefined) return []
@@ -373,7 +374,7 @@ function leveragedUpsideNames(note: Product): MarketingName[] {
 // Names for how the product ends and what it pays while it lasts. Each is its own chip, beside the names for the maturity payment.
 // The rules are recorded in docs/call-and-coupon-names.md.
 function callAndCouponNames(note: Product): MarketingName[] {
-  if (note.wrapper !== 'note') return []
+  if (note.wrapper === 'deposit') return []
   const { redemption, coupon } = note
   const autocall = autocallOf(redemption)
   const names: MarketingName[] = []
@@ -481,7 +482,7 @@ function callAndCouponNames(note: Product): MarketingName[] {
   }
 
   // Amortization: the word in the titles of two public notes, a pricing supplement and a pricing term sheet. No regulator or SSPA name.
-  if (note.wrapper === 'note' && amortizationOf(note.redemption) !== undefined) {
+  if (amortizationOf(note.redemption) !== undefined) {
     names.push({
       name: 'Amortizing note',
       vocabulary: 'Market usage',

@@ -4,6 +4,8 @@ import { startingProduct } from '../domain/starting-note'
 import { redemptionOutcome } from '../domain/autocall'
 import { basketLevelFrom, deliveryFrom, paymentBreakdown, reviewDates, type BasketUnderlier } from '../domain/note'
 import { sameProduct, sampleBySlug, sampleGroups, sampleProducts } from './examples'
+import { marketingNames, productCategory } from './names'
+import { summarize } from './summary'
 
 describe('sample products', () => {
   it('gives each sample its own address', () => {
@@ -45,6 +47,37 @@ describe('sample products', () => {
 
   it('opens no sample as the starting note', () => {
     expect(sampleProducts.some(({ product }) => sameProduct(product, startingProduct))).toBe(false)
+  })
+})
+
+// The synthetic worst-of autocall certificate: the wrapper names its form, and its terms pay as a note's would.
+describe('the worst-of autocall certificate', () => {
+  const { product } = sampleBySlug('worst-of-autocall-certificate')!
+  const sentence = (terms: typeof product) => summarize(terms).map(({ text }) => text).join('')
+
+  it('is a certificate, and comes back as one from its JSON', () => {
+    expect(product.wrapper).toBe('certificate')
+    const roundTrip = JSON.parse(JSON.stringify(product))
+    expect(roundTrip.wrapper).toBe('certificate')
+    expect(sameProduct(roundTrip, product)).toBe(true)
+  })
+
+  it('is called a certificate in the summary, and a note on the same terms is called a note', () => {
+    expect(sentence(product)).toMatch(/^A 2-year certificate /)
+    expect(summarize(product)[1]).toMatchObject({ text: '2-year certificate', concept: 'wrapper' })
+    expect(sentence({ ...product, wrapper: 'note' })).toBe(sentence(product).replace('2-year certificate', '2-year note'))
+  })
+
+  it('is placed and named as a note on the same terms is', () => {
+    expect(productCategory(product)).toBe('Yield Enhancement')
+    expect(marketingNames(product)).toEqual(marketingNames({ ...product, wrapper: 'note' }))
+  })
+
+  it('pays 1,048 when called in month 6 with its stocks at 100 and 105', () => {
+    const level = (a: number, b: number) => basketLevelFrom(product.underlier as BasketUnderlier, [a, b])
+    const outcome = redemptionOutcome(product, [level(100, 105), 90, 90, 90, 90, 90], { initial: 100, final: 90 })
+    expect(outcome.payment).toBeCloseTo(1008, 9)
+    expect(outcome.totalPaid).toBeCloseTo(1048, 9)
   })
 })
 
