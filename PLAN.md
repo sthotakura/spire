@@ -764,6 +764,13 @@ Asked for and built on 14 December 2026. Certificate becomes a selectable, seria
 - **Book.** Chapter 2 has a Certificate section with the worked example; chapter 1 names the certificate among the wrappers.
 - **Not done:** daily observation on this example, per-share autocall memory, coupon proration, delivery on this example, business-day calendars and programme terms.
 
+## 66. Add a worst-of contingent coupon sample with a barrier and quarterly calls
+
+A Marex note on the worst of two funds and an index (final pricing supplement dated 15 October 2026) reviews its coupon every month and its autocall only every third month. The model already holds both schedules and a basket of mixed asset kinds, so this adds no term.
+
+- **Sample.** Worst-of autocallable contingent coupon note with memory and a barrier: 36 months, 11.70% a year paid monthly at 80% with memory, a call at 100% quarterly in months 3 to 33, and a 60% downside barrier on the final date. Tests check the filing's table of 14 payments at maturity, the first call in month 3 and the memory payment.
+- **Book.** The sample is listed in chapter 18.
+
 ## Later direction: a composable form
 
 Eventually the outline should become a composable form, where the reader builds a note by dragging concepts into place. The model already suits this: the note is composed from small named parts rather than one universal object, the outline has the same shape as the Structure JSON, and each concept has its own row, colour and highlights. The form would be another way to edit the same tree. It is worth building once there are enough concepts to arrange; it is not planned yet.

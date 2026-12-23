@@ -297,6 +297,37 @@ describe('the range accrual note on an overnight rate', () => {
   })
 })
 
+// The Marex notes' table of payments at maturity, on a hypothetical initial value of 1,000 taken here as 100, with every earlier coupon
+// paid. The memory and call cases follow the filing's terms: $9.75 a month, and a call every third month at or above 100%.
+describe('the worst-of autocallable contingent coupon note with memory and a barrier', () => {
+  const { product } = sampleBySlug('worst-of-autocallable-contingent-coupon-note-with-memory-and-a-barrier')!
+  // Monthly levels before the final date: 90 pays each coupon and calls nothing, except where a month is given its own level.
+  const outcome = (final: number, levels: Record<number, number> = {}) =>
+    redemptionOutcome(product, Array.from({ length: 35 }, (_, index) => levels[index + 1] ?? 90), { initial: 100, final })
+
+  it.each([
+    [200, 1009.75], [175, 1009.75], [150, 1009.75], [125, 1009.75], [100, 1009.75], [90, 1009.75], [80, 1009.75],
+    [70, 1000], [60, 1000], [59.9, 599], [50, 500], [25, 250], [10, 100], [0, 0],
+  ])('a final level of %s pays %s at maturity', (final, payment) => {
+    const result = outcome(final)
+    expect(result.months).toBe(36)
+    expect(result.payment).toBeCloseTo(payment, 9)
+  })
+
+  it('is not called at 100 in months 1 and 2, and is in month 3, paying principal and that month\'s coupon', () => {
+    const result = outcome(50, { 1: 100, 2: 100, 3: 100 })
+    expect(result.months).toBe(3)
+    expect(result.payment).toBeCloseTo(1009.75, 9)
+    expect(result.totalPaid).toBeCloseTo(1029.25, 9)
+  })
+
+  it('pays missed coupons once, on the next month at or above 80', () => {
+    const { coupons } = outcome(90, { 1: 79.99, 2: 70, 3: 80 })
+    expect(coupons).toHaveLength(36)
+    for (const [index, paid] of [0, 0, 29.25, 9.75].entries()) expect(coupons[index].paid).toBeCloseTo(paid, 9)
+  })
+})
+
 // The Barclays auto-callable dual directional trigger PLUS on one stock, due 2028, on an initial level of 100. Called at or above the
 // initial level on the one call date, it pays $1,265. Not called, its examples read: a 5% fall is a 5% gain, and a 55% fall pays $450.
 // The others are its formula: 150% of a rise, the fall paid as a gain at or above the 70% trigger, one for one below it.

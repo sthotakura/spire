@@ -268,6 +268,22 @@ export const sampleGroups: SampleGroup[] = [
           underlier: worstOf('Index A', 'Index B'),
         }),
       },
+      // The coupon is reviewed every month and the call only every third, from month 3 to month 33, so month 36 is not a call. The coupon
+      // barrier, 80%, is above the downside barrier, 60%: a final level between them pays principal without the last coupon.
+      {
+        slug: 'worst-of-autocallable-contingent-coupon-note-with-memory-and-a-barrier',
+        name: 'Worst-of autocallable contingent coupon note with memory and a barrier',
+        source: { title: 'Marex Group autocallable contingent income (with memory) barrier notes on the worst performing of two funds and an index, due 2029', url: 'https://www.sec.gov/Archives/edgar/data/1997464/000110465926116500/tm2626797d18_424b2.pdf', note: 'The filing’s underliers are two exchange-traded funds and an index, shown here as synthetic ones. Its coupon is stated as 0.975% a month. The 36 months run from pricing to valuation.' },
+        product: product(36, { participations: [{ direction: 'downside', barrier: { level: 0.6, observation: 'final' }, rate: 1 }] }, {
+          redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { frequency: 'quarterly' }, trigger: 1, firstReviewMonth: 3, triggerStep: 0, callAmount: 0, callAmountBasis: 'flat', callOnFinalReview: false }] },
+          coupon: { schedule: { frequency: 'monthly' }, rate: 0.117, barrier: 0.8, memory: true },
+          underlier: {
+            kind: 'basket',
+            components: [{ asset: { kind: 'fund', name: 'Fund A' } }, { asset: { kind: 'fund', name: 'Fund B' } }, { asset: index('Index C') }],
+            determination: { initial: { kind: 'given', levels: ['Fund A', 'Fund B', 'Index C'].map((asset) => ({ asset, level: 100 })) }, final: { kind: 'final-date' }, basketReturn: { kind: 'worst-of' } },
+          },
+        }),
+      },
       // The filing defines its downside leverage factor as 1 / (1 - 16.5%) and prints it as 1.19761; this takes the definition.
       {
         slug: 'worst-of-autocallable-contingent-coupon-note-without-memory',

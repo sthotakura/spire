@@ -256,6 +256,14 @@ modelled on, on synthetic indices:
   coupon of 14.15% a year at an 80% barrier with memory, a call at 100% from
   month 6, and a 20% buffer at a rate of 1.25, so the loss reaches 100% when
   the worst index falls to zero.
+- [Worst-of autocallable contingent coupon note with memory and a barrier](https://sthotakura.github.io/spire/?example=worst-of-autocallable-contingent-coupon-note-with-memory-and-a-barrier):
+  three years on the worst of two funds and an index, a coupon of 11.70% a year
+  (9.75 a month) reviewed every month at an 80% barrier with memory, a call at
+  100% reviewed only every third month, in months 3 to 33, and a downside
+  barrier at 60%. The coupon barrier is above the downside barrier: at
+  maturity, with every earlier coupon paid, a worst level of 80 pays 1,009.75,
+  one of 70 pays 1,000, principal without the last coupon, and one of 50 pays
+  500.
 - [Worst-of autocallable contingent coupon note without memory](https://sthotakura.github.io/spire/?example=worst-of-autocallable-contingent-coupon-note-without-memory):
   six monthly reviews of the worst of three indices, a coupon of 12% a year at
   an 83.5% barrier without memory, a call at 100% in months 2 to 5, and a
