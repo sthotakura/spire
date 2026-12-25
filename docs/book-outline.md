@@ -21,7 +21,7 @@ remain working research and design records. Reader-facing chapters belong in
 | 4. Term | Draft | [Read chapter](book/04-term.md) | [Term](term.md) |
 | 5. Underliers | Draft | [Read chapter](book/05-underliers.md) | [Underlier model](underlier-model.md), [Basket](basket.md), [Worst-of](worst-of.md), [Settlement](settlement.md) |
 | 6. Determination methods | Draft | [Read chapter](book/06-determination.md) | [Averaging](averaging.md), [Lookback](lookback.md), [Cliquet](cliquet.md) |
-| 7. Payoff and payment | Draft | [Read chapter](book/07-payoff-and-payment.md) | [Participation and protection](participation-and-protection.md) |
+| 7. Payoff and payment | Draft | [Read chapter](book/07-payoff-and-payment.md) | [Participation and protection](participation-and-protection.md), [Fixed payment](fixed-payment.md) |
 | 8. Participation | Draft | [Read chapter](book/08-participation.md) | [Participation and protection](participation-and-protection.md) |
 | 9. Principal protection | Draft | [Read chapter](book/09-principal-protection.md) | [Participation and protection](participation-and-protection.md) |
 | 10. Cap | Draft | [Read chapter](book/10-cap.md) | [Absolute return](absolute-return.md), [Upside barrier](upside-barrier.md) |

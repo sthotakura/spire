@@ -130,6 +130,8 @@ The 9.00% of the Credit Suisse note is a separate concept: an amount paid at mat
 - A fixed coupon matches the total only. A 13-month term allows only a monthly schedule, so most of the 9.00% would be paid before maturity.
 - A minimum return is a floor, and a digital return is a conditional floor. Neither is added to the rest of the payoff.
 
+It is now proposed on its own in [fixed-payment.md](fixed-payment.md).
+
 **Proposed: leave it out of this change.** The Barclays note does not need it, and the Credit Suisse scenarios can be tested without it by taking 90 off each payment. If it is added later, it must be added after the −100% floor, or a holder who loses everything else would not receive it.
 
 ### Alternatives considered
