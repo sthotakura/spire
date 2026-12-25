@@ -16,11 +16,8 @@ export interface CalculationStep {
 }
 
 const formatAmount = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 2 })
-const formatPercent = (value: number) => `${(value * 100).toFixed(1).replace(/\.0$/, '')}%`
-// Weights are stated to two decimal places of a percent, such as 33.34%.
-const weightPercent = (fraction: number) => `${(fraction * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`
-// Minimum returns and annual yields are stated to two decimal places of a percent, such as 5.25% or 0.73%.
-const twoDecimalPercent = (fraction: number) => `${(fraction * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`
+// Percentages are stated to at most two decimal places, such as 11.25% or 33.34%, so a step agrees with the amount it leads to.
+const formatPercent = (value: number) => `${(value * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`
 const signedPercent =(fraction: number) => `${fraction < 0 ? '−' : '+'}${formatPercent(Math.abs(fraction))}`
 
 // Each direction is its own step, as in the payment rule, so a selected rate stays visible even when the return does not reach it.
@@ -151,8 +148,8 @@ function singleSteps(note: SingleProduct, breakdown: PaymentBreakdown, observedL
   // Each period's levels and returns are in the table of observed levels, so the step only adds up what counts.
   if (determination.final.kind === 'cliquet') {
     const { periods, cliquetReturn } = cliquetBreakdown(note, observedLevels)
-    const signed = (value: number) => `${value < 0 ? '−' : value > 0 ? '+' : ''}${twoDecimalPercent(Math.abs(value))}`
-    const how = periods.map(({ countedReturn }, index) => index === 0 ? signed(countedReturn) : `${countedReturn < 0 ? '−' : '+'} ${twoDecimalPercent(Math.abs(countedReturn))}`).join(' ')
+    const signed = (value: number) => `${value < 0 ? '−' : value > 0 ? '+' : ''}${formatPercent(Math.abs(value))}`
+    const how = periods.map(({ countedReturn }, index) => index === 0 ? signed(countedReturn) : `${countedReturn < 0 ? '−' : '+'} ${formatPercent(Math.abs(countedReturn))}`).join(' ')
     return [{ title: 'Cliquet return', how, value: signed(cliquetReturn), concept: 'final-level' }]
   }
   const finalLevel = singleFinalLevel(note, observedLevels)
@@ -169,7 +166,7 @@ function singleSteps(note: SingleProduct, breakdown: PaymentBreakdown, observedL
 
 // How the asset returns make the basket return: each weighted and added, or the lowest or highest of them.
 function basketReturnHow({ rule, components }: BasketBreakdown): string {
-  if (rule === 'weighted') return components.map(({ weight, componentReturn }) => `${weightPercent(weight!)} × ${signedPercent(componentReturn)}`).join(' + ')
+  if (rule === 'weighted') return components.map(({ weight, componentReturn }) => `${formatPercent(weight!)} × ${signedPercent(componentReturn)}`).join(' + ')
   return `${rule === 'worst-of' ? 'min' : 'max'}(${components.map(({ componentReturn }) => signedPercent(componentReturn)).join(', ')})`
 }
 
@@ -223,7 +220,7 @@ export function calculationSteps(note: Product, breakdown: PaymentBreakdown, obs
     return [
       { title: `${name[0].toUpperCase()}${name.slice(1)} on the final date`, how: 'The rate the ranges read, as a rate a year', value: ratePercent(b.tieredRange.level), concept: 'final-level' as const },
       ...tieredRangeSteps(note, tiered, b, 'the rate', b.tieredRange.level),
-      { title: 'Annualised return', how: `(${formatAmount(b.payment)} ÷ ${formatAmount(principal)})^(1 ÷ ${formatAmount(years)} ${years === 1 ? 'year' : 'years'}) − 1`, value: `${twoDecimalPercent(annualisedReturn(b.payment, principal, note.term.months))} a year` },
+      { title: 'Annualised return', how: `(${formatAmount(b.payment)} ÷ ${formatAmount(principal)})^(1 ÷ ${formatAmount(years)} ${years === 1 ? 'year' : 'years'}) − 1`, value: `${formatPercent(annualisedReturn(b.payment, principal, note.term.months))} a year` },
     ].map((step, index) => ({ ...step, n: index + 1 }))
   }
   const { principalProtection } = note.payoff
@@ -242,12 +239,12 @@ export function calculationSteps(note: Product, breakdown: PaymentBreakdown, obs
   if (tiered !== undefined) {
     steps.push(...tieredRangeSteps(note, tiered, b, basket ? 'basket level' : 'final level', finalLevel))
     const years = note.term.months / 12
-    steps.push({ title: 'Annualised return', how: `(${formatAmount(b.payment)} ÷ ${formatAmount(principal)})^(1 ÷ ${formatAmount(years)} ${years === 1 ? 'year' : 'years'}) − 1`, value: `${twoDecimalPercent(annualisedReturn(b.payment, principal, note.term.months))} a year` })
+    steps.push({ title: 'Annualised return', how: `(${formatAmount(b.payment)} ÷ ${formatAmount(principal)})^(1 ÷ ${formatAmount(years)} ${years === 1 ? 'year' : 'years'}) − 1`, value: `${formatPercent(annualisedReturn(b.payment, principal, note.term.months))} a year` })
     return steps.map((step, index) => ({ ...step, n: index + 1 }))
   }
   const factor = note.redemption.adjustmentFactor ?? 1
   if (factor !== 1) {
-    steps.push({ title: 'Adjusted return', how: `${formatAmount(finalLevel)} × ${twoDecimalPercent(factor)} ÷ ${formatAmount(b.initialLevel)} − 1`, value: signedPercent(b.underlierReturn), concept: 'adjustment-factor' })
+    steps.push({ title: 'Adjusted return', how: `${formatAmount(finalLevel)} × ${formatPercent(factor)} ÷ ${formatAmount(b.initialLevel)} − 1`, value: signedPercent(b.underlierReturn), concept: 'adjustment-factor' })
   }
   const bothWays = note.payoff.barrierAbsoluteReturn
   if (bothWays !== undefined) steps.push(...barrierAbsoluteSteps(bothWays, b, finalLevel))
@@ -276,7 +273,7 @@ export function calculationSteps(note: Product, breakdown: PaymentBreakdown, obs
   if (withCap) steps.push({ title: 'Cap', how: `${formatAmount(principal)} × (1 + ${formatPercent(cap)}) · ${b.capApplies ? 'applies here' : absoluteReturn !== undefined && b.direction === 'downside' ? 'limits a rise only' : 'not binding here'}`, value: formatAmount(b.capAmount ?? 0), muted: !b.capApplies, concept: 'cap' })
   if (deposit) {
     steps.push(minimum !== undefined
-      ? { title: 'Minimum return', how: `${formatAmount(principal)} × (1 + ${twoDecimalPercent(minimum)}) · ${b.floorApplies ? 'applies here' : 'not binding here'}`, value: formatAmount(b.floor), muted: !b.floorApplies, concept: 'minimum-return' }
+      ? { title: 'Minimum return', how: `${formatAmount(principal)} × (1 + ${formatPercent(minimum)}) · ${b.floorApplies ? 'applies here' : 'not binding here'}`, value: formatAmount(b.floor), muted: !b.floorApplies, concept: 'minimum-return' }
       : { title: 'Minimum return', how: 'Not added. A deposit repays principal in full, so the payment is never below it', value: 'Not added', muted: true, concept: 'minimum-return' })
   } else {
     // The digital return is a floor of its own, so the protection step states only the protection's.
@@ -302,6 +299,6 @@ export function calculationSteps(note: Product, breakdown: PaymentBreakdown, obs
   if (note.settlement === 'delivery') steps.push(deliveryStep(note, deliveryFrom(note, b, finalLevel, basket)))
   // Derived from the term, as issuers state an annual yield beside each payment. It is not a term of the product.
   const years = note.term.months / 12
-  steps.push({ title: 'Annualised return', how: `(${formatAmount(b.payment)} ÷ ${formatAmount(principal)})^(1 ÷ ${formatAmount(years)} ${years === 1 ? 'year' : 'years'}) − 1`, value: `${twoDecimalPercent(annualisedReturn(b.payment, principal, note.term.months))} a year` })
+  steps.push({ title: 'Annualised return', how: `(${formatAmount(b.payment)} ÷ ${formatAmount(principal)})^(1 ÷ ${formatAmount(years)} ${years === 1 ? 'year' : 'years'}) − 1`, value: `${formatPercent(annualisedReturn(b.payment, principal, note.term.months))} a year` })
   return steps.map((step, index) => ({ ...step, how: inReturnWords(note, step.how), n: index + 1 }))
 }

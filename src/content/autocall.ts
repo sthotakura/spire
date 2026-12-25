@@ -5,7 +5,7 @@ import type { FormulaLine } from './formula'
 import { rangePhrase, statedReviewsPhrase } from './summary'
 
 const units = (value: number) => Math.abs(value).toLocaleString('en-US', { maximumFractionDigits: 2 })
-const percent = (fraction: number) => `${(fraction * 100).toFixed(1).replace(/\.0$/, '')}%`
+const percent = (fraction: number) => `${(fraction * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`
 const monthsPhrase = (months: number) => `${months} ${months === 1 ? 'month' : 'months'}`
 const yearsPhrase = (months: number) => `${(months / 12).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${months === 12 ? 'year' : 'years'}`
 
@@ -187,7 +187,6 @@ export function couponFormula(note: Product): FormulaLine[] {
 // The reviews on which the autocall can call: the final review is one only when it calls, and otherwise pays the maturity payoff.
 const callDateCount = (autocall: Pick<Autocall, 'callOnFinalReview'>, outcome: RedemptionOutcome) => (autocall.callOnFinalReview ? outcome.reviews : outcome.reviews - 1)
 
-const twoDecimalPercent = (fraction: number) => `${(fraction * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`
 
 // One step for each review that was tested, and one for how the product ended. Reviews after a call are not shown: the product had
 // already ended. A product that was called also gets its annualised return, over the months it actually lasted, and a heading before
@@ -238,7 +237,7 @@ export function redemptionSteps(note: Product, outcome: RedemptionOutcome): Arra
   const withCoupon = callCouponText(note, outcome)
   steps.push(outcome.calledAtReview === undefined
     ? { title: 'Redemption', how: `No review${callOnFinalReview ? ', including the last,' : ' before the last'} reached the trigger, so the product runs to the end of its ${monthsPhrase(outcome.months)} term`, value: 'At maturity', concept: 'redemption' }
-    : { title: 'Redemption', how: `Called on review ${outcome.calledAtReview}, after ${monthsPhrase(outcome.months)}: principal × (1 + ${callAmountBasis === 'per-year' ? `${twoDecimalPercent(callAmount)} a year × ${yearsPhrase(outcome.months)} = ${percent(outcome.tests[outcome.calledAtReview - 1].callAmount)}` : twoDecimalPercent(callAmount)})${withCoupon}`, value: units(outcome.payment), result: true, concept: 'call-amount' })
+    : { title: 'Redemption', how: `Called on review ${outcome.calledAtReview}, after ${monthsPhrase(outcome.months)}: principal × (1 + ${callAmountBasis === 'per-year' ? `${percent(callAmount)} a year × ${yearsPhrase(outcome.months)} = ${percent(outcome.tests[outcome.calledAtReview - 1].callAmount)}` : percent(callAmount)})${withCoupon}`, value: units(outcome.payment), result: true, concept: 'call-amount' })
   if (outcome.calledAtReview !== undefined) steps.push(...calledSteps(note, outcome))
   return steps
 }
@@ -255,7 +254,7 @@ const calledSteps = (note: Product, outcome: RedemptionOutcome): Array<Omit<Calc
 ]
 
 // A return a year with a true minus when it is a loss, as a put below principal can be.
-const signedAnnual = (rate: number) => `${rate < 0 ? '−' : ''}${twoDecimalPercent(Math.abs(rate))}`
+const signedAnnual = (rate: number) => `${rate < 0 ? '−' : ''}${percent(Math.abs(rate))}`
 
 const coupons = (n: number) => `${n} ${n === 1 ? 'coupon' : 'coupons'}`
 
@@ -406,7 +405,7 @@ export const totalPaidStep = (outcome: RedemptionOutcome): Omit<CalculationStep,
 
 // The return on principal over the product's life, from the total paid: not a return a year, which reads when each payment was made.
 export const totalReturn = (note: Product, outcome: RedemptionOutcome) => outcome.totalPaid / note.principalAmount - 1
-export const signedTwoDecimalPercent = (fraction: number) => `${fraction < 0 ? '−' : fraction > 0 ? '+' : ''}${twoDecimalPercent(Math.abs(fraction))}`
+export const signedTwoDecimalPercent = (fraction: number) => `${fraction < 0 ? '−' : fraction > 0 ? '+' : ''}${percent(Math.abs(fraction))}`
 export const totalReturnStep = (note: Product, outcome: RedemptionOutcome): Omit<CalculationStep, 'n'> => ({
   title: 'Total return',
   how: `(${units(outcome.totalPaid)} − ${units(note.principalAmount)}) ÷ ${units(note.principalAmount)}, over ${monthsPhrase(outcome.months)}`,
@@ -418,7 +417,7 @@ export const totalReturnStep = (note: Product, outcome: RedemptionOutcome): Omit
 // total return does.
 export const annualisedOf = (note: Product, outcome: RedemptionOutcome) => {
   const rate = annualisedReturnOfPayments(outcome.payments, note.principalAmount)
-  return `${rate < 0 ? '−' : ''}${twoDecimalPercent(Math.abs(rate))} a year`
+  return `${rate < 0 ? '−' : ''}${percent(Math.abs(rate))} a year`
 }
 export const annualisedReturnStep = (note: Product, outcome: RedemptionOutcome): Omit<CalculationStep, 'n'> => ({
   title: 'Annualised return',
@@ -528,7 +527,7 @@ function putEnding(note: Product, outcome: RedemptionOutcome): Array<Omit<Calcul
   const { put } = outcome
   if (put === undefined) return []
   const factor = note.redemption.adjustmentFactor ?? 1
-  const working = `${units(note.principalAmount)} × ${units(put.level)}${factor === 1 ? '' : ` × ${twoDecimalPercent(factor)}`} ÷ ${units(put.breakdown.initialLevel)}`
+  const working = `${units(note.principalAmount)} × ${units(put.level)}${factor === 1 ? '' : ` × ${percent(factor)}`} ÷ ${units(put.breakdown.initialLevel)}`
   return [
     { title: 'Holder put', how: `The holder put on review ${outcome.calledAtReview}, after ${monthsPhrase(outcome.months)}, with the level at ${units(put.level)}. It is paid the payment at maturity at that level: ${working}${callCouponText(note, outcome)}`, value: units(outcome.payment), result: true, concept: 'holder-put' },
     ...calledSteps(note, outcome),
@@ -538,7 +537,7 @@ function putEnding(note: Product, outcome: RedemptionOutcome): Array<Omit<Calcul
 // The issuer's call that ended the product, and what follows a call.
 function issuerCallEnding(note: Product, issuerCall: IssuerCall, outcome: RedemptionOutcome): Array<Omit<CalculationStep, 'n'>> {
   const { callAmount, callAmountBasis } = issuerCall
-  const amount = callAmountBasis === 'per-year' ? `${twoDecimalPercent(callAmount)} a year × ${yearsPhrase(outcome.months)} = ${twoDecimalPercent(callAmountAtReview(issuerCall, outcome.months))}` : twoDecimalPercent(callAmount)
+  const amount = callAmountBasis === 'per-year' ? `${percent(callAmount)} a year × ${yearsPhrase(outcome.months)} = ${percent(callAmountAtReview(issuerCall, outcome.months))}` : percent(callAmount)
   return [{ title: 'Issuer call', how: `The issuer called on review ${outcome.calledAtReview}, after ${monthsPhrase(outcome.months)}: principal × (1 + ${amount})${callCouponText(note, outcome)}`, value: units(outcome.payment), result: true, concept: 'issuer-call-amount' }, ...calledSteps(note, outcome)]
 }
 

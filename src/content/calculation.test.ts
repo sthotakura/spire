@@ -114,13 +114,20 @@ describe('calculation steps', () => {
     expect(averaged.find(({ title }) => title === 'Payment at maturity')?.how).toBe('1,100, not below zero')
   })
 
+  // Rounded to one decimal, the term read 11.3%, which does not give the amount beside it.
+  it('states a term of two decimal places in full', () => {
+    const capped = noteWith([{ direction: 'upside', rate: 1 }], undefined, 0.1125)
+    const step = calculationSteps(capped, paymentBreakdown(capped, { initial: 100, final: 130 }), [130], []).find(({ title }) => title === 'Cap')
+    expect(step).toMatchObject({ how: '1,000 × (1 + 11.25%) · applies here', value: '1,112.5' })
+  })
+
   it('adds a step that takes the lookback level before the return', () => {
     const upsideOnly = noteWith([{ direction: 'upside', rate: 1 }])
     const note = { ...upsideOnly, underlier: { ...upsideOnly.underlier, determination: { initial: { kind: 'lookback' as const, observationCount: 3 }, final: { kind: 'final-date' as const } } } }
     const lookback = calculationSteps(note, paymentBreakdown(note, { initial: 92, final: 110 }), [110], [100, 97, 92, 95])
     expect(lookback.slice(0, 2)).toMatchObject([
       { n: 1, title: 'Lookback level of Synthetic Index', how: 'min(100, 97, 92, 95)', value: '92', concept: 'initial-level' },
-      { n: 2, title: 'Synthetic Index return', how: '110 ÷ 92 − 1', value: '+19.6%', concept: 'determination' },
+      { n: 2, title: 'Synthetic Index return', how: '110 ÷ 92 − 1', value: '+19.57%', concept: 'determination' },
     ])
     expect(lookback.find(({ title }) => title === 'Payment at maturity')).toMatchObject({ how: '1,195.65, not below zero', value: '1,195.65' })
   })

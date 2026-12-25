@@ -1,9 +1,9 @@
 import { inReturnWords } from './cliquet'
 import { cliquetOf, downsideOf, upsideOf, type PaymentBreakdown, type Product } from '../domain/note'
 
-const percent = (fraction: number) => `${(Math.abs(fraction) * 100).toFixed(1).replace(/\.0$/, '')}%`
-// A digital return is stated to two decimal places of a percent, such as 8.08%.
+// Percentages are stated to at most two decimal places, such as 8.08%, as in the calculation. The sentences say rise or fall, so most drop the sign.
 const twoDecimalPercent = (fraction: number) => `${(fraction * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`
+const percent = (fraction: number) => twoDecimalPercent(Math.abs(fraction))
 const units = (value: number) => Math.abs(value).toLocaleString('en-US', { maximumFractionDigits: 2 })
 
 // Barrier absolute return: which barrier was reached, by which level, and what that does; or that none was and the absolute return pays.

@@ -113,7 +113,7 @@ describe('the adjustment factor in the page\'s words', () => {
   it('adds a calculation step, and the underlier\'s own return stays its own', () => {
     const steps = calculationSteps(note, breakdown, [1320], [])
     expect(steps.find(({ title }) => title.endsWith('return') && title !== 'Adjusted return' && title !== 'Annualised return')?.value).toBe('+20%')
-    expect(steps.find(({ title }) => title === 'Adjusted return')).toMatchObject({ how: '1,320 × 99.35% ÷ 1,100 − 1', value: '+19.2%', concept: 'adjustment-factor' })
+    expect(steps.find(({ title }) => title === 'Adjusted return')).toMatchObject({ how: '1,320 × 99.35% ÷ 1,100 − 1', value: '+19.22%', concept: 'adjustment-factor' })
   })
 
   it('adds no step at 1', () => {

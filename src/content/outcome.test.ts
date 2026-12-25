@@ -89,9 +89,9 @@ describe('outcome explanation', () => {
 
   it('names the lookback level the move is measured from', () => {
     const lookback = { ...noteWith([{ direction: 'upside', rate: 1 }]), underlier: { ...noteWith([]).underlier, determination: { initial: { kind: 'lookback' as const, observationCount: 3 }, final: { kind: 'final-date' as const } } } }
-    expect(explainOutcome(lookback, paymentBreakdown(lookback, { initial: 92, final: 110 }))).toBe('Measured from its lookback level of 92, the underlier rose 19.6%. Upside participation of 100% adds 19.6% to principal. The contractual payment is 1,195.65, 195.65 more than principal.')
+    expect(explainOutcome(lookback, paymentBreakdown(lookback, { initial: 92, final: 110 }))).toBe('Measured from its lookback level of 92, the underlier rose 19.57%. Upside participation of 100% adds 19.57% to principal. The contractual payment is 1,195.65, 195.65 more than principal.')
     const both = { ...lookback, underlier: { ...lookback.underlier, determination: { ...lookback.underlier.determination, final: { kind: 'averaging' as const, observationCount: 5 } } } }
-    expect(explainOutcome(both, paymentBreakdown(both, { initial: 92, final: 110 }))).toMatch(/^Averaged over 5 observations and measured from its lookback level of 92, the underlier rose 19\.6%\./)
+    expect(explainOutcome(both, paymentBreakdown(both, { initial: 92, final: 110 }))).toMatch(/^Averaged over 5 observations and measured from its lookback level of 92, the underlier rose 19\.57%\./)
   })
 
   it('explains a note with no features', () => {
