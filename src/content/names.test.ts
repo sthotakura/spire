@@ -717,8 +717,10 @@ describe('the leveraged participation note', () => {
 })
 
 describe('marketing names for the samples', () => {
-  it('gives every sample at least one name', () => {
+  // A cliquet gets the protection names only, so the one that protects no principal has none, and a fixed payment rules out the names for
+  // following the underlier one for one (docs/marketing-names.md).
+  it('gives every sample at least one name, but two with a fixed payment', () => {
     const none = sampleProducts.filter(({ product }) => marketingNames(product).length === 0).map(({ name }) => name)
-    expect(none).toEqual([])
+    expect(none).toEqual(['Return note with a fixed payment', 'Buffered cliquet note with a fixed payment'])
   })
 })

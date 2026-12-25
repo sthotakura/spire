@@ -1,3 +1,4 @@
+import { fixedPaymentPercent } from './calculation'
 import { amortizationSummary } from './amortization'
 import { amortizationOf, autocallOf, issuerCallOf, holderPutOf, downsideOf, firstReviewMonthOf, floatingRateOf, hasNonCallPeriod, isExplicitSchedule, monthsPerReview, upsideOf, type CallMechanism, type Coupon, type Product, type RangeAccrual, type RateUnderlier, type ReviewedMechanism, type TieredRange } from '../domain/note'
 import type { ConceptId } from './concepts'
@@ -254,6 +255,8 @@ export function summarize(note: Product): SummarySegment[] {
     const one = tiered.tiers.length === 1
     clauses.push({ text: `${one ? 'a fixed return' : 'fixed returns'} of ${rangesPhrase(tiered)} of the ${barrierFrom}, and principal alone outside ${one ? 'it' : 'them'}`, concept: 'tiered-range' })
   }
+  const { fixedPayment } = note.payoff
+  if (fixedPayment !== undefined) clauses.push({ text: `a fixed ${Number.isFinite(fixedPayment) ? fixedPaymentPercent(fixedPayment) : '—'} of principal at maturity, whatever the underlier does`, concept: 'fixed-payment' })
   const features: SummarySegment[] = clauses.flatMap((clause, index) => [{ text: index === 0 ? ', with ' : index === clauses.length - 1 ? ' and ' : ', ' }, clause])
 
   // Delivery is how the product pays, not part of what it pays, so it is a sentence of its own.

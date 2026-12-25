@@ -86,6 +86,12 @@ that adds up 20 quarterly returns, each counted up to 4.25%. It repays principal
 in full at maturity when the sum is negative, and pays at most 85% above it, the
 20 caps together. It also pays a fixed coupon of 1% a year.
 
+A cliquet need not protect principal. The
+[Buffered cliquet note with a fixed payment](https://sthotakura.github.io/spire/?example=buffered-cliquet-note-with-a-fixed-payment)
+adds up 13 monthly returns, each counted up to 3.15%, and loses principal when the
+sum is below −10%. Its [fixed payment](07-payoff-and-payment.md#fixed-payment) is
+the least it pays.
+
 ## Combining the methods
 
 The initial and final ends are separate choices. A single underlier can use

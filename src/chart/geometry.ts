@@ -91,8 +91,9 @@ export const upsideRateAboveDigitalFromY = (y: number, principal: number, top: n
   clampUpsideRate(Math.round((dragAmount(y, top, plot) / principal - 1 - digital) / gap * 100 / 5) * 5)
 
 // Dragging the slope handle sets the upside rate, snapped to 5%.
-export const upsideRateFromY = (y: number, principal: number, top: number, plot: Plot, cap?: number, upsideBarrier?: number) => {
-  const rate = (dragAmount(y, top, plot) / principal - 1) / slopeReturn(cap, upsideBarrier) * 100
+// A fixed payment lifts the line by its share of principal, which is no part of the rate.
+export const upsideRateFromY = (y: number, principal: number, top: number, plot: Plot, cap?: number, upsideBarrier?: number, fixedPayment = 0) => {
+  const rate = (dragAmount(y, top, plot) / principal - 1 - fixedPayment) / slopeReturn(cap, upsideBarrier) * 100
   return clampUpsideRate(Math.round(rate / 5) * 5)
 }
 

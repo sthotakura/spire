@@ -34,6 +34,8 @@ export function productCategory(note: Product): ProductCategory | undefined {
   if (note.wrapper === 'deposit' && isRate(upside)) return 'Capital Protection'
   // A coupon in place of upside, fixed or contingent, as in the Swiss Express and reverse convertible types, with or without a call.
   if (note.wrapper !== 'deposit' && note.coupon !== undefined && upside === undefined) return 'Yield Enhancement'
+  // A fixed payment in place of upside is taken the same way: a fixed amount for bearing the fall (docs/fixed-payment.md).
+  if (payoff.fixedPayment !== undefined && upside === undefined && isRate(downside)) return 'Yield Enhancement'
   // A call without a coupon, or a coupon beside upside participation, is not placed, so it gets no category.
   if (note.wrapper !== 'deposit' && maturityOrPut(note) && note.coupon === undefined && (isRate(upside) || isRate(downside))) return 'Participation'
   return undefined
@@ -56,6 +58,7 @@ function maturityOnlyNote(note: Product, name: string): string {
     parts.push(note.coupon.accrual !== undefined ? 'The name does not cover the range accrual coupon, paid on every coupon review in proportion to the days in range.'
       : note.coupon.barrier === undefined ? `The name does not cover the ${fixedRateOf(note.coupon) === undefined ? 'floating coupon, paid on every coupon review at its reference rate' : 'fixed coupon, paid on every coupon review'}.` : 'The name does not cover the contingent coupon, paid on the reviews that meet its barrier.')
   }
+  if (note.payoff.fixedPayment !== undefined) parts.push('The name does not cover the fixed payment, added at maturity whatever the underlier does.')
   if (note.payoff.digitalReturn !== undefined && name !== 'Digital return note') parts.push('The name does not cover the digital return, a fixed return paid as a minimum at or above its barrier.')
   return parts.join(' ')
 }
@@ -129,7 +132,7 @@ export function marketingNames(note: Product): MarketingName[] {
   // describe a note that only follows the underlier, to maturity or to a holder's put, so a call or a coupon rules them out. Outperformance allows a cap
   // because the SSPA map's glossary lists capped participation as an additional feature that can be added to a product type, not a type of its own.
   const unprotected = protection === undefined || protection === 0
-  if (note.wrapper !== 'deposit' && maturityOrPut(note) && note.coupon === undefined && note.payoff.digitalReturn === undefined && unprotected && buffer === undefined && barrier === undefined && upsideBarrier === undefined && (cap === undefined || hasCap) && isRate(upside) && (downside === undefined || isRate(downside))) {
+  if (note.wrapper !== 'deposit' && maturityOrPut(note) && note.coupon === undefined && note.payoff.digitalReturn === undefined && note.payoff.fixedPayment === undefined && unprotected && buffer === undefined && barrier === undefined && upsideBarrier === undefined && (cap === undefined || hasCap) && isRate(upside) && (downside === undefined || isRate(downside))) {
     if (downside === 1 && upside === 1 && cap === undefined) {
       names.push({ name: 'Tracker', vocabulary: 'SSPA', reason: 'Participation is one for one, up and down: a rate of 100% in each direction.', concepts: ['upside', 'downside'] })
       // The same payoff under the name in the titles of public notes. Seller usage, and the filings read do not define it, so the reason gives the general meaning of delta.
@@ -205,7 +208,7 @@ export function marketingNames(note: Product): MarketingName[] {
   // and once reached makes the note follow the underlier one for one. They describe a note that only follows the underlier to maturity.
   const absoluteReturn = downsideOf(note)?.absoluteReturn
   const initialLookback = note.underlier.kind !== 'rate' && note.underlier.determination.initial.kind === 'lookback'
-  if (note.wrapper !== 'deposit' && note.redemption.kind === 'bullet' && note.coupon === undefined && note.payoff.digitalReturn === undefined && unprotected && buffer === undefined && barrier !== undefined && cap === undefined && upsideBarrier === undefined && downside === 1 && isRate(upside)) {
+  if (note.wrapper !== 'deposit' && note.redemption.kind === 'bullet' && note.coupon === undefined && note.payoff.digitalReturn === undefined && note.payoff.fixedPayment === undefined && unprotected && buffer === undefined && barrier !== undefined && cap === undefined && upsideBarrier === undefined && downside === 1 && isRate(upside)) {
     const observed = barrier.observation === 'daily-close'
       ? 'The Swiss barrier is observed during the product’s life, as this one is, on every close.'
       : 'The Swiss barrier is observed during the product’s life; this one is read on the final date only, so the contract differs.'
@@ -306,7 +309,8 @@ function leveragedUpsideNames(note: Product): MarketingName[] {
   const protection = payoff.principalProtection
   const cap = upside?.cap
   if (note.wrapper === 'deposit' || note.redemption.kind !== 'bullet' || note.coupon !== undefined || note.settlement === 'delivery') return []
-  if (payoff.minimumReturn !== undefined || payoff.barrierAbsoluteReturn !== undefined) return []
+  // None of the filings read has a fixed payment.
+  if (payoff.minimumReturn !== undefined || payoff.barrierAbsoluteReturn !== undefined || payoff.fixedPayment !== undefined) return []
   if (protection !== undefined && !(Number.isFinite(protection) && protection >= 0 && protection <= 1)) return []
   if (upside === undefined || !isRate(upside.rate) || upside.rate <= 1 || upside.barrier !== undefined) return []
   if (downside !== undefined && !isRate(downside.rate)) return []

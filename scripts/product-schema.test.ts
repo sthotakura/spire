@@ -175,6 +175,7 @@ describe('product schema', () => {
       ['a blank reference rate name', withFloating({ reference: ' ' }), false],
       ...[[-0.051, false], [-0.05, true], [0.2, true], [0.201, false]].map(([value, ok]): [string, Product, boolean] => [`range accrual upper bound ${value}`, withAccrual({ upperBound: value as number }), ok as boolean]),
       ...[[0, false], [0.0001, true]].map(([value, ok]): [string, Product, boolean] => [`cliquet periodic cap ${value}`, determined({ initial: { kind: 'given', level: 100 }, final: { kind: 'cliquet', resets: { frequency: 'quarterly' }, periodicCap: value as number } }), ok as boolean]),
+      ...[[0, false], [0.0001, true], [2, true]].map(([value, ok]): [string, Product, boolean] => [`fixed payment ${value}`, withPayoff({ participations: [{ direction: 'downside', rate: 1 }], fixedPayment: value as number }), ok as boolean]),
       ['a blank range accrual reference name', withAccrual({ reference: ' ' }), false],
       ['tiered range return 0', tiered(0.9, 1.1, 0), false], ['tiered range return 0.01', tiered(0.9, 1.1, 0.01), true],
       ...[[0, false], [0.01, true], [-0.01, false]].map(([value, ok]): [string, Product, boolean] => [`tiered range lower bound ${value} of the initial level`, tiered(value as number, 1.1), ok as boolean]),

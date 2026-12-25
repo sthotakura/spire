@@ -66,6 +66,14 @@ describe('drag conversions', () => {
     expect(upsideRateFromY(plot.bottom, 1000, 2000, plot)).toBe(5)
   })
 
+  // With a 9% fixed payment on a cliquet whose highest return is 40.95%, the handle sits at 1,294.75 for a 100% rate.
+  it('reads the same rate back from the slope handle when a fixed payment lifts the line', () => {
+    for (const rate of [50, 100, 150]) {
+      const height = 1000 * (1 + slopeLevel(100, 0.4095) / 100 * rate / 100 - rate / 100 + 0.09)
+      expect(upsideRateFromY(amountToY(height, 2000, plot), 1000, 2000, plot, 0.4095, undefined, 0.09)).toBe(rate)
+    }
+  })
+
   it('sets the cap from the height as a return on principal, snapped to 1% and limited to 1% to 100%', () => {
     expect(capFromY(amountToY(1200, 2000, plot), 1000, 2000, plot)).toBe(20)
     expect(capFromY(amountToY(1204.4, 2000, plot), 1000, 2000, plot)).toBe(20)

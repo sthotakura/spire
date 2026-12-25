@@ -143,6 +143,8 @@ export function paymentFormula(note: Product): FormulaLine[] {
   if (note.payoff.minimumReturn !== undefined) lines.push({ segments: [{ text: 'floored at ' }, { text: 'Principal × (1 + Minimum)', concept: 'minimum-return' }] })
   else if (principalProtection !== undefined) lines.push({ segments: [{ text: 'floored at ' }, { text: 'Principal × Protection', concept: 'protection' }] })
   else if (downside) lines.push({ segments: [{ text: 'floored at 0' }] })
+  // Added after the floor, so it is paid even when everything else is lost.
+  if (note.payoff.fixedPayment !== undefined) lines.push({ segments: [{ text: '+ ' }, { text: 'Principal × Fixed payment', concept: 'fixed-payment' }] })
   return lines
 }
 
@@ -241,7 +243,9 @@ export function paymentInWords(note: Product): string {
     : ` Above ${percent(upsideBarrier.level)} of its ${from} level, a rise adds ${upsideBarrier.rebate === undefined ? 'nothing' : `only a fixed ${percent(upsideBarrier.rebate)} of principal`}.`
   // With a minimum return a fall pays the minimum, which the limits below state.
   const digitalSentence = !digital ? '' : digitalDaily ? ` If ${name} never closes below ${digitalLevel}, the payment is ${digitalPays}, whatever the final level.` : ` If ${name} ends at or above ${digitalLevel}, the payment is ${digitalPays}.`
-  const unchanged = !upside ? ' A rise leaves principal unchanged.' : !downside && minimum === undefined ? ' A fall leaves principal unchanged.' : ''
+  // With a fixed payment the rest of the payoff is one part of what the note pays, so its limits are said to be that part's.
+  const { fixedPayment } = note.payoff
+  const unchanged = fixedPayment !== undefined ? (!upside ? ' A rise adds nothing.' : !downside ? ' A fall takes nothing away.' : '') : !upside ? ' A rise leaves principal unchanged.' : !downside && minimum === undefined ? ' A fall leaves principal unchanged.' : ''
 
   const floor = minimum !== undefined ? amount(principal * (1 + minimum)) : principalProtection !== undefined ? amount(principal * principalProtection) : downside ? 'zero' : undefined
   // The cap limits a rise only, so with absolute return the highest payment is the larger of the cap and the most a fall can pay.
@@ -249,10 +253,11 @@ export function paymentInWords(note: Product): string {
   const ceiling = highest !== undefined ? amount(principal * highest) : undefined
   const limits = ceiling && floor ? ` The payment never goes above ${ceiling} or below ${floor}.`
     : ceiling ? ` The payment never goes above ${ceiling}.`
-      : floor ? ` The payment never goes below ${floor}.` : ''
+      : floor ? ` ${fixedPayment === undefined ? 'The payment' : 'This part of the payment'} never goes below ${floor}.` : ''
+  const fixed = fixedPayment === undefined ? '' : ` The ${note.wrapper} also pays a fixed ${amount(principal * fixedPayment)} at maturity, whatever the underlier does.`
 
   const factor = note.redemption.adjustmentFactor ?? 1
   const adjustment = factor === 1 ? '' : ` The final level is first multiplied by ${percent(factor)}, so the return is zero when ${name} ends at about ${percent(1 / factor)} of its ${from} level.`
   const measured = cliquet === undefined ? '' : `The cliquet return adds up the ${cliquet.resets.frequency} returns of ${underlierName(note)}, each measured from the level at the start of its period and counted up to ${percent(cliquet.periodicCap)}. `
-  return inReturnWords(note, `${measured}${moves[0].toUpperCase()}${moves.slice(1)}.${adjustment}${larger}${atUpsideBarrier}${unchanged}${digitalSentence}${limits}`)
+  return inReturnWords(note, `${measured}${moves[0].toUpperCase()}${moves.slice(1)}.${adjustment}${larger}${atUpsideBarrier}${unchanged}${digitalSentence}${limits}${fixed}`)
 }

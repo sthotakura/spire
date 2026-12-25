@@ -98,6 +98,7 @@ const hints = {
   'measured-from': 'What a rise is measured from. From the initial level, the rate applies to the whole rise, and the digital return is a minimum beneath it. From the digital return level, the payment stays at the digital return until the underlier has risen by that much, and the rate applies only to the rise beyond that level, added to the digital return. That level is 100% plus the digital return. Issuers call it the upside leverage threshold or the upside threshold value.',
   'digital-barrier': 'A level of the underlier, as a percentage of the initial level, at most 100%. It is reached at or above its level, so a level exactly at it earns the digital return, and one just below it does not. It reads the final level only; a worst-of basket reaches it when every asset is at or above its level.',
   'minimum-return': 'The lowest return the deposit pays on principal, whatever the underlier does. The payment is the greater of the participated payment and principal plus this return, so it is a floor, not an addition.',
+  'fixed-payment': 'An amount paid once, at maturity, whatever the underlier does. It is added to what the rest of the payoff pays, after that is floored at zero, so it is not a floor, and it is not a coupon: nothing is paid before maturity.',
   'basket-return': 'How a basket’s asset returns make its one return. Weighted adds up each asset’s return times its weight. Worst of uses the return of the asset that performs worst, so a fall in any one asset counts in full. Best of uses the return of the asset that performs best. The basket level starts at 100 and moves by that return, and the payoff reads it as it reads a single asset’s level.',
   weight: 'The asset’s share of the basket, fixed on the pricing date. The weights add up to 100%: the total beside Add asset shows how much is left to allocate, or how much is over.',
 }
@@ -407,14 +408,14 @@ const observedLevels = ref<number[]>([startingFinalLevel])
 // The part of the note the reader is looking at. It highlights that part's outline row, sentence phrase, JSON lines and chart elements.
 const selected = ref<ConceptId>('payoff')
 const select = (concept: ConceptId) => { selected.value = concept }
-const conceptColors: Record<ConceptId, string> = { wrapper: '#4f6fae', redemption: '#2e8b83', 'adjustment-factor': '#5b8a72', schedule: '#2c8ea3', trigger: '#1f8a70', 'trigger-step': '#7a9a1e', 'call-amount': '#0f766e', 'final-call': '#3d7ea6', 'first-review': '#4d7c9b', autocall: '#1f7a8c', 'issuer-call': '#5c6bc0', 'issuer-schedule': '#5a7fb5', 'issuer-first-review': '#6a78a8', 'issuer-call-amount': '#4f5bab', 'holder-put': '#7b5ea7', 'put-schedule': '#6a6fb0', 'put-first-review': '#80679f', amortization: '#3b7d5c', coupon: '#b5446e', 'coupon-schedule': '#9b4d7a', 'coupon-barrier': '#8a5a00', memory: '#55708a', underlier: '#7a5cb5', asset: '#9c6ade', determination: '#b7791f', 'initial-level': '#8b4f2b', 'final-level': '#6b6412', 'basket-return': '#5f5aa2', payoff: '#42536d', protection: '#2369bd', 'minimum-return': '#4338ca', 'digital-return': '#c2255c', 'digital-barrier': '#087f5b', 'tiered-range': '#b8577e', upside: '#2b8a3e', 'measured-from': '#5c7f1a', downside: '#d9480f', cap: '#a23b8c', buffer: '#1aa3b8', barrier: '#9775fa', 'absolute-return': '#d4a017', settlement: '#8d5a3b' }
+const conceptColors: Record<ConceptId, string> = { wrapper: '#4f6fae', redemption: '#2e8b83', 'adjustment-factor': '#5b8a72', schedule: '#2c8ea3', trigger: '#1f8a70', 'trigger-step': '#7a9a1e', 'call-amount': '#0f766e', 'final-call': '#3d7ea6', 'first-review': '#4d7c9b', autocall: '#1f7a8c', 'issuer-call': '#5c6bc0', 'issuer-schedule': '#5a7fb5', 'issuer-first-review': '#6a78a8', 'issuer-call-amount': '#4f5bab', 'holder-put': '#7b5ea7', 'put-schedule': '#6a6fb0', 'put-first-review': '#80679f', amortization: '#3b7d5c', coupon: '#b5446e', 'coupon-schedule': '#9b4d7a', 'coupon-barrier': '#8a5a00', memory: '#55708a', underlier: '#7a5cb5', asset: '#9c6ade', determination: '#b7791f', 'initial-level': '#8b4f2b', 'final-level': '#6b6412', 'basket-return': '#5f5aa2', payoff: '#42536d', protection: '#2369bd', 'minimum-return': '#4338ca', 'fixed-payment': '#a61e4d', 'digital-return': '#c2255c', 'digital-barrier': '#087f5b', 'tiered-range': '#b8577e', upside: '#2b8a3e', 'measured-from': '#5c7f1a', downside: '#d9480f', cap: '#a23b8c', buffer: '#1aa3b8', barrier: '#9775fa', 'absolute-return': '#d4a017', settlement: '#8d5a3b' }
 const conceptStyle = (concept: ConceptId) => ({ '--c': conceptColors[concept] })
 const highlighted = (concept: ConceptId) => isHighlighted(selected.value, concept)
 
 // Payoff features are added one at a time to a payoff that starts with none. A removed feature keeps its last value.
 // A buffer, barrier or absolute return belongs to downside participation and a cap or upside barrier to upside participation, so each is added under its direction.
 // A rebate belongs to the upside barrier.
-type FeatureId = 'tiered-range' | 'absolute-both' | 'absolute-return' | 'conditional' | 'barrier' | 'buffer' | 'cap' | 'digital' | 'downside' | 'minimum' | 'protection' | 'rebate' | 'upside-barrier' | 'upside'
+type FeatureId = 'tiered-range' | 'absolute-both' | 'absolute-return' | 'conditional' | 'barrier' | 'buffer' | 'cap' | 'digital' | 'downside' | 'fixed' | 'minimum' | 'protection' | 'rebate' | 'upside-barrier' | 'upside'
 const payoffFeatures: ReadonlyArray<{ id: FeatureId; label: string; description: string; available: boolean; requires?: ParticipationDirection }> = [
   { id: 'absolute-return', label: 'Absolute return', description: 'Pays a fall within the buffer, or ending above the downside barrier, as a gain.', available: true, requires: 'downside' },
   { id: 'absolute-both', label: 'Absolute return (both directions)', description: 'Pays the absolute value of the underlier’s return, a rise or a fall alike, until it goes beyond the feature’s lower or upper barrier. After that it pays a fixed return, or only principal.', available: true },
@@ -424,6 +425,7 @@ const payoffFeatures: ReadonlyArray<{ id: FeatureId; label: string; description:
   { id: 'digital', label: 'Digital', description: 'Pays a predefined amount if a stated condition is met.', available: true },
   { id: 'barrier', label: 'Downside barrier', description: 'Downside participation applies only if the underlier ends below a stated level.', available: true, requires: 'downside' },
   { id: 'downside', label: 'Downside participation', description: 'Negative underlier return is multiplied by the downside participation rate until the protection floor applies.', available: true },
+  { id: 'fixed', label: 'Fixed payment', description: 'Pays a stated share of principal at maturity, whatever the underlier does, on top of the rest of the payoff.', available: true },
   { id: 'minimum', label: 'Minimum return', description: 'Sets the lowest return paid on principal, whatever the underlier does.', available: true },
   { id: 'protection', label: 'Principal protection', description: 'Sets the minimum contractual maturity payment as a percentage of principal.', available: true },
   { id: 'rebate', label: 'Rebate', description: 'Pays a fixed return in place of upside participation once the upside barrier is reached.', available: true },
@@ -476,6 +478,8 @@ const dailyBlockedReason = (barrier: ParticipationDirection | 'digital') => {
 }
 const minimumSelected = ref(false)
 const minimumPercent = ref(firstFeatureValues.minimum)
+const fixedSelected = ref(false)
+const fixedPercent = ref(firstFeatureValues.fixedPayment)
 // A digital return: a fixed return on principal, paid as a floor at or above its barrier, which it owns. The barrier is read on the final date or on every close.
 const digitalSelected = ref(false)
 // Whether upside participation is measured from the digital return. It has no terms of its own, and needs a digital return.
@@ -519,14 +523,15 @@ const removeTier = (index: number) => {
   rows.value = rows.value.filter((_, i) => i !== index)
 }
 const selectedDirections = computed(() => (['downside', 'upside'] as ParticipationDirection[]).filter((direction) => selectedParticipation[direction]))
-const isAdded = (id: FeatureId) => id === 'tiered-range' ? tieredSelected.value : id === 'digital' ? digitalSelected.value : id === 'absolute-both' ? bothWaysSelected.value : id === 'conditional' ? conditionalSelected.value : id === 'protection' ? protectionSelected.value : id === 'minimum' ? minimumSelected.value : id === 'cap' ? capSelected.value : id === 'buffer' ? bufferSelected.value : id === 'barrier' ? barrierSelected.value : id === 'upside-barrier' ? upsideBarrierSelected.value : id === 'rebate' ? rebateSelected.value : id === 'absolute-return' ? absoluteSelected.value : id === 'downside' || id === 'upside' ? selectedParticipation[id] : false
+const isAdded = (id: FeatureId) => id === 'tiered-range' ? tieredSelected.value : id === 'digital' ? digitalSelected.value : id === 'absolute-both' ? bothWaysSelected.value : id === 'conditional' ? conditionalSelected.value : id === 'protection' ? protectionSelected.value : id === 'minimum' ? minimumSelected.value : id === 'fixed' ? fixedSelected.value : id === 'cap' ? capSelected.value : id === 'buffer' ? bufferSelected.value : id === 'barrier' ? barrierSelected.value : id === 'upside-barrier' ? upsideBarrierSelected.value : id === 'rebate' ? rebateSelected.value : id === 'absolute-return' ? absoluteSelected.value : id === 'downside' || id === 'upside' ? selectedParticipation[id] : false
 // Why a feature cannot be added yet, or null when it can: it needs its direction first, a buffer and a barrier are not combined,
 // and absolute return pays the falls a buffer or barrier keeps from downside participation, so it needs one of them.
 // A deposit is repaid in full, so it takes nothing that could pay less than principal; a minimum return is on deposits only.
-const depositExcludes: ReadonlyArray<FeatureId> = ['downside', 'buffer', 'barrier', 'protection', 'digital', 'tiered-range']
+const depositExcludes: ReadonlyArray<FeatureId> = ['downside', 'buffer', 'barrier', 'protection', 'digital', 'fixed', 'tiered-range']
 // Why a redemption cannot be chosen, or null: the same rules productIssues enforces. The one already chosen stays available.
 const redemptionBlockedReason = (id: string) => {
   if (id === 'early-redemption' && cliquetSelected.value) return 'not with a cliquet'
+  if (id === 'early-redemption' && fixedSelected.value) return 'not with a fixed payment'
   if (id === 'early-redemption' && !scheduled.value && (dailySelected.value || bothWaysSelected.value)) return 'not with a daily barrier'
   return null
 }
@@ -539,7 +544,7 @@ const putBlockedReason = computed(() => {
   const plain = payoff.participations.every((participation) => participation.direction === 'downside'
     ? participation.buffer === undefined && participation.barrier === undefined && participation.absoluteReturn === undefined
     : participation.barrier === undefined && participation.cap === undefined && participation.measuredFrom === undefined)
-  if (rates !== 'downside:1 upside:1' || !plain || payoff.principalProtection !== undefined || payoff.digitalReturn !== undefined || payoff.barrierAbsoluteReturn !== undefined || payoff.minimumReturn !== undefined) return 'needs a tracker: 100% each way, nothing else'
+  if (rates !== 'downside:1 upside:1' || !plain || payoff.principalProtection !== undefined || payoff.digitalReturn !== undefined || payoff.barrierAbsoluteReturn !== undefined || payoff.minimumReturn !== undefined || payoff.fixedPayment !== undefined) return 'needs a tracker: 100% each way, nothing else'
   if (chosen.kind === 'basket' && chosen.determination.basketReturn.kind !== 'weighted') return 'not with a worst-of or best-of basket'
   if (chosen.kind !== 'rate' && chosen.determination.final.kind === 'averaging') return 'not with averaging'
   if (note.value.settlement === 'delivery') return 'not with delivery'
@@ -578,12 +583,25 @@ const deliveryBlockedReason = computed(() => {
   if (chosen.kind === 'basket' && chosen.determination.basketReturn.kind !== 'worst-of') return 'one stock or worst-of'
   if (chosen.determination.final.kind === 'averaging') return 'not with averaging'
   if (cliquetSelected.value) return 'not with a cliquet'
+  if (fixedSelected.value) return 'not with a fixed payment'
   if ((payoff.principalProtection ?? 0) > 0) return 'not with protection'
   if (downside.rate * (1 - (downside.buffer ?? 0)) > 1 + 1e-9) return 'downside rate too high'
   return null
 })
-// The features no public note read shows beside a cliquet: every one but participation, a buffer and principal protection.
-const besideCliquet: ReadonlyArray<FeatureId> = ['upside', 'downside', 'buffer', 'protection']
+// The features no public note read shows beside a cliquet: every one but participation, a buffer, principal protection and a fixed payment.
+const besideCliquet: ReadonlyArray<FeatureId> = ['upside', 'downside', 'buffer', 'protection', 'fixed']
+// And those beside a fixed payment: participation and a buffer.
+const besideFixed: ReadonlyArray<FeatureId> = ['upside', 'downside', 'buffer']
+// Why a fixed payment cannot be added, or null: the same rules productIssues enforces, in short.
+const fixedBlockedReason = () => {
+  if (endsEarly.value || amortized.value) return 'Not with early redemption'
+  if (adjustmentFactor.value !== undefined) return 'Not with an adjustment factor'
+  if (settlementKind.value === 'delivery') return 'Not with delivery'
+  if (couponSelected.value) return 'Not with a coupon'
+  const other = payoffFeatures.find((feature) => isAdded(feature.id) && !besideFixed.includes(feature.id))
+  if (other !== undefined) return `Not with ${other.label.toLowerCase()}`
+  return selectedDirections.value.length ? null : 'Needs participation'
+}
 // Why a cliquet cannot be chosen, or null: the same rules productIssues enforces, in short. Once chosen it stays available, and the
 // issues on its row say what no longer fits.
 const cliquetBlockedReason = computed(() => {
@@ -601,6 +619,8 @@ const cliquetBlockedReason = computed(() => {
 const blockedReason = (id: FeatureId) => {
   if (cliquetSelected.value && !besideCliquet.includes(id)) return 'Not with a cliquet'
   if (wrapper.value === 'deposit' && depositExcludes.includes(id)) return 'Not on a deposit'
+  if (id === 'fixed' && !fixedSelected.value && fixedBlockedReason()) return fixedBlockedReason()
+  if (fixedSelected.value && id !== 'fixed' && !besideFixed.includes(id)) return 'Not with a fixed payment'
   // A holder put needs a tracker: participation both ways and nothing else.
   if (puttable.value && id !== 'upside' && id !== 'downside') return 'Not with a holder put'
   if (wrapper.value !== 'deposit' && id === 'minimum') return 'Deposits only'
@@ -641,6 +661,7 @@ const blockedReason = (id: FeatureId) => {
 // unavailable while the payoff has a feature it does not allow.
 const wrapperBlockedReason = (id: string) => {
   if (id === 'deposit' && cliquetSelected.value) return 'Not with a cliquet'
+  if (id === 'deposit' && fixedSelected.value) return 'Not with a fixed payment'
   if (id === 'deposit' && selectedParticipation.downside) return 'Not with downside participation'
   if (id === 'deposit' && protectionSelected.value) return 'Not with principal protection'
   if (id === 'deposit' && digitalSelected.value) return 'Not with a digital return'
@@ -653,7 +674,7 @@ const setWrapper = (id: string) => {
   beginGesture()
   wrapper.value = id
 }
-const hasFeatures = computed(() => tieredSelected.value || bothWaysSelected.value || digitalSelected.value || protectionSelected.value || minimumSelected.value || capSelected.value || bufferSelected.value || barrierSelected.value || selectedDirections.value.length > 0)
+const hasFeatures = computed(() => tieredSelected.value || bothWaysSelected.value || digitalSelected.value || protectionSelected.value || minimumSelected.value || fixedSelected.value || capSelected.value || bufferSelected.value || barrierSelected.value || selectedDirections.value.length > 0)
 
 const paletteOpen = ref(false)
 const paletteQuery = ref('')
@@ -681,6 +702,7 @@ const addFeature = async (id: FeatureId) => {
   if (id === 'protection') protectionSelected.value = true
   else if (id === 'tiered-range') tieredSelected.value = true
   else if (id === 'minimum') minimumSelected.value = true
+  else if (id === 'fixed') fixedSelected.value = true
   else if (id === 'digital') digitalSelected.value = true
   else if (id === 'cap') capSelected.value = true
   else if (id === 'buffer') bufferSelected.value = true
@@ -704,6 +726,7 @@ const removeFeature = async (id: FeatureId) => {
     if (isRate.value) underlierKind.value = 'single'
   }
   else if (id === 'minimum') minimumSelected.value = false
+  else if (id === 'fixed') fixedSelected.value = false
   else if (id === 'digital') digitalSelected.value = false
   else if (id === 'cap') capSelected.value = false
   else if (id === 'buffer') bufferSelected.value = false
@@ -724,7 +747,7 @@ const removeFeature = async (id: FeatureId) => {
   if (id === 'upside-barrier') rebateSelected.value = false
   if (id === 'absolute-both') conditionalSelected.value = false
   // The barrier concept belongs to both barriers, so it stays selected while either remains.
-  if ((selected.value === 'barrier' && !barrierSelected.value && !upsideBarrierSelected.value && !bothWaysSelected.value) || selected.value === id || (id === 'minimum' && selected.value === 'minimum-return') || (id === 'digital' && (selected.value === 'digital-return' || selected.value === 'digital-barrier')) || (id === 'downside' && (selected.value === 'buffer' || selected.value === 'barrier' || selected.value === 'absolute-return'))
+  if ((selected.value === 'barrier' && !barrierSelected.value && !upsideBarrierSelected.value && !bothWaysSelected.value) || selected.value === id || (id === 'minimum' && selected.value === 'minimum-return') || (id === 'fixed' && selected.value === 'fixed-payment') || (id === 'digital' && (selected.value === 'digital-return' || selected.value === 'digital-barrier')) || (id === 'downside' && (selected.value === 'buffer' || selected.value === 'barrier' || selected.value === 'absolute-return'))
     || ((id === 'buffer' || id === 'barrier') && selected.value === 'absolute-return') || (id === 'upside' && selected.value === 'cap') || (id === 'absolute-both' && selected.value === 'absolute-return')) selected.value = 'payoff'
   await nextTick()
   addButton.value?.focus()
@@ -831,6 +854,7 @@ const note = computed<Product>(() => ({
     principalProtection: protectionSelected.value ? protectionPercent.value / 100 : undefined,
     digitalReturn: digitalSelected.value ? { amount: fractionFrom(digitalPercent.value), barrier: { level: fractionFrom(digitalBarrierPercent.value), observation: digitalObservation.value } } : undefined,
     minimumReturn: minimumSelected.value ? fractionFrom(minimumPercent.value) : undefined,
+    fixedPayment: fixedSelected.value ? fractionFrom(fixedPercent.value) : undefined,
     tieredRange: tieredSelected.value ? { tiers: activeTiers.value.value.map(({ lowerPercent, upperPercent, amountPercent }) => ({ lowerBound: fractionFrom(lowerPercent), upperBound: fractionFrom(upperPercent), amount: fractionFrom(amountPercent) })) } : undefined,
   },
 }))
@@ -1154,7 +1178,8 @@ const payoffDescription = computed(() => {
     : 'stays at principal for negative underlier returns'
   const rise = selectedParticipation.upside ? `rises with ${measuredFromDigital.value && digitalSelected.value ? 'underlier returns above the digital return' : 'positive underlier returns'}${capSelected.value ? ' until the cap applies' : upsideBarrierSelected.value ? `, until the upside barrier is reached, then drops to ${rebateSelected.value ? 'principal plus the rebate' : 'principal'}` : ''}` :'stays at principal for flat or positive underlier returns'
   const digitalText = digitalSelected.value ? ` At or above ${formatPercent(digitalBarrierPercent.value / 100)} of the ${lookingBack.value ? 'lookback' : 'initial'} level it pays at least ${formatAmount(principal.value * (1 + digitalPercent.value / 100))}, principal plus the digital return, so the payment jumps there${dailyDigital.value ? ', unless a close went below it' : ''}.` : ''
-  return `Contractual maturity payment ${fall}. It ${rise}.${digitalText}${minimumSelected.value ? ' It never falls below principal plus the minimum return.' : ''}${dailySelected.value ? ' A dashed line shows the payment if the barrier had been reached on an earlier close.' : ''}`
+  const lifted = (text: string) => !fixedSelected.value ? text : text.replace(/at principal/g, 'at principal plus the fixed payment').replace('not below zero', 'not below the fixed payment')
+  return `Contractual maturity payment ${lifted(fall)}. It ${lifted(rise)}.${digitalText}${minimumSelected.value ? ' It never falls below principal plus the minimum return.' : ''}${dailySelected.value ? ' A dashed line shows the payment if the barrier had been reached on an earlier close.' : ''}`
 })
 
 const calculation = computed(() => {
@@ -1414,7 +1439,7 @@ const dragMove = (id: HandleId, event: PointerEvent) => {
   else if (id === 'floor') protectionPercent.value = protectionFromY(point.y, principal.value, top, plot)
   else if (id === 'slope') participationPercent.upside = digitalMeasure.value !== undefined
     ? upsideRateAboveDigitalFromY(point.y, principal.value, top, plot, digitalMeasure.value, slopeGapAboveDigital(digitalMeasure.value, capFraction.value))
-    : upsideRateFromY(point.y, principal.value, top, plot, capFraction.value, upsideBarrierFraction.value)
+    : upsideRateFromY(point.y, principal.value, top, plot, capFraction.value, upsideBarrierFraction.value, note.value.payoff.fixedPayment)
   else if (id === 'cap') capPercent.value = capFromY(point.y, principal.value, top, plot)
   else if (id === 'digital') digitalPercent.value = digitalFromY(point.y, principal.value, top, plot)
   else if (id === 'digital-barrier') digitalBarrierPercent.value = digitalBarrierFromX(point.x, axisScale.value, plot, determinedInitialLevel.value)
@@ -1571,11 +1596,11 @@ const chart = computed(() => {
   const capHandleX = capSelected.value ? (capOnCurve ? x(bindLevel as number) : plot.left + (plot.right - plot.left) * 0.8) : null
   // The bubble normally sits above its dot. It drops below near the top of the plot, or when it would cover a handle.
   const bubbleX = finalHandle && clamp(finalHandle.x - bubbleWidth / 2, plot.left + 2, plot.right - bubbleWidth - 2)
-  // The buffer handle sits where losses start, which is always on the principal line. With absolute return the payment jumps
+  // The buffer handle sits where losses start, on the principal line or the fixed payment above it. With absolute return the payment jumps
   // there, and the handle sits on the end the buffer level pays, at the top of the jump.
   const bufferAt = bufferLevel(initial, bufferPercent.value / 100)
   const bufferX = bufferSelected.value ? x(bufferAt) : null
-  const bufferY = absoluteSelected.value ? pinnedY(paymentAtEnd(note.value, at(bufferAt))) : y(principalAmount)
+  const bufferY = absoluteSelected.value || fixedSelected.value ? pinnedY(paymentAtEnd(note.value, at(bufferAt))) : y(principalAmount)
   // The barrier handle sits at the barrier on the principal line, where the payment is still principal. With absolute return
   // the payment there is the gain, at the top of the jump.
   const barrierX = barrierAt === undefined ? null : x(barrierAt)
@@ -1616,8 +1641,8 @@ const chart = computed(() => {
   // Labels say what each piece of the line does. Each sits by the middle of the longest stretch its concept sets, and they
   // are placed in priority order, the selected feature's first, clear of the bubble, the final-level dot and the principal label.
   const texts = payoffLabels(note.value, lastRate, lastShare)
-  // A minimum return is just above principal, so the principal label goes under its line there instead of over it.
-  const principalBelow = minimumSelected.value
+  // A minimum return or a fixed payment puts the line just above principal, so the principal label goes under its line instead of over it.
+  const principalBelow = minimumSelected.value || fixedSelected.value
   const longest = new Map<PayoffLabelKey, RegimeRun>()
   for (const run of runs) {
     // An upside barrier is the barrier concept, but its piece has its own label beside the barrier on downside participation.
@@ -1629,7 +1654,8 @@ const chart = computed(() => {
   const along = (run: RegimeRun) => [0.5, 0.25, 0.75].map((share) => Math.round(run.start + (run.end - run.start) * share))
   const anchors = new Map<PayoffLabelKey, number[]>([...longest].map(([key, run]) => [key, along(run)]))
   // The lowest payment is at a fall to zero, the first sample. A cap reached only beyond the axis is labelled at the last.
-  if (texts.lowest && runs[0] && regimeConcept.value[runs[0].regime] !== floorConcept.value) anchors.set('lowest', [0])
+  // Where the floor of zero sets it, there is nothing to label unless a fixed payment is added to it.
+  if (texts.lowest && runs[0] && (fixedSelected.value || regimeConcept.value[runs[0].regime] !== floorConcept.value)) anchors.set('lowest', [0])
   if (texts.cap && !anchors.has('cap')) anchors.set('cap', [levels.length - 1])
   // The dashed line is labelled by the middle of its longest stretch, like the pieces of the line.
   const longestBranch = branchRuns.reduce<RegimeRun | null>((best, run) => !best || run.end - run.start > best.end - best.start ? { regime: 'principal', ...run } : best, null)
@@ -1889,6 +1915,8 @@ function loadProduct(product: Product) {
   digitalBarrierPercent.value = payoff.digitalReturn ? percent(payoff.digitalReturn.barrier.level) : firstFeatureValues.digitalBarrier
   minimumSelected.value = payoff.minimumReturn !== undefined
   minimumPercent.value = payoff.minimumReturn !== undefined ? percent(payoff.minimumReturn) : firstFeatureValues.minimum
+  fixedSelected.value = payoff.fixedPayment !== undefined
+  fixedPercent.value = payoff.fixedPayment !== undefined ? percent(payoff.fixedPayment) : firstFeatureValues.fixedPayment
   tieredSelected.value = payoff.tieredRange !== undefined
   const loadedTiers = payoff.tieredRange?.tiers.map(({ lowerBound, upperBound, amount }) => ({ lowerPercent: percent(lowerBound), upperPercent: percent(upperBound), amountPercent: percent(amount) }))
   tierRows.value = loadedTiers && loaded.kind !== 'rate' ? loadedTiers : startingTiers.map((row) => ({ ...row }))
@@ -2129,7 +2157,7 @@ const chooseSample = (event: Event) => {
                 <li :class="['node', { sel: highlighted('coupon') }]" :style="conceptStyle('coupon')">
                   <div class="nrow" @click="select('coupon')" @focusin="focusRow('coupon')">
                     <span class="nlabel">Coupon<HintToggle id="coupon" about="the coupon" :text="hints.coupon" :active="activeHint === 'coupon'" @toggle="toggleHint('coupon')" /></span>
-                    <span class="ctrl pick"><select id="coupon-kind" v-model="couponSelected" aria-label="Coupon"><option :value="false">None</option><option :value="true">Paid on reviews</option></select></span>
+                    <span class="ctrl pick"><select id="coupon-kind" v-model="couponSelected" aria-label="Coupon"><option :value="false">None</option><option :value="true" :disabled="!couponSelected && fixedSelected">Paid on reviews{{ !couponSelected && fixedSelected ? ' (not with a fixed payment)' : '' }}</option></select></span>
                   </div>
                   <ul v-if="couponSelected">
                     <li :class="['node', { sel: highlighted('coupon-schedule') }]" :style="conceptStyle('coupon-schedule')">
@@ -2452,6 +2480,13 @@ const chooseSample = (event: Event) => {
                           </div>
                         </li>
                       </ul>
+                    </li>
+                    <li v-if="fixedSelected" :class="['node', { sel: highlighted('fixed-payment') }]" :style="conceptStyle('fixed-payment')">
+                      <div class="nrow" @click="select('fixed-payment')" @focusin="focusRow('fixed-payment')">
+                        <span class="nlabel">Fixed payment<HintToggle id="fixed-payment" about="fixed payment" :text="hints['fixed-payment']" :active="activeHint === 'fixed-payment'" @toggle="toggleHint('fixed-payment')" /></span>
+                        <span class="ctrl"><NumberInput id="rate-fixed" v-model="fixedPercent" class="num rate" aria-label="Fixed payment (% of principal)" /><span class="unit">%</span><button type="button" class="xbtn" aria-label="Remove fixed payment" @click.stop="removeFeature('fixed')">×</button></span>
+                      </div>
+                      <ul v-if="issuesFor('fixedPayment').length" class="errors" role="alert"><li v-for="message in issuesFor('fixedPayment')" :key="message">{{ message }}</li></ul>
                     </li>
                     <li v-if="!hasFeatures" class="empty-payoff">
                       <p>This {{ wrapper }} only repays principal. Add a feature, such as upside participation or {{ wrapper === 'deposit' ? 'a minimum return' : 'principal protection' }}, to change what it pays.</p>

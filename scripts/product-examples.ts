@@ -327,4 +327,8 @@ export const productExamples: ReadonlyArray<readonly [string, Product]> = [
       coupon: { schedule: { frequency: 'annual' }, rate: 0.01 },
     }),
   ],
+  [
+    'a fixed payment of 5% of principal at maturity, whatever the underlier does, on a note with 100% downside participation past a 20% buffer and no upside participation',
+    note({ participations: [{ direction: 'downside', rate: 1, buffer: 0.2 }], fixedPayment: 0.05 }, { term: { months: 13 } }),
+  ],
 ]

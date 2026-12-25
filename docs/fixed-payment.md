@@ -1,6 +1,6 @@
 # Fixed payment
 
-A proposal for one new payoff term: an amount paid once, at maturity, whatever the underlier does. **The owner agreed the decisions at the end on 25 December 2026. Nothing is built.** It has been reviewed twice against the code, and this version includes both sets of changes.
+A proposal for one new payoff term: an amount paid once, at maturity, whatever the underlier does. **The owner agreed the decisions at the end on 25 December 2026. It is built, with a sample from each filing. The owner compared the terms of the two Credit Suisse samples with the filings.**
 
 It is the one term missing for a sample of the Credit Suisse Buffered Cliquets, which [cliquet.md](cliquet.md) left out.
 
@@ -22,6 +22,8 @@ Two filings, both from Credit Suisse, read on 25 December 2026 through a text-ex
 - **It is not interest.** Both filings say the notes pay none. The 2022 filing calls its tax treatment uncertain.
 
 **One inconsistency.** The 2022 filing states $55.50 on its cover and in its key terms, and $54.50 in the assumptions and every row of its hypothetical table. The page does not explain it. This proposal uses the stated term, $55.50.
+
+**A third filing, read after the build.** [JPMorgan Return Notes due May 2011](https://www.sec.gov/Archives/edgar/data/19617/000089109210001948/e38740_424b2.htm) pay "$1,000 x (1 + Underlying Return) – Deduction Amount + Additional Amount": 100% participation both ways on a strategy index, plus $5.86 and minus $5.50 per $1,000. The filing calls the $0.36 difference the "Net Additional Amount" and pays it at every level, down to an index of zero. The sample states that difference as a fixed payment of 0.036%. The Deduction Amount, an index fee, is not modelled on its own. A note whose deduction is larger than its addition would need a negative amount, which the term refuses. It also shows a fixed payment can stand for interest: the filing says the Additional Amount "is intended to approximate interest". Percentages of a fixed payment are shown to four decimal places because of it.
 
 ## How it behaves
 
@@ -110,7 +112,7 @@ Several texts are true only when nothing is added after the floor. For a note wi
 | `outcome.ts`, no loss | "The contractual payment is 1,000, the same as principal." | "The rest of the payoff pays 1,000. The fixed payment adds 50, so the contractual payment is 1,050, 50 more than principal." |
 | `outcome.ts`, a loss of more than 100% | "The payment cannot fall below zero, so the contractual payment is 0, 1,000 less than principal." | "The rest of the payoff cannot fall below zero, so it pays 0. The fixed payment adds 50, so the contractual payment is 50, 950 less than principal." |
 | `calculation.ts`, protection step | "Not added, so some or all of the principal can be lost" | "Not added, so some or all of the principal can be lost, but not the fixed payment" |
-| `chart-labels.ts` | "Repays principal 1,000", "A fall of up to 20% repays principal" | "Pays principal plus the fixed 50", "A fall of up to 20% pays principal plus the fixed 50" |
+| `chart-labels.ts` | "Repays principal 1,000", "A fall of up to 20% repays principal" | "Pays 1,050", "A fall of up to 20% pays 1,050". Longer texts that name the fixed payment left no room for both labels. |
 | `chart-labels.ts`, lowest payment | At a fall to zero, without it | Includes it. Still left out for a cliquet. |
 | `App.vue`, the chart's accessible description | "stays at principal", "but not below zero" | "stays at principal plus the fixed payment", "but not below the fixed payment" |
 
@@ -122,7 +124,7 @@ The holder always receives at least the fixed payment, so no text may give zero 
 - **The slope handle.** It is drawn at the payment, and dragging it reads the rate back from its height. That reading must take the fixed payment off first: otherwise, on the cliquet sample, touching a 100% handle would set about 145%.
 - **The buffer handle** sits at a fixed height, principal. It moves to what the note pays at the buffer level.
 - **The principal label** goes under its line, as it does for a minimum return, because the payoff line runs just above it.
-- **The lowest-payment label** is dropped today where the zero floor sets the payment. With a fixed payment it is shown there, since that payment is no longer zero.
+- **The lowest-payment label** is dropped today where the zero floor sets the payment. With a fixed payment it may be shown there, since that payment is no longer zero. Like any label it is still left out when there is no clear space for it, which is common in that corner of the chart.
 - **Selecting the fixed payment** highlights its outline row, summary phrase, JSON line, rule line and calculation step. No stretch of the line is its own, so nothing is shaded.
 
 ### Names and category

@@ -143,6 +143,15 @@ export function explainOutcome(note: Product, breakdown: PaymentBreakdown): stri
   const comparison = difference > 0 ? `${units(difference)} more than principal`
     : difference < 0 ? `${units(difference)} less than principal`
       : 'the same as principal'
+  const { fixedPayment } = breakdown
+  if (fixedPayment !== undefined) {
+    // A fixed payment is combined with no cap or protection, so the only floor is zero.
+    const rest = units(Math.max(breakdown.floor, unflooredPayment))
+    const before = unflooredPayment < 0 ? `The rest of the payoff cannot fall below zero, so it pays ${rest}.`
+      : `${downsideTerm < 0 ? 'There is no principal protection, so the' : 'The'} rest of the payoff pays ${rest}.`
+    const result = `${before} The fixed payment adds ${units(fixedPayment)}, so the contractual payment is ${units(payment)}, ${comparison}.`
+    return inReturnWords(note, [movement, participation, result].join(' '))
+  }
   const result = `${reason ? `${reason[0].toUpperCase()}${reason.slice(1)}, so the` : 'The'} contractual payment is ${units(payment)}, ${comparison}.`
 
   return inReturnWords(note, [movement, participation, digitalSentence, result].filter(Boolean).join(' '))

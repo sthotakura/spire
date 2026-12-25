@@ -26,7 +26,8 @@ export function payoffLabels(product: Product, lastReferenceRate?: number, lastA
   const downside = downsideOf(product)
   const { principalProtection, minimumReturn } = product.payoff
 
-  labels.payoff = `Repays principal ${amount(principal)}`
+  const { fixedPayment } = product.payoff
+  labels.payoff = fixedPayment === undefined ? `Repays principal ${amount(principal)}` : `Pays ${amount(principal * (1 + fixedPayment))}`
   // A tiered range return pays a fixed amount in each range, narrowest first, and principal outside them.
   const tiered = product.payoff.tieredRange
   if (tiered !== undefined) {
@@ -63,7 +64,7 @@ export function payoffLabels(product: Product, lastReferenceRate?: number, lastA
   if (downside) {
     const { buffer, barrier, absoluteReturn, rate } = downside
     if (buffer !== undefined) {
-      labels.buffer = `A fall of up to ${percent(buffer)} repays principal`
+      labels.buffer = `A fall of up to ${percent(buffer)} ${fixedPayment === undefined ? 'repays principal' : `pays ${amount(principal * (1 + fixedPayment))}`}`
       labels.downside = `A fall past ${percent(buffer)} loses ${perPoint(rate)} per 1% beyond it`
     } else if (barrier !== undefined) {
       labels.barrier = barrier.observation === 'daily-close' ? `A fall of up to ${percent(1 - barrier.level)} repays principal if no close went past it` : `A fall of up to ${percent(1 - barrier.level)} repays principal`

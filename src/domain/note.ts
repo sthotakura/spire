@@ -843,6 +843,13 @@ export interface Product {
      * @exclusiveMinimum 0
      */
     minimumReturn?: number
+    /**
+     * An amount paid once, at maturity, as a fraction of principal, whatever the underlier does: 0.05 pays 5% of principal. It is added to
+     * what the rest of the payoff pays, after the floor of zero, so it is paid even when everything else is lost. It is not a floor and not
+     * a coupon. It needs a participation.
+     * @exclusiveMinimum 0
+     */
+    fixedPayment?: number
   }
 }
 
@@ -858,7 +865,7 @@ export const withSubFeatures = (participations: Participation[], { buffer, barri
     ? { direction: 'downside', buffer, barrier, absoluteReturn, rate: participation.rate }
     : { direction: 'upside', ...(measuredFrom === undefined ? {} : { measuredFrom }), barrier: upsideBarrier, rate: participation.rate, cap })
 
-export type ProductIssueField = 'mechanisms' | 'adjustmentFactor' | 'principalAmount' | 'term' | 'underlierName' | 'basketComponents' | 'initialLevel' | 'weights' | 'lookbackObservationCount' | 'observationCount' | 'cliquet' | 'resets' | 'periodicCap' | 'buffer' | 'barrier' | 'upsideBarrier' | 'absoluteReturn' | 'participations' | 'principalProtection' | 'cap' | 'digitalReturn' | 'minimumReturn' | 'barrierAbsoluteReturn' | 'lowerBarrier' | 'upperBarrier' | 'conditionalReturn' | 'schedule' | 'trigger' | 'firstReviewMonth' | 'triggerStep' | 'callAmount' | 'coupon' | 'couponSchedule' | 'settlement' | 'tieredRange'
+export type ProductIssueField = 'mechanisms' | 'adjustmentFactor' | 'principalAmount' | 'term' | 'underlierName' | 'basketComponents' | 'initialLevel' | 'weights' | 'lookbackObservationCount' | 'observationCount' | 'cliquet' | 'resets' | 'periodicCap' | 'buffer' | 'barrier' | 'upsideBarrier' | 'absoluteReturn' | 'participations' | 'principalProtection' | 'cap' | 'digitalReturn' | 'minimumReturn' | 'fixedPayment' | 'barrierAbsoluteReturn' | 'lowerBarrier' | 'upperBarrier' | 'conditionalReturn' | 'schedule' | 'trigger' | 'firstReviewMonth' | 'triggerStep' | 'callAmount' | 'coupon' | 'couponSchedule' | 'settlement' | 'tieredRange'
 
 // A barrier as an underlier level: its fraction of the level the return is measured from. Rounded to nine decimals, because
 // 1.1 × 100 is 110.00000000000001 in floating point, which would put a final level of 110 on the wrong side of a barrier at 110%.
@@ -986,6 +993,34 @@ function cliquetIssues(note: Product): ProductIssue[] {
     [payoff.minimumReturn !== undefined, 'a minimum return'],
   ]
   for (const [present, name] of beside) if (present) issues.push({ field: 'cliquet', message: `A cliquet cannot be combined with ${name}.` })
+  return issues
+}
+
+// A fixed payment is combined only with the parts the public notes that have one use (docs/fixed-payment.md).
+function fixedPaymentIssues(note: Product): ProductIssue[] {
+  const { payoff, redemption } = note
+  if (payoff.fixedPayment === undefined) return []
+  const issue = (message: string): ProductIssue => ({ field: 'fixedPayment', message })
+  const issues: ProductIssue[] = []
+  if (!Number.isFinite(payoff.fixedPayment) || payoff.fixedPayment <= 0) issues.push(issue('Fixed payment must be greater than zero.'))
+  if (!payoff.participations.length) issues.push(issue('A fixed payment needs upside or downside participation: without one the note pays the same amount whatever the underlier does.'))
+  const [downside, upside] = [downsideOf(note), upsideOf(note)]
+  const beside: Array<[boolean, string]> = [
+    [note.wrapper === 'deposit', 'a deposit'],
+    [note.underlier.kind === 'rate', 'a rate underlier'],
+    [redemption.kind !== 'bullet', 'early redemption'],
+    [(redemption.adjustmentFactor ?? 1) !== 1, 'an adjustment factor other than 100%'],
+    [note.settlement === 'delivery', 'delivery'],
+    [note.coupon !== undefined, 'a coupon'],
+    [payoff.principalProtection !== undefined, 'principal protection'],
+    [downside?.barrier !== undefined || upside?.barrier !== undefined, 'a barrier'],
+    [upside?.cap !== undefined, 'a cap'],
+    [downside?.absoluteReturn !== undefined || payoff.barrierAbsoluteReturn !== undefined, 'absolute return'],
+    [payoff.digitalReturn !== undefined || upside?.measuredFrom === 'digital-return', 'a digital return'],
+    [payoff.tieredRange !== undefined, 'a tiered range return'],
+    [payoff.minimumReturn !== undefined, 'a minimum return'],
+  ]
+  for (const [present, name] of beside) if (present) issues.push(issue(`A fixed payment cannot be combined with ${name}.`))
   return issues
 }
 
@@ -1495,7 +1530,7 @@ export function productIssues(note: Product): ProductIssue[] {
   if (note.payoff.tieredRange !== undefined) issues.push(...tieredRangeIssues(note, note.payoff.tieredRange))
   // A rate is read as a level, not as a return from an initial level, and only a tiered range return reads a level (docs/wedding-cake.md).
   else if (note.underlier.kind === 'rate') issues.push({ field: 'tieredRange', message: 'A rate underlier needs a tiered range return: the rate is read as a level, and every other payoff feature reads a return from an initial level.' })
-  issues.push(...redemptionIssues(note), ...couponIssues(note), ...settlementIssues(note), ...adjustmentFactorIssues(note), ...cliquetIssues(note))
+  issues.push(...redemptionIssues(note), ...couponIssues(note), ...settlementIssues(note), ...adjustmentFactorIssues(note), ...cliquetIssues(note), ...fixedPaymentIssues(note))
   // A deposit is repaid in full, so nothing may take the payment below principal, and principal needs no protection term.
   if (note.wrapper === 'deposit' && downsideOf(note)) issues.push({ field: 'participations', message: 'A deposit repays principal in full, so it cannot have downside participation.' })
   if (note.wrapper === 'deposit' && protection !== undefined) issues.push({ field: 'principalProtection', message: 'A deposit repays principal in full, so it has no principal protection term.' })
@@ -1741,6 +1776,8 @@ export interface PaymentBreakdown {
   // digital return's barrier is met, the floor is at least its floor.
   floor: number
   floorApplies: boolean
+  // The amount of a fixed payment, absent when the note has none. It is added after the floor, so only the payment includes it.
+  fixedPayment?: number
   payment: number
 }
 
@@ -1837,6 +1874,7 @@ export function paymentBreakdown(note: Product, levels: DeterminedLevels): Payme
   }
   const protectionFloor = note.principalAmount * (minimumReturn !== undefined ? 1 + minimumReturn : note.wrapper === 'deposit' ? 1 : principalProtection ?? 0)
   const floor = digitalReturn?.reached ? Math.max(protectionFloor, digitalReturn.floor) : protectionFloor
+  const fixedPayment = note.payoff.fixedPayment === undefined ? undefined : note.principalAmount * note.payoff.fixedPayment
   return {
     initialLevel: levels.initial,
     underlierReturn,
@@ -1864,7 +1902,8 @@ export function paymentBreakdown(note: Product, levels: DeterminedLevels): Payme
     unflooredPayment,
     floor,
     floorApplies: floor > unflooredPayment,
-    payment: Math.max(floor, unflooredPayment),
+    fixedPayment,
+    payment: Math.max(floor, unflooredPayment) + (fixedPayment ?? 0),
   }
 }
 

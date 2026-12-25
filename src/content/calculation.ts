@@ -18,6 +18,8 @@ export interface CalculationStep {
 const formatAmount = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 2 })
 // Percentages are stated to at most two decimal places, such as 11.25% or 33.34%, so a step agrees with the amount it leads to.
 const formatPercent = (value: number) => `${(value * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`
+// A fixed payment can be a few hundredths of a percent of principal, so it is stated to four decimal places: 0.036%, not 0.04%.
+export const fixedPaymentPercent = (value: number) => `${(value * 100).toLocaleString('en-US', { maximumFractionDigits: 4 })}%`
 const signedPercent =(fraction: number) => `${fraction < 0 ? '−' : '+'}${formatPercent(Math.abs(fraction))}`
 
 // Each direction is its own step, as in the payment rule, so a selected rate stays visible even when the return does not reach it.
@@ -286,7 +288,7 @@ export function calculationSteps(note: Product, breakdown: PaymentBreakdown, obs
     const protectionFloor = principal * (principalProtection ?? 0)
     steps.push(withProtection
       ? { title: 'Protection floor', how: `${formatPercent(principalProtection)} × ${formatAmount(principal)} · ${protectionFloor > b.unflooredPayment ? 'applies here' : 'not binding here'}`, value: formatAmount(protectionFloor), muted: !(protectionFloor > b.unflooredPayment), concept: 'protection' }
-      : { title: 'Protection floor', how: hasDownside ? 'Not added, so some or all of the principal can be lost' : 'Not added. Without downside participation, a fall does not reduce principal', value: 'Not added', muted: true, concept: 'protection' })
+      : { title: 'Protection floor', how: hasDownside ? `Not added, so some or all of the principal can be lost${b.fixedPayment === undefined ? '' : ', but not the fixed payment'}` : 'Not added. Without downside participation, a fall does not reduce principal', value: 'Not added', muted: true, concept: 'protection' })
   }
   // The closing step names the amounts it combines, in the payment rule's words. Without a floor, a note's payment cannot fall
   // below zero; a deposit's cannot fall below principal, which nothing reduces.
@@ -295,7 +297,16 @@ export function calculationSteps(note: Product, breakdown: PaymentBreakdown, obs
     withFloor ? `floored at ${formatAmount(b.floor)}` : deposit ? '' : 'not below zero',
   ].filter(Boolean)
   const combine = limits.length ? `${formatAmount(b.uncappedPayment)}, ${limits.join(' and ')}` : `Same as the payment before minimum`
-  steps.push({ title: 'Payment at maturity', how: combine, value: formatAmount(b.payment), result: true })
+  if (b.fixedPayment === undefined) steps.push({ title: 'Payment at maturity', how: combine, value: formatAmount(b.payment), result: true })
+  else {
+    // Added after the floor, so what the rest pays is stated first.
+    const rest = formatAmount(Math.max(b.floor, b.unflooredPayment))
+    steps.push(
+      { title: 'Payment before the fixed payment', how: combine, value: rest },
+      { title: 'Fixed payment', how: `${fixedPaymentPercent(note.payoff.fixedPayment!)} × ${formatAmount(principal)}, whatever the underlier does`, value: `+${formatAmount(b.fixedPayment)}`, concept: 'fixed-payment' },
+      { title: 'Payment at maturity', how: `${rest} + ${formatAmount(b.fixedPayment)}`, value: formatAmount(b.payment), result: true },
+    )
+  }
   if (note.settlement === 'delivery') steps.push(deliveryStep(note, deliveryFrom(note, b, finalLevel, basket)))
   // Derived from the term, as issuers state an annual yield beside each payment. It is not a term of the product.
   const years = note.term.months / 12

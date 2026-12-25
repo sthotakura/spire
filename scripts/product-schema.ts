@@ -37,7 +37,8 @@ const rulesInValidator = [
   'An autocall trigger stays above zero, and at most 200% of the initial level, on every review that can call, after its step. The first review of an autocall, an issuer call or a holder put is a whole number of periods in, and leaves at least one review that can call or put.',
   'A tiered range return has each range inside the next and wider, each paying less than the one inside it, and is a payoff of its own: no participation, principal protection, digital return, barrier absolute return or minimum return. It is on a note, in cash.',
   'A rate underlier needs a tiered range return, the only payoff that reads a level and not a return from an initial level. It cannot take an autocall or a contingent coupon, which read a share of an initial level.',
-  'A cliquet has from 2 to 24 periods. It needs a note or a certificate, a fixed initial level, bullet redemption with no adjustment factor other than 1, and cash settlement. Beside it the payoff can have participation, a buffer and principal protection, and the only coupon is a non-contingent one at a fixed rate.',
+  'A cliquet has from 2 to 24 periods. It needs a note or a certificate, a fixed initial level, bullet redemption with no adjustment factor other than 1, and cash settlement. Beside it the payoff can have participation, a buffer, principal protection and a fixed payment, and the only coupon is a non-contingent one at a fixed rate.',
+  'A fixed payment needs upside or downside participation, a note or a certificate, bullet redemption with no adjustment factor other than 1, and cash settlement, with no coupon. Beside it the payoff can have a buffer and no other feature. A rate underlier cannot have one.',
   'A holder put needs a tracker: upside and downside participation at 100% each and no other payoff feature. It cannot be combined with a worst-of or best-of basket, an averaged final level or delivery.',
 ]
 

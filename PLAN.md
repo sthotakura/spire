@@ -781,7 +781,18 @@ A third way to measure the final end, agreed and built on 25 December 2026 from 
 - **Interface.** Resets and the periodic cap under Final level, a table of each period's level, return and counted return, and a chart measured by the cliquet return.
 - **Sample.** Principal-protected cliquet note, from the Barclays notes. The four examples in each filing are tests.
 - **Book.** Chapter 6 has a cliquet section with a worked example and a chart.
-- **Not done:** the 9% the Credit Suisse note pays at maturity whatever the underlier does, a periodic floor, a cap or floor on the sum, and returns that compound.
+- **Not done:** the 9% the Credit Suisse note pays at maturity whatever the underlier does (since added, section 68), a periodic floor, a cap or floor on the sum, and returns that compound.
+
+## 68. Add a fixed payment
+
+An amount paid once, at maturity, whatever the underlier does, agreed and built on 25 December 2026 from two Credit Suisse filings, the Buffered Cliquets (2008) and the Buffered Securities due May 2023. The model, decisions and wording are in [docs/fixed-payment.md](docs/fixed-payment.md).
+
+- **Model.** `payoff.fixedPayment`, a fraction of principal above 0, added after the floor of zero. The floor and the payment before it leave it out.
+- **Allowed with:** a note or certificate, bullet redemption in cash, participation, which it needs, a buffer and a cliquet. Everything else is refused.
+- **Interface.** A payoff feature with an input and no chart handle. The calculation and the path show the payment before it, then add it.
+- **Names.** No issuer title. With downside participation alone the category is Yield Enhancement.
+- **Book.** Chapter 7 has a section with a worked example and a chart.
+- **Samples.** Buffered note with a fixed payment and Buffered cliquet note with a fixed payment, one from each filing. The owner compared their terms with the filings. The 2008 filing's four scenarios and the 2022 filing's payments, at the fixed payment its terms state, are tests. A third, Return note with a fixed payment, is from the JPMorgan Return Notes due May 2011, with their net amount of 0.036%; every row of their table is a test.
 
 ## Later direction: a composable form
 

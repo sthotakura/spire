@@ -135,8 +135,15 @@ export function lineStages(note: Product, b: PaymentBreakdown, levels: Determine
       add('Protection floor', 'protection', `The payment is at least ${formatAmount(principal * protection)}`)
     }
   }
-  // Without a floor a note cannot pay less than zero.
   pending = 0
+  // The rest of the payoff first, which cannot be below zero, and then the fixed payment on top of it.
+  if (b.fixedPayment !== undefined) {
+    settled = Math.max(b.floor, b.unflooredPayment) / principal - 1
+    add('Payment before the fixed payment', 'payoff', downside === undefined ? 'What the rest of the payoff pays' : 'What the rest of the payoff pays, which is not below zero')
+    settled += b.fixedPayment / principal
+    add('Fixed payment', 'fixed-payment', `Adds ${formatAmount(b.fixedPayment)} at every level`)
+  }
+  // Without a floor a note cannot pay less than zero.
   settled = b.payment / principal - 1
   add('Payment at maturity', 'payoff', `What the ${note.wrapper} pays at maturity`)
 

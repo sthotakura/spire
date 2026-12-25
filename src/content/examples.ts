@@ -71,6 +71,14 @@ export const sampleGroups: SampleGroup[] = [
         product: product(12, { participations: [{ direction: 'downside', rate: 1 }, { direction: 'upside', rate: 1 }] }, { underlier: single({ initial: { kind: 'given', level: 100 }, final: { kind: 'averaging', observationCount: 5 } }) }),
       },
       {
+        slug: 'return-note-with-a-fixed-payment',
+        name: 'Return note with a fixed payment',
+        source: { title: 'JPMorgan Return Notes linked to the J.P. Morgan Contag Beta Alternate Benchmark Class A Excess Return Index, due May 20, 2011', url: 'https://www.sec.gov/Archives/edgar/data/19617/000089109210001948/e38740_424b2.htm', note: 'The filing adds $5.86 per $1,000 at maturity and deducts $5.50, an index fee. This takes the difference, which the filing calls the Net Additional Amount: $0.36, or 0.036% of principal. About 12 months run from pricing to the observation date.' },
+        product: product(12, { participations: [{ direction: 'downside', rate: 1 }, { direction: 'upside', rate: 1 }], fixedPayment: 0.00036 }, {
+          underlier: { kind: 'single', components: [{ asset: { kind: 'strategy-index', name: 'Synthetic Strategy Index' } }], determination: { initial: { kind: 'given', level: 100 }, final: { kind: 'final-date' } } },
+        }),
+      },
+      {
         slug: 'capped-principal-protected-note',
         name: 'Capped principal-protected note',
         source: { title: 'Citigroup Global Markets market-linked securities on the Dow Jones Industrial Average, due 2029', url: 'https://www.sec.gov/Archives/edgar/data/200245/000191870426029060/form424b2.htm', note: 'The cap was set at pricing at 20% or more; this takes 20%. The 33 months run from pricing to valuation.' },
@@ -130,6 +138,12 @@ export const sampleGroups: SampleGroup[] = [
         name: 'Worst-of dual directional barrier note',
         source: { title: 'Morgan Stanley Dual Directional Trigger PLUS, No. 18,961', url: 'https://www.sec.gov/Archives/edgar/data/895421/000183988226048190/ms18961_424b2-32321.htm', note: 'The leverage factor was set at pricing between 125% and 140%; this takes 125%.' },
         product: product(48, { participations: [{ direction: 'downside', barrier: { level: 0.7, observation: 'final' }, absoluteReturn: { rate: 0.5 }, rate: 1 }, { direction: 'upside', rate: 1.25 }] }, { underlier: worstOf('Index A', 'Index B') }),
+      },
+      {
+        slug: 'buffered-note-with-a-fixed-payment',
+        name: 'Buffered note with a fixed payment',
+        source: { title: 'Credit Suisse Buffered Securities linked to the S&P 500 Index, due May 2023', url: 'https://www.sec.gov/Archives/edgar/data/1053092/000095010322006469/dp171088_424b2-k1971.htm', note: 'The filing states a fixed payment of $55.50 per $1,000 in its terms, which this takes, and $54.50 in its table of hypothetical payments. The 13 months run from the trade date to the valuation date.' },
+        product: product(13, { participations: [{ direction: 'downside', rate: 1, buffer: 0.2 }], fixedPayment: 0.0555 }),
       },
     ],
   },
@@ -542,6 +556,14 @@ export const sampleGroups: SampleGroup[] = [
         product: product(60, { participations: [{ direction: 'upside', rate: 1 }], principalProtection: 1 }, {
           underlier: single({ initial: { kind: 'given', level: 100 }, final: { kind: 'cliquet', resets: { frequency: 'quarterly' }, periodicCap: 0.0425 } }),
           coupon: { schedule: { frequency: 'annual' }, rate: 0.01 },
+        }),
+      },
+      {
+        slug: 'buffered-cliquet-note-with-a-fixed-payment',
+        name: 'Buffered cliquet note with a fixed payment',
+        source: { title: 'Credit Suisse Buffered Cliquets linked to the S&P 500 Index, due 2009', url: 'https://www.sec.gov/Archives/edgar/data/1053092/000104746908009542/a2187588z424b2.htm', note: 'The filing rounds the return to two decimals before paying, so two of its four example payments differ from this by a few cents.' },
+        product: product(13, { participations: [{ direction: 'downside', rate: 1.1111, buffer: 0.1 }, { direction: 'upside', rate: 1 }], fixedPayment: 0.09 }, {
+          underlier: single({ initial: { kind: 'given', level: 100 }, final: { kind: 'cliquet', resets: { frequency: 'monthly' }, periodicCap: 0.0315 } }),
         }),
       },
     ],
