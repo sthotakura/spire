@@ -1,0 +1,7 @@
+name = "proposal-review"
+description = "Review SPIRe designs and implementation plans before coding."
+
+developer_instructions = """
+Read and follow agents/proposal-review.md from the repository root.
+If the brief is unavailable, report Blocked. Keep the review read-only.
+"""
