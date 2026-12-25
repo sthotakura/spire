@@ -1,4 +1,5 @@
-import { annualisedReturn, barrierLevelAt, type Barrier, deliveryFrom, downsideOf, type BarrierAbsoluteReturn, finalLevelFrom, type TieredRange, initialLevelFrom, upsideOf, type BasketBreakdown, type ParticipationDirection, type PaymentBreakdown, type Product, type SingleProduct } from '../domain/note'
+import { annualisedReturn, barrierLevelAt, type Barrier, deliveryFrom, downsideOf, type BarrierAbsoluteReturn, cliquetBreakdown, singleFinalLevel, type TieredRange, initialLevelFrom, upsideOf, type BasketBreakdown, type ParticipationDirection, type PaymentBreakdown, type Product, type SingleProduct } from '../domain/note'
+import { inReturnWords } from './cliquet'
 import type { ConceptId } from './concepts'
 import { deliveryStep } from './settlement'
 
@@ -147,7 +148,14 @@ function singleSteps(note: SingleProduct, breakdown: PaymentBreakdown, observedL
   const name = note.underlier.components[0].asset.name.trim()
   const { determination } = note.underlier
   const initialLevel = initialLevelFrom(determination.initial, initialObservations)
-  const finalLevel = finalLevelFrom(determination.final, observedLevels)
+  // Each period's levels and returns are in the table of observed levels, so the step only adds up what counts.
+  if (determination.final.kind === 'cliquet') {
+    const { periods, cliquetReturn } = cliquetBreakdown(note, observedLevels)
+    const signed = (value: number) => `${value < 0 ? '−' : value > 0 ? '+' : ''}${twoDecimalPercent(Math.abs(value))}`
+    const how = periods.map(({ countedReturn }, index) => index === 0 ? signed(countedReturn) : `${countedReturn < 0 ? '−' : '+'} ${twoDecimalPercent(Math.abs(countedReturn))}`).join(' ')
+    return [{ title: 'Cliquet return', how, value: signed(cliquetReturn), concept: 'final-level' }]
+  }
+  const finalLevel = singleFinalLevel(note, observedLevels)
   const steps: Array<Omit<CalculationStep, 'n'>> = []
   if (determination.initial.kind === 'lookback') {
     steps.push({ title: `Lookback level of ${name || 'the underlier'}`, how: `min(${initialObservations.map(formatAmount).join(', ')})`, value: formatAmount(initialLevel), concept: 'initial-level' })
@@ -228,30 +236,30 @@ export function calculationSteps(note: Product, breakdown: PaymentBreakdown, obs
   const withProtection = principalProtection !== undefined
   const hasDownside = downsideOf(note) !== undefined
   const steps = note.underlier.kind === 'basket' ? basketSteps(basket!) : singleSteps({ ...note, underlier: note.underlier }, b, observedLevels, initialObservations)
+  const finalLevel = note.underlier.kind === 'basket' ? basket!.levels.final : singleFinalLevel({ ...note, underlier: note.underlier }, observedLevels)
   // A tiered range return is a payoff of its own, with no participation, cap or floor beside it.
   const tiered = note.payoff.tieredRange
   if (tiered !== undefined) {
-    steps.push(...tieredRangeSteps(note, tiered, b, basket ? 'basket level' : 'final level', basket ? basket.levels.final : finalLevelFrom(note.underlier.determination.final, observedLevels)))
+    steps.push(...tieredRangeSteps(note, tiered, b, basket ? 'basket level' : 'final level', finalLevel))
     const years = note.term.months / 12
     steps.push({ title: 'Annualised return', how: `(${formatAmount(b.payment)} ÷ ${formatAmount(principal)})^(1 ÷ ${formatAmount(years)} ${years === 1 ? 'year' : 'years'}) − 1`, value: `${twoDecimalPercent(annualisedReturn(b.payment, principal, note.term.months))} a year` })
     return steps.map((step, index) => ({ ...step, n: index + 1 }))
   }
   const factor = note.redemption.adjustmentFactor ?? 1
   if (factor !== 1) {
-    const final = basket ? basket.levels.final : finalLevelFrom(note.underlier.determination.final, observedLevels)
-    steps.push({ title: 'Adjusted return', how: `${formatAmount(final)} × ${twoDecimalPercent(factor)} ÷ ${formatAmount(b.initialLevel)} − 1`, value: signedPercent(b.underlierReturn), concept: 'adjustment-factor' })
+    steps.push({ title: 'Adjusted return', how: `${formatAmount(finalLevel)} × ${twoDecimalPercent(factor)} ÷ ${formatAmount(b.initialLevel)} − 1`, value: signedPercent(b.underlierReturn), concept: 'adjustment-factor' })
   }
   const bothWays = note.payoff.barrierAbsoluteReturn
-  if (bothWays !== undefined) steps.push(...barrierAbsoluteSteps(bothWays, b, finalLevelFrom(note.underlier.determination.final, observedLevels)))
+  if (bothWays !== undefined) steps.push(...barrierAbsoluteSteps(bothWays, b, finalLevel))
   if (buffer !== undefined) steps.push(bufferStep(buffer, b))
   if (barrier !== undefined) {
-    steps.push(basket ? barrierStep(barrier, b, 'basket level', basket.levels.final) : barrierStep(barrier, b, 'final level', finalLevelFrom(note.underlier.determination.final, observedLevels)))
+    steps.push(barrierStep(barrier, b, basket ? 'basket level' : 'final level', finalLevel))
   }
   // Absolute return comes after the buffer or barrier that decides whether it pays.
   if (absoluteReturn !== undefined) steps.push(absoluteReturnStep(absoluteReturn.rate, b, barrier !== undefined))
   // The upside barrier decides whether upside participation applies, so it comes before the participation steps.
   if (upsideBarrier !== undefined) {
-    steps.push(basket ? upsideBarrierStep(upsideBarrier.level, b, 'basket level', basket.levels.final) : upsideBarrierStep(upsideBarrier.level, b, 'final level', finalLevelFrom(note.underlier.determination.final, observedLevels)))
+    steps.push(upsideBarrierStep(upsideBarrier.level, b, basket ? 'basket level' : 'final level', finalLevel))
     if (upsideBarrier.rebate !== undefined) steps.push(rebateStep(upsideBarrier.rebate, b))
   }
   // A deposit's floor is its minimum return; a note's is its protection, raised by the digital return while its barrier is met.
@@ -275,7 +283,7 @@ export function calculationSteps(note: Product, breakdown: PaymentBreakdown, obs
     // Observed on every close it reads the lowest close in place of the final level.
     if (digital !== undefined) {
       const [seenName, seenLevel] = digital.barrier.observation === 'daily-close' ? ['lowest close', b.lowestClose ?? 0]
-        : basket ? ['basket level', basket.levels.final] : ['final level', finalLevelFrom(note.underlier.determination.final, observedLevels)]
+        : [basket ? 'basket level' : 'final level', finalLevel]
       steps.push(digitalReturnStep(digital.barrier.level, b, seenName, seenLevel))
     }
     const protectionFloor = principal * (principalProtection ?? 0)
@@ -291,9 +299,9 @@ export function calculationSteps(note: Product, breakdown: PaymentBreakdown, obs
   ].filter(Boolean)
   const combine = limits.length ? `${formatAmount(b.uncappedPayment)}, ${limits.join(' and ')}` : `Same as the payment before minimum`
   steps.push({ title: 'Payment at maturity', how: combine, value: formatAmount(b.payment), result: true })
-  if (note.settlement === 'delivery') steps.push(deliveryStep(note, deliveryFrom(note, b, basket ? basket.levels.final : finalLevelFrom(note.underlier.determination.final, observedLevels), basket)))
+  if (note.settlement === 'delivery') steps.push(deliveryStep(note, deliveryFrom(note, b, finalLevel, basket)))
   // Derived from the term, as issuers state an annual yield beside each payment. It is not a term of the product.
   const years = note.term.months / 12
   steps.push({ title: 'Annualised return', how: `(${formatAmount(b.payment)} ÷ ${formatAmount(principal)})^(1 ÷ ${formatAmount(years)} ${years === 1 ? 'year' : 'years'}) − 1`, value: `${twoDecimalPercent(annualisedReturn(b.payment, principal, note.term.months))} a year` })
-  return steps.map((step, index) => ({ ...step, n: index + 1 }))
+  return steps.map((step, index) => ({ ...step, how: inReturnWords(note, step.how), n: index + 1 }))
 }

@@ -190,8 +190,10 @@ export function summarize(note: Product): SummarySegment[] {
   // Each level of the determination adds its own phrase. A fixed initial level and a final level on the final date is point-to-point.
   const measured: SummarySegment[] = []
   if (initial.kind === 'given' && final.kind === 'final-date') measured.push({ text: 'point-to-point', concept: 'determination' }, { text: ' ' })
+  if (final.kind === 'cliquet') measured.push({ text: `as the sum of its ${final.resets.frequency} returns`, concept: 'final-level' }, { text: ' ' })
   measured.push({ text: initial.kind === 'lookback' ? `from the lowest level on the pricing date and ${count(initial.observationCount)} dates after it` : 'levels' in initial ? 'from each asset’s initial level' : `from ${amount(initial.level)}`, concept: 'initial-level' })
   if (final.kind === 'averaging') measured.push({ text: ' to ' }, { text: `the average of ${count(final.observationCount)} observed levels`, concept: 'final-level' })
+  if (final.kind === 'cliquet') measured.push({ text: ', ' }, { text: `each counted up to ${weightPercent(final.periodicCap)}`, concept: 'final-level' })
 
   const tiered = note.payoff.tieredRange
   const payoff: SummarySegment[] = []

@@ -319,4 +319,12 @@ export const productExamples: ReadonlyArray<readonly [string, Product]> = [
       coupon: { schedule: { frequency: 'quarterly' }, rate: 0.04 },
     }),
   ],
+  [
+    'a cliquet: the sum of 20 quarterly returns, each measured from the level at the start of its quarter and counted up to 4.25%, with principal protected and a fixed coupon of 1% a year',
+    note({ participations: [{ direction: 'upside', rate: 1 }], principalProtection: 1 }, {
+      term: { months: 60 },
+      underlier: single({ initial: { kind: 'given', level: 100 }, final: { kind: 'cliquet', resets: { frequency: 'quarterly' }, periodicCap: 0.0425 } }),
+      coupon: { schedule: { frequency: 'annual' }, rate: 0.01 },
+    }),
+  ],
 ]

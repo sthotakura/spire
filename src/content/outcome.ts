@@ -1,4 +1,5 @@
-import { downsideOf, upsideOf, type PaymentBreakdown, type Product } from '../domain/note'
+import { inReturnWords } from './cliquet'
+import { cliquetOf, downsideOf, upsideOf, type PaymentBreakdown, type Product } from '../domain/note'
 
 const percent = (fraction: number) => `${(Math.abs(fraction) * 100).toFixed(1).replace(/\.0$/, '')}%`
 // A digital return is stated to two decimal places of a percent, such as 8.08%.
@@ -55,7 +56,8 @@ export function explainOutcome(note: Product, breakdown: PaymentBreakdown): stri
   const { unadjustedReturn } = breakdown
   const factor = note.redemption.adjustmentFactor ?? 1
   const adjusted = factor === 1 ? '' : ` The adjustment factor of ${twoDecimalPercent(factor)} makes that a return of ${underlierReturn < 0 ? '−' : underlierReturn > 0 ? '+' : ''}${twoDecimalPercent(Math.abs(underlierReturn))}.`
-  const movement = (unadjustedReturn > 0 ? `${measured} rose ${percent(unadjustedReturn)}.`
+  const cliquet = cliquetOf(note)
+  const movement = cliquet !== undefined ? `The ${cliquet.resets.frequency} returns, each counted up to ${twoDecimalPercent(cliquet.periodicCap)}, add up to ${unadjustedReturn < 0 ? '−' : unadjustedReturn > 0 ? '+' : ''}${twoDecimalPercent(Math.abs(unadjustedReturn))}.` : (unadjustedReturn > 0 ? `${measured} rose ${percent(unadjustedReturn)}.`
     : unadjustedReturn < 0 ? `${measured} fell ${percent(unadjustedReturn)}.`
       : `${measured} ended unchanged.`) + adjusted
 
@@ -143,5 +145,5 @@ export function explainOutcome(note: Product, breakdown: PaymentBreakdown): stri
       : 'the same as principal'
   const result = `${reason ? `${reason[0].toUpperCase()}${reason.slice(1)}, so the` : 'The'} contractual payment is ${units(payment)}, ${comparison}.`
 
-  return [movement, participation, digitalSentence, result].filter(Boolean).join(' ')
+  return inReturnWords(note, [movement, participation, digitalSentence, result].filter(Boolean).join(' '))
 }

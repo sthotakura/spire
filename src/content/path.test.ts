@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { paymentAtEnd, redemptionOutcome } from '../domain/autocall'
-import { amortizationOf, issuerCallOf, basketBreakdown, basketStartingLevel, floatingRateOf, initialObservationCountOf, observationCountOf, paymentBreakdown, reviewDates, scheduleReviews, type DeterminedLevels, type Product } from '../domain/note'
+import { cliquetPeriodsOf, amortizationOf, issuerCallOf, basketBreakdown, basketStartingLevel, floatingRateOf, initialObservationCountOf, observationCountOf, paymentBreakdown, reviewDates, scheduleReviews, type DeterminedLevels, type Product } from '../domain/note'
 import { couponClosingSteps, redemptionSteps } from './autocall'
 import { calculationSteps } from './calculation'
 import { sampleProducts } from './examples'
@@ -14,7 +14,10 @@ function scenario(note: Product, final: number, review: number, issuerCallsOnRev
   if (note.underlier.kind === 'rate') throw new Error('A rate is read as a level, so it has no payoff line drawn against a change.')
   const initial = note.underlier.kind === 'basket' ? basketStartingLevel : note.underlier.determination.initial.kind === 'given' ? note.underlier.determination.initial.level : 100
   const finalLevel = final * initial / 100
-  const observed = Array(observationCountOf(note.underlier.determination.final)).fill(finalLevel)
+  // A cliquet's levels are a path whose periods share the return equally.
+  const { final: end } = note.underlier.determination
+  const periods = end.kind === 'cliquet' ? cliquetPeriodsOf(note.term, end)! : 0
+  const observed: number[] = end.kind === 'cliquet' ? Array.from({ length: periods }, (_, i) => initial * (1 + (final / 100 - 1) / periods) ** (i + 1)) : Array(observationCountOf(end)).fill(finalLevel)
   const initialObservations = note.underlier.kind === 'single' ? Array(initialObservationCountOf(note.underlier.determination.initial)).fill(initial) : []
   const basket = note.underlier.kind === 'basket' ? basketBreakdown(note.underlier, note.underlier.components.map(() => observed)) : undefined
   // A floating coupon reads a reference rate on each of its reviews: 4% a year on each here.

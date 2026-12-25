@@ -1,4 +1,5 @@
-import { autocallOf, callAmountAtReview, callReviewCount, couponPerReview, downsideOf, maturityPayment, triggerAtReview, upsideOf, type Product } from '../domain/note'
+import { autocallOf, callAmountAtReview, callReviewCount, cliquetOf, couponPerReview, downsideOf, maturityPayment, triggerAtReview, upsideOf, type Product } from '../domain/note'
+import { inReturnWords } from './cliquet'
 import type { ConceptId } from './concepts'
 
 const amount = (value: number) => Number.isFinite(value) ? value.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '—'
@@ -76,7 +77,8 @@ export function payoffLabels(product: Product, lastReferenceRate?: number, lastA
     }
     // The lowest payment is at a fall to zero. Without a floor it can still be above zero, as with a buffer.
     const lowest = maturityPayment(product, { initial: 1, final: 0 })
-    if (principalProtection === undefined && lowest > 0) labels.lowest = `Lowest payment ${amount(lowest)}`
+    // A cliquet's sum can be below −100%, so what a return of −100% pays is not its lowest payment.
+    if (principalProtection === undefined && lowest > 0 && cliquetOf(product) === undefined) labels.lowest = `Lowest payment ${amount(lowest)}`
   }
   // A final review that is also a call pays principal plus the call amount at and above its trigger, in place of the payoff.
   const autocall = autocallOf(product.redemption)
@@ -100,5 +102,6 @@ export function payoffLabels(product: Product, lastReferenceRate?: number, lastA
     const plus = `, plus the last coupon ${amount(couponPerReview(product, lastReferenceRate, lastAccrualShare))}${barrier === undefined ? '' : ` at or above ${percent(barrier)}`}`
     for (const key of ['payoff', 'buffer', 'barrier', 'cap', 'digital-return', 'upside-barrier', 'event-below', 'event-above'] as const) if (labels[key] !== undefined) labels[key] += plus
   }
+  for (const [key, text] of Object.entries(labels)) labels[key as PayoffLabelKey] = inReturnWords(product, text)
   return labels
 }

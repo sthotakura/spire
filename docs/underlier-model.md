@@ -25,7 +25,7 @@ A single underlier, as built:
 }
 ```
 
-The determination has two ends. The initial end is `given` (a level stated as a term) or `lookback` ([lookback.md](lookback.md)). The final end is `final-date` or `averaging` ([averaging.md](averaging.md)). Given at the start and final-date at the end is point-to-point. Lookback and averaging each state how many levels they read, and no level of their own. Lookback reads the level on the pricing date and one on each of its dates after pricing, all of them scenario inputs:
+The determination has two ends. The initial end is `given` (a level stated as a term) or `lookback` ([lookback.md](lookback.md)). The final end is `final-date`, `averaging` ([averaging.md](averaging.md)) or `cliquet` ([cliquet.md](cliquet.md)). Given at the start and final-date at the end is point-to-point. Lookback and averaging each state how many levels they read, and no level of their own. Lookback reads the level on the pricing date and one on each of its dates after pricing, all of them scenario inputs:
 
 ```json
 "determination": {
@@ -65,6 +65,7 @@ The outline nests the same parts. A JSON list is shown as repeated rows without 
 - **The initial level belongs to the determination.** The asset is only what is tracked. A fixed initial level is a term of this note, stated as `level` on the initial end: two notes on the same index can start from different levels. Lookback states no level, because the level on the pricing date is observed like the later ones. This replaces an earlier decision that kept the initial level beside the asset. With lookback that showed "Initial level 100" under the asset and a lookback initial level under the determination: one name for two different values.
 - **One determination for the whole underlier.** Averaging normally uses the same dates for every component. Per-component methods wait for a product that needs them.
 - **Each end of the determination is set on its own.** The payment reads the two levels the ends produce, so a lookback initial level can combine with an averaged final level, and the payoff does not depend on how either was measured.
+- **A cliquet is a final end that reads every period.** Added on 25 December 2026. It sums capped periodic returns, and its final level is a calculated number, initial level × (1 + the sum), which can be negative and is never shown as a level of the underlier. It is the exception to the decision above: it needs a single underlier with a given initial level. Final-date and averaging are `LevelDetermination`, the only kinds a basket can state, so the type and the schema refuse a cliquet on a basket.
 - **Each level is its own concept.** The outline nests Initial level and Final level under Determination, as the JSON nests `initial` and `final`. Each has its own colour (#8b4f2b and #6b6412, in the determination's family and checked against the downside and upside colours they sit beside on the chart) and highlights its own summary phrase, JSON lines, payment-rule line, calculation step and chart line. Selecting the determination or the underlier highlights both.
 - **A rate is an underlier variant, not an asset kind.** An asset kind changes the label, and the payoff still reads a return from an initial level. A rate has no initial level, so `SingleUnderlier` and its determination cannot hold it. The variant states only a name and the final date. Its rate on the final date is a scenario input, `finalRate`, from −5% to 20% a year, the limits this reference sets on a reference rate. Only a tiered range return reads it; validation refuses it with any other payoff, a coupon, early redemption, delivery or an adjustment factor other than 100%.
 - **Asset kind and underlier kind are separate choices.** "Equity index" answers what is tracked; "single" answers how many.
@@ -74,7 +75,7 @@ The outline nests the same parts. A JSON list is shown as repeated rows without 
 ## Assumptions
 
 - A fixed initial level is given as a term. In practice it is usually observed on the pricing date, sometimes averaged over several dates. With lookback no level is stated: the pricing-date level is one of the observed levels, and the level the return is measured from can be lower.
-- The asset kinds are equity, equity index, strategy index and exchange-traded fund. The initial level is fixed or by lookback; the final level is on the final date or averaged. A rate is read on the final date only.
+- The asset kinds are equity, equity index, strategy index and exchange-traded fund. The initial level is fixed or by lookback; the final level is on the final date, averaged, or worked out by a cliquet. A rate is read on the final date only.
 
 ## Open questions
 

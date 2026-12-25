@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { annualisedReturn, barrierLevelAt, basketBreakdown, equalWeights, finalLevelFrom, initialLevelFrom, maturityPayment, productIssues, paymentBreakdown, validateProduct, withSubFeatures, type BarrierAbsoluteReturn, type BasketUnderlier, type DownsideParticipation, type Product, type SingleProduct, type UpsideParticipation } from './note'
+import { annualisedReturn, barrierLevelAt, basketBreakdown, equalWeights, finalLevelFrom, initialLevelFrom, maturityPayment, productIssues, paymentBreakdown, validateProduct, withSubFeatures, type BarrierAbsoluteReturn, type BasketUnderlier, type DownsideParticipation, type Product, type SingleProduct, type UpsideParticipation, type LevelDetermination } from './note'
 
 const note: SingleProduct = {
   wrapper: 'note',
@@ -652,7 +652,7 @@ describe('averaging determination', () => {
 
   it('pays on the average, not on the level on the last date', () => {
     const observed = [120, 130, 140, 150, 60]
-    const finalLevel = finalLevelFrom(averaging(5).underlier.determination.final, observed)
+    const finalLevel = finalLevelFrom(averaging(5).underlier.determination.final as LevelDetermination, observed)
     expect(finalLevel).toBe(120)
     expect(maturityPayment(averaging(5), { initial: 100, final: finalLevel })).toBeCloseTo(1300, 8)
     expect(maturityPayment(note, { initial: 100, final: observed[observed.length - 1] })).toBe(1000)
@@ -715,7 +715,7 @@ describe('lookback determination', () => {
     const both = lookback(3, { ...upsideOnly, underlier: { ...upsideOnly.underlier, determination: { initial: { kind: 'given', level: 100 }, final: { kind: 'averaging', observationCount: 4 } } } })
     expect(validateProduct(both)).toEqual([])
     // Lookback level 92; final level (100 + 120 + 90 + 130) ÷ 4 = 110.
-    const finalLevel = finalLevelFrom(both.underlier.determination.final, [100, 120, 90, 130])
+    const finalLevel = finalLevelFrom(both.underlier.determination.final as LevelDetermination, [100, 120, 90, 130])
     expect(paymentFrom(both, [100, 97, 92, 95], finalLevel)).toBeCloseTo(1000 * 110 / 92, 8)
   })
 

@@ -1,4 +1,4 @@
-import { amortizationOf, autocallOf, downsideOf, fixedRateOf, holderPutOf, issuerCallOf, upsideOf, type Product } from '../domain/note'
+import { amortizationOf, autocallOf, cliquetOf, downsideOf, fixedRateOf, holderPutOf, issuerCallOf, upsideOf, type Product } from '../domain/note'
 import type { ConceptId } from './concepts'
 import { rangePhrase } from './summary'
 
@@ -100,6 +100,9 @@ export function marketingNames(note: Product): MarketingName[] {
       concepts: ['protection'],
     })
   }
+
+  // Every name below describes a payment that reads the underlier's return over the term, which a cliquet's sum of periodic returns is not.
+  if (cliquetOf(note) !== undefined) return names
 
   // Losses start only past the buffer, at the downside participation rate.
   if (buffer !== undefined && Number.isFinite(buffer) && buffer > 0 && buffer <= 1 && isRate(downside)) {

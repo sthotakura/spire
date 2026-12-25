@@ -50,7 +50,7 @@ Generic, publicly used names appear here, and for a rise shared at more than 100
 
 ## Rules for SPIRe
 
-These are example-specific assumptions about when a name fits the model's terms, not definitions from the sources. Several names can apply to one note. A note with no protection, no participation and no cap gets no name.
+These are example-specific assumptions about when a name fits the model's terms, not definitions from the sources. Several names can apply to one note. A note with no protection, no participation and no cap gets no name. A cliquet ([cliquet.md](cliquet.md)) gets the two protection names only: every other name describes a payment that reads the underlier's return over the term, and a cliquet reads a sum of periodic returns. Its category follows the rules below unchanged.
 
 | Rule (model terms) | Shown name | Vocabulary | Note |
 | :--- | :--- | :--- | :--- |

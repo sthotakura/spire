@@ -533,6 +533,20 @@ export const sampleGroups: SampleGroup[] = [
     ],
   },
   {
+    label: 'Cliquet notes',
+    samples: [
+      {
+        slug: 'principal-protected-cliquet-note',
+        name: 'Principal-protected cliquet note',
+        source: { title: 'Barclays notes linked to the capped quarterly performance of the S&P 500 Index, due 2016', url: 'https://www.sec.gov/Archives/edgar/data/312070/000119312511020240/d424b2.htm', note: 'The filing calls the periodic cap the Local Cap, and uses the word cliquet only in its header.' },
+        product: product(60, { participations: [{ direction: 'upside', rate: 1 }], principalProtection: 1 }, {
+          underlier: single({ initial: { kind: 'given', level: 100 }, final: { kind: 'cliquet', resets: { frequency: 'quarterly' }, periodicCap: 0.0425 } }),
+          coupon: { schedule: { frequency: 'annual' }, rate: 0.01 },
+        }),
+      },
+    ],
+  },
+  {
     label: 'Amortizing notes',
     samples: [
       {

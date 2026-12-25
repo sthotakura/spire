@@ -174,6 +174,7 @@ describe('product schema', () => {
       ...[[0, true], [0.2, true], [0.21, false]].map(([value, ok]): [string, Product, boolean] => [`floating cap ${value}`, withFloating({ cap: value as number }), ok as boolean]),
       ['a blank reference rate name', withFloating({ reference: ' ' }), false],
       ...[[-0.051, false], [-0.05, true], [0.2, true], [0.201, false]].map(([value, ok]): [string, Product, boolean] => [`range accrual upper bound ${value}`, withAccrual({ upperBound: value as number }), ok as boolean]),
+      ...[[0, false], [0.0001, true]].map(([value, ok]): [string, Product, boolean] => [`cliquet periodic cap ${value}`, determined({ initial: { kind: 'given', level: 100 }, final: { kind: 'cliquet', resets: { frequency: 'quarterly' }, periodicCap: value as number } }), ok as boolean]),
       ['a blank range accrual reference name', withAccrual({ reference: ' ' }), false],
       ['tiered range return 0', tiered(0.9, 1.1, 0), false], ['tiered range return 0.01', tiered(0.9, 1.1, 0.01), true],
       ...[[0, false], [0.01, true], [-0.01, false]].map(([value, ok]): [string, Product, boolean] => [`tiered range lower bound ${value} of the initial level`, tiered(value as number, 1.1), ok as boolean]),
@@ -218,6 +219,16 @@ describe('product schema', () => {
     })
   })
 
+  it('refuses a cliquet on a basket or a rate', () => {
+    const final = { kind: 'cliquet', resets: { frequency: 'quarterly' }, periodicCap: 0.05 }
+    const basket = clone(productExamples.map(([, product]) => product).find(({ underlier }) => underlier.kind === 'basket')!) as Json
+    const rate = clone(productExamples.map(([, product]) => product).find(({ underlier }) => underlier.kind === 'rate')!) as Json
+    for (const product of [basket, rate]) expect(schemaAccepts(product)).toBe(true)
+    basket.underlier.determination.final = final
+    rate.underlier.final = final
+    for (const product of [basket, rate]) expect(schemaAccepts(product)).toBe(false)
+  })
+
   describe('reads well to someone outside the repository', () => {
     it('names its draft and its address', () => {
       expect(schema.$schema).toBe('http://json-schema.org/draft-07/schema#')
@@ -258,8 +269,8 @@ describe('product schema', () => {
     })
 
     it('says which limits belong to this reference and not to the product type', () => {
-      const { Term, InitialDetermination, FinalDetermination, UpperBarrier, UpsideBarrier } = schema.definitions
-      const texts = [Term.properties.months, InitialDetermination.oneOf[1].properties.observationCount, FinalDetermination.oneOf[1].properties.observationCount, UpperBarrier.properties.level, UpsideBarrier.properties.level].map((p: Json) => p.description)
+      const { Term, InitialDetermination, LevelDetermination, Cliquet, UpperBarrier, UpsideBarrier } = schema.definitions
+      const texts = [Term.properties.months, InitialDetermination.oneOf[1].properties.observationCount, LevelDetermination.oneOf[1].properties.observationCount, Cliquet.properties.resets, UpperBarrier.properties.level, UpsideBarrier.properties.level].map((p: Json) => p.description)
       for (const text of texts) expect(text).toMatch(/this reference/i)
     })
   })

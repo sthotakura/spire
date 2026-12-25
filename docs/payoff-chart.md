@@ -58,6 +58,8 @@ The vertical axis is unchanged: zero stays at the bottom, so the chart never exa
 4. **Label placement.** *Decided: a fixed slot per feature, a priority order, and dropping.* Labels must avoid each other, the final-level bubble and the line, for any combination of features; the mock placed them by hand, and even there the principal label first collided with the bubble. Each label has a slot beside its piece, labels are placed in priority order, and a label that would overlap one already placed is dropped. The selected feature's label is placed first, so it is always shown.
 5. **Deposits and protection.** *Decided: shading on selection only*, as for every other feature. A deposit with a minimum return, or a protected note, has a floor well above the reference line on large falls; selecting the floor shades that gap.
 
+6. **A cliquet.** *Decided 25 December 2026 ([cliquet.md](cliquet.md)).* The axis is the cliquet return, over the same fixed range. The line ends at the highest sum the periods can reach. The reference line is not drawn, since on this axis 1:1 would not mean the underlier, and neither is the shading that fills the gap to it. The scenario's point is not a handle, because many paths give the same sum; a sum beyond an edge puts it at that edge, "off the chart". The faint line from before an edit is not drawn when only one of the two products is a cliquet.
+
 ## Open questions
 
 - **Starting examples.** Free combination is half the problem. A small menu of synthetic starting notes shaped like public structures (buffered, barrier, capped participation, dual directional) would give readers payoffs that make sense to start from. It is a separate proposal.

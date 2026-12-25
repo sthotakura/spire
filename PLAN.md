@@ -771,6 +771,18 @@ A Marex note on the worst of two funds and an index (final pricing supplement da
 - **Sample.** Worst-of autocallable contingent coupon note with memory and a barrier: 36 months, 11.70% a year paid monthly at 80% with memory, a call at 100% quarterly in months 3 to 33, and a 60% downside barrier on the final date. Tests check the filing's table of 14 payments at maturity, the first call in month 3 and the memory payment.
 - **Book.** The sample is listed in chapter 18.
 
+## 67. Add a cliquet
+
+A third way to measure the final end, agreed and built on 25 December 2026 from two filings, Credit Suisse's Buffered Cliquet notes (2008) and Barclays' capped quarterly performance notes (2011). Each period's return is measured from the level at the end of the period before, counts up to a periodic cap, and the counted returns are summed. The model, decisions and examples are in [docs/cliquet.md](docs/cliquet.md).
+
+- **Model.** `cliquet` is a kind of `FinalDetermination`, with `resets` (a schedule) and `periodicCap`. Final-date and averaging become `LevelDetermination`, which is all a basket can state. From 2 to 24 periods, a limit of this reference.
+- **Payment.** The payoff reads a calculated final level, which can be negative; the payment floor applies after the buffer and participation.
+- **Allowed with:** a note or certificate, a single underlier with a given initial level, bullet redemption in cash, participation both ways, a buffer, principal protection and a fixed coupon. Everything else is refused, since no source read shows how it would work.
+- **Interface.** Resets and the periodic cap under Final level, a table of each period's level, return and counted return, and a chart measured by the cliquet return.
+- **Sample.** Principal-protected cliquet note, from the Barclays notes. The four examples in each filing are tests.
+- **Book.** Chapter 6 has a cliquet section with a worked example and a chart.
+- **Not done:** the 9% the Credit Suisse note pays at maturity whatever the underlier does, a periodic floor, a cap or floor on the sum, and returns that compound.
+
 ## Later direction: a composable form
 
 Eventually the outline should become a composable form, where the reader builds a note by dragging concepts into place. The model already suits this: the note is composed from small named parts rather than one universal object, the outline has the same shape as the Structure JSON, and each concept has its own row, colour and highlights. The form would be another way to edit the same tree. It is worth building once there are enough concepts to arrange; it is not planned yet.

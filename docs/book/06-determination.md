@@ -3,7 +3,8 @@
 Determination specifies how the initial and final levels are obtained. A rate
 underlier has none: it is read as a level on the final date, as the
 [Underliers](05-underliers.md#a-rate) chapter explains. For every other
-underlier the two levels produce the return that the payoff uses:
+underlier the two levels produce the return that the payoff uses, except for a
+[cliquet](#cliquet-a-sum-of-capped-periodic-returns), which adds up several returns:
 
 ```text
 Return = determined final level ÷ determined initial level − 1
@@ -44,13 +45,56 @@ All payoff thresholds measured from the initial level use 92 too. The lowest
 level observed over a stated period is the relevant concept; the count of
 observations is only the simplified way this example expresses that period.
 
+## Cliquet: a sum of capped periodic returns
+
+A cliquet divides the term into equal periods and measures each period's return
+from the level at the end of the period before, so the starting point resets.
+Each return counts up to a periodic cap, and a fall counts in full. The payoff
+reads the sum of the counted returns in place of the return above:
+
+```text
+Periodic return = level at the end of the period ÷ level at its start − 1
+Return          = sum of min(periodic return, periodic cap)
+```
+
+Take four quarterly periods, a periodic cap of 5%, and a synthetic index that
+starts at 100:
+
+| Quarter | Level | Periodic return | Counted |
+| --- | ---: | ---: | ---: |
+| 1 | 120 | +20% | +5% |
+| 2 | 96 | −20% | −20% |
+| 3 | 115.2 | +20% | +5% |
+| 4 | 92.16 | −20% | −20% |
+| Sum | | | −30% |
+
+Point-to-point, the index has fallen 7.84%. The cliquet return is −30%, because
+the cap cuts each rise and nothing cuts the falls. The sum does not compound, so
+the order of the returns does not matter, and it can even be below −100%.
+
+![Payoff of a cliquet of four quarterly returns, each counted up to 5%, with 100% participation both ways, at a sum of −30%](charts/cliquet.svg)
+
+The horizontal axis is the cliquet return, not the change in the index. The line
+ends at +20%, the most four returns of 5% can add up to. With 100% participation
+both ways, the payment on principal of 1,000 is 700 here, and 921.60 measured
+point-to-point.
+
+The builder's
+[Principal-protected cliquet note](https://sthotakura.github.io/spire/?example=principal-protected-cliquet-note)
+is modelled on a [public note](https://www.sec.gov/Archives/edgar/data/312070/000119312511020240/d424b2.htm)
+that adds up 20 quarterly returns, each counted up to 4.25%. It repays principal
+in full at maturity when the sum is negative, and pays at most 85% above it, the
+20 caps together. It also pays a fixed coupon of 1% a year.
+
 ## Combining the methods
 
 The initial and final ends are separate choices. A single underlier can use
 lookback at the start and averaging at the end. A basket in SPIRe
 uses fixed initial levels and can average each component's final levels before
 combining their returns: weighted, or the lowest (worst-of) or highest
-(best-of) of them. Basket lookback is not assigned a rule here.
+(best-of) of them. Basket lookback is not assigned a rule here. A cliquet needs
+a single underlier with a fixed initial level, and is not combined with lookback
+or averaging.
 
 ## Public example
 

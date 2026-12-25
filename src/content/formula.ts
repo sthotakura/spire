@@ -1,4 +1,5 @@
-import { downsideOf, upsideOf, type BarrierAbsoluteReturn, type Product, type TieredRange } from '../domain/note'
+import { cliquetOf, downsideOf, upsideOf, type BarrierAbsoluteReturn, type Product, type TieredRange } from '../domain/note'
+import { inReturnWords } from './cliquet'
 import type { ConceptId } from './concepts'
 
 export interface FormulaSegment {
@@ -107,6 +108,11 @@ export function paymentFormula(note: Product): FormulaLine[] {
       { lead: 'Return', segments: [{ text: basketRule === 'worst-of' ? 'Lowest Asset return' : basketRule === 'best-of' ? 'Highest Asset return' : 'Sum of Weight × Asset return', concept: 'basket-return' }] },
       { lead: 'Basket level', segments: [{ text: '100 × (1 + Return)', concept: 'basket-return' }] },
     )
+  } else if (final.kind === 'cliquet') {
+    lines.push(
+      { lead: 'Periodic return', segments: [{ text: 'Level at the end of the period ÷ Level at its start − 1', concept: 'final-level' }] },
+      { lead: 'Return', segments: [{ text: 'Sum of min(Periodic return, Periodic cap)', concept: 'final-level' }] },
+    )
   } else lines.push({ lead: 'Return', segments: [{ text: `Final level ÷ ${initial.kind === 'lookback' ? 'Lookback' : 'Initial'} level − 1`, concept: 'determination' }] })
   if (adjusted) lines.push({ lead: 'Adjusted return', segments: [{ text: '(1 + Return) × Adjustment factor − 1', concept: 'adjustment-factor' }] })
   lines.push({ lead: 'Payment', segments: payment })
@@ -183,7 +189,8 @@ export function paymentInWords(note: Product): string {
   if (barrierAbsoluteReturn !== undefined) return barrierAbsoluteInWords(note, barrierAbsoluteReturn)
   const { principalProtection } = note.payoff
   const principal = note.principalAmount
-  const name = underlierName(note)
+  const cliquet = cliquetOf(note)
+  const name = cliquet !== undefined && note.payoff.participations.length ? 'the cliquet return' : underlierName(note)
   const upside = upsideOf(note)
   const downside = downsideOf(note)
   const cap = upside?.cap
@@ -246,5 +253,6 @@ export function paymentInWords(note: Product): string {
 
   const factor = note.redemption.adjustmentFactor ?? 1
   const adjustment = factor === 1 ? '' : ` The final level is first multiplied by ${percent(factor)}, so the return is zero when ${name} ends at about ${percent(1 / factor)} of its ${from} level.`
-  return `${moves[0].toUpperCase()}${moves.slice(1)}.${adjustment}${larger}${atUpsideBarrier}${unchanged}${digitalSentence}${limits}`
+  const measured = cliquet === undefined ? '' : `The cliquet return adds up the ${cliquet.resets.frequency} returns of ${underlierName(note)}, each measured from the level at the start of its period and counted up to ${percent(cliquet.periodicCap)}. `
+  return inReturnWords(note, `${measured}${moves[0].toUpperCase()}${moves.slice(1)}.${adjustment}${larger}${atUpsideBarrier}${unchanged}${digitalSentence}${limits}`)
 }

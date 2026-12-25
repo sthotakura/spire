@@ -21,7 +21,8 @@ import { isHighlighted } from './content/selection'
 import { structureLines } from './content/structure-json'
 import { summarize } from './content/summary'
 import { finalCallLevel, paymentAtEnd, redemptionOutcome } from './domain/autocall'
-import { type Settlement, type CouponRate, couponRateOn, couponPerReview, floatingRateOf, referenceRateLimits, amortizationOf, deliverable, autocallOf, issuerCallOf, holderPutOf, isExplicitSchedule, barrierLevelAt, basketBreakdown, deliveryFrom, basketLevelFrom, monthsPerReview, suggestedFrequency, triggerAtReview, reviewCount, reviewDates, scheduleReviews, type ReviewedMechanism, type ReviewDate, type ReviewFrequency, basketStartingLevel, equalWeights, finalLevelFrom, initialLevelFrom, initialObservationCountOf, productIssues, observationCountOf, paymentBreakdown, upsideOf, withSubFeatures, type BarrierObservation, type BasketReturn, type Determination, type DownsideParticipation, type FinalDetermination, type InitialDetermination, type ProductIssueField, type ParticipationDirection, type Product, type Underlier, type AssetKind, type Wrapper } from './domain/note'
+import { type Settlement, type CouponRate, couponRateOn, couponPerReview, floatingRateOf, referenceRateLimits, amortizationOf, deliverable, autocallOf, issuerCallOf, holderPutOf, isExplicitSchedule, barrierLevelAt, basketBreakdown, deliveryFrom, basketLevelFrom, monthsPerReview, suggestedFrequency, triggerAtReview, reviewCount, reviewDates, scheduleReviews, type ReviewedMechanism, type ReviewDate, type ReviewFrequency, basketStartingLevel, equalWeights, cliquetOf, cliquetBreakdown, cliquetPeriodsOf, highestCliquetReturn, singleFinalLevel, initialLevelFrom, initialObservationCountOf, productIssues, observationCountOf, paymentBreakdown, upsideOf, withSubFeatures, type BarrierObservation, type BasketReturn, type Determination, type DownsideParticipation, type FinalDetermination, type LevelDetermination, type InitialDetermination, type ProductIssueField, type ParticipationDirection, type Product, type Underlier, type AssetKind, type Wrapper } from './domain/note'
+import { inReturnWords } from './content/cliquet'
 import { fitLookbackObservations, fitObservations, shiftReturns, shiftToAverage } from './domain/observations'
 import { firstFeatureValues, firstLookbackMoves, firstObservationCount, startingFinalLevel, startingInitialLevel, startingProduct } from './domain/starting-note'
 import { startOver } from './start-over'
@@ -70,11 +71,13 @@ const hints = {
   asset: 'The equity, equity index, strategy index or exchange-traded fund the product tracks. A strategy index follows published rules, such as holding futures, aiming at a target volatility or deducting a fixed percentage a year, so it can move differently from the market it is built on. An exchange-traded fund holds other assets, often to follow an index, and trades on an exchange: its level is its closing price, and its shares can be delivered as a stock’s can. Holding the product does not mean owning the asset.',
   determination: 'Sets which observed levels measure the underlier’s change: final ÷ initial − 1. The initial and final levels are each set on their own. Point-to-point uses the fixed initial level and the level on the final date; moves in between do not count. Lookback starts from the lowest of the levels on the pricing date and on several dates after it, so a fall soon after pricing lowers the starting point. Averaging takes the final level as the average of the levels observed on several dates before maturity, so a sharp move on the last date counts for less.',
   'lookback-observations': 'The number of dates after pricing whose levels can lower the starting point. The lowest of their levels and the level on the pricing date is the lookback level. With an autocall or a coupon, the lookback period is taken to end before the first review, so every review is measured from the lookback level.',
+  resets: 'How often the starting level resets. The term is divided into periods of this length, and each period’s return is measured from the level at the end of the period before, the first from the initial level. This reference accepts 2 to 24 periods.',
+  'periodic-cap': 'The most one period’s return can count for. A larger rise counts as the cap, and a fall counts in full, so a level that swings and ends where it began can still give a negative sum.',
   observations: 'The number of dates whose levels are averaged into the final level. Each observed level counts equally.',
   payoff: 'The rules that turn the underlier’s change into the maturity payment. With no features the product repays principal. Each feature adds a rule, such as a share of the gain or a minimum payment.',
   principal: 'The amount used as the base for the maturity payment.',
   'initial-level': 'The level the underlier’s return is measured from. Fixed states it as a term of this product: two products on the same asset can start from different levels. Lookback takes the lowest level observed on the pricing date and several dates after it. When a note’s strike is set at 100% of it, it is often called the strike level.',
-  'final-level': 'The level the underlier’s return is measured to. Final date uses the level on the one final observation date; moves before it do not count. Averaging takes the average of the levels observed on several dates before maturity, so a sharp move on the last date counts for less.',
+  'final-level': 'The level the underlier’s return is measured to. Final date uses the level on the one final observation date; moves before it do not count. Averaging takes the average of the levels observed on several dates before maturity, so a sharp move on the last date counts for less. A cliquet reads no single final level: it adds up the returns of equal periods, each counted up to a cap, and the payoff reads the sum.',
   downside: 'The share of a negative underlier return, beyond any buffer, deducted from principal before the protection floor applies.',
   buffer: 'The fall the holder does not bear, as a percentage of the initial level. A fall within it leaves principal unchanged, unless absolute return pays it as a gain. A larger fall reduces principal by the amount beyond it, at the downside participation rate.',
   barrier: 'A level of the underlier below the initial level, as a percentage of it. A knock-in barrier: once the level is below it, downside participation switches on and applies to the whole fall; otherwise a fall leaves principal unchanged, unless absolute return pays it as a gain. Observed on the final date, it reads the final level. Observed daily, it reads every closing level from pricing to the final date, so one close below it is enough, even if the underlier later recovers.',
@@ -122,6 +125,7 @@ const initialDeterminationOptions: ReadonlyArray<{ id: InitialDetermination['kin
 ]
 const finalDeterminationOptions: ReadonlyArray<{ id: FinalDetermination['kind']; label: string; description: string }> = [
   { id: 'averaging', label: 'Averaging', description: 'Uses the average of levels observed on several stated dates.' },
+  { id: 'cliquet', label: 'Cliquet', description: 'Adds up the returns of equal periods, each measured from the level at its start and counted up to a cap.' },
   { id: 'final-date', label: 'Final date', description: 'Uses the level on the one final date.' },
 ]
 const underlierOptions = [
@@ -315,6 +319,11 @@ const initialKind = ref<InitialDetermination['kind']>(startingProduct.underlier.
 const lookbackCount = ref(firstLookbackMoves.length)
 const finalKind = ref<FinalDetermination['kind']>(startingProduct.underlier.determination.final.kind)
 const observationCount = ref(firstObservationCount)
+// A cliquet's terms, kept while another final determination is chosen.
+const startingResets: ReviewFrequency = 'quarterly'
+const startingPeriodicCapPercent = 5
+const resetFrequency = ref<ReviewFrequency>(startingResets)
+const periodicCapPercent = ref(startingPeriodicCapPercent)
 const underlierKind = ref<Underlier['kind']>(startingProduct.underlier.kind)
 const isBasket = computed(() => underlierKind.value === 'basket')
 // A rate is read as a level on the final date, by a tiered range return only. Its name and the rate on the final date are kept while
@@ -343,6 +352,8 @@ const withEqualWeights = (assets: BasketAsset[]) => {
 // A rate keeps the single asset's terms, so moving between a rate and a single asset changes nothing else.
 function setUnderlierKind(kind: Underlier['kind']) {
   beginGesture()
+  // A cliquet is measured on a single underlier only, so a basket or a rate starts from the level on the final date.
+  if (kind !== 'single' && finalKind.value === 'cliquet') finalKind.value = 'final-date'
   if (kind === 'rate' || (kind === 'single' && underlierKind.value === 'rate')) { /* nothing to carry over */ } else if (kind === 'basket') {
     const first = { kind: assetKind.value, name: assetName.value, initialLevel: initialLevel.value }
     const others = basketAssets.value.slice(1)
@@ -375,12 +386,15 @@ function removeAsset(index: number) {
   basketLevels.value = basketObservations.value.filter((_, i) => i !== index)
   reviewAssetInputs.value = Object.fromEntries(Object.entries(reviewAssetInputs.value).map(([month, levels]) => [month, levels.filter((_, i) => i !== index)]))
 }
+// The final level as observed levels give it, which is every way a basket's is measured.
+const levelDetermination = computed<LevelDetermination>(() => finalKind.value === 'averaging' ? { kind: 'averaging', observationCount: observationCount.value } : { kind: 'final-date' })
 const determination = computed<Determination>(() => ({
   initial: initialKind.value === 'lookback' ? { kind: 'lookback', observationCount: lookbackCount.value } : { kind: 'given', level: initialLevel.value },
-  final: finalKind.value === 'averaging' ? { kind: 'averaging', observationCount: observationCount.value } : { kind: 'final-date' },
+  final: finalKind.value === 'cliquet' ? { kind: 'cliquet', resets: { frequency: resetFrequency.value }, periodicCap: fractionFrom(periodicCapPercent.value) } : levelDetermination.value,
 }))
 const lookingBack = computed(() => initialKind.value === 'lookback')
 const averaging = computed(() => finalKind.value === 'averaging')
+const cliquetSelected = computed(() => finalKind.value === 'cliquet')
 // Hypothetical levels after pricing, in date order, as last edited. They are a scenario input, not a note term. The first
 // time lookback is chosen they start from the pricing-date level as it is then.
 const lookbackLevels = ref<number[]>([])
@@ -512,6 +526,7 @@ const isAdded = (id: FeatureId) => id === 'tiered-range' ? tieredSelected.value 
 const depositExcludes: ReadonlyArray<FeatureId> = ['downside', 'buffer', 'barrier', 'protection', 'digital', 'tiered-range']
 // Why a redemption cannot be chosen, or null: the same rules productIssues enforces. The one already chosen stays available.
 const redemptionBlockedReason = (id: string) => {
+  if (id === 'early-redemption' && cliquetSelected.value) return 'not with a cliquet'
   if (id === 'early-redemption' && !scheduled.value && (dailySelected.value || bothWaysSelected.value)) return 'not with a daily barrier'
   return null
 }
@@ -531,7 +546,7 @@ const putBlockedReason = computed(() => {
   return null
 })
 // Why a contingent coupon cannot be chosen, or null: a daily barrier, or a rate underlier, which has no initial level for its barrier.
-const couponBlockedReason = computed(() => dailySelected.value || bothWaysSelected.value ? 'not with a daily barrier' : isRate.value ? 'not with a rate underlier' : null)
+const couponBlockedReason = computed(() => cliquetSelected.value ? 'not with a cliquet' : dailySelected.value || bothWaysSelected.value ? 'not with a daily barrier' : isRate.value ? 'not with a rate underlier' : null)
 // Early redemption on a rate starts with an issuer call, since an autocall cannot read a rate.
 watch(redemptionKind, (kind) => {
   if (kind === 'early-redemption' && isRate.value && autocallTicked.value) {
@@ -544,10 +559,10 @@ watch(redemptionKind, (kind) => {
 const rateBlockedReason = computed(() => !tieredSelected.value ? 'needs a tiered range return' : autocalled.value ? 'not with an autocall' : contingentCoupon.value ? 'not with a contingent coupon' : null)
 // Why a range accrual cannot be chosen, or null: a floating rate, which this reference does not combine with one, or amortization, whose
 // level instalments need the same coupon on every review.
-const rangeAccrualBlockedReason = computed(() => couponRateKind.value === 'floating' ? 'not with a floating rate' : amortized.value ? 'not with amortization' : null)
+const rangeAccrualBlockedReason = computed(() => cliquetSelected.value ? 'not with a cliquet' : couponRateKind.value === 'floating' ? 'not with a floating rate' : amortized.value ? 'not with amortization' : null)
 // Why a floating rate cannot be chosen, or null: memory, whose payment of a missed floating coupon is not defined, a range accrual, or
 // amortization, whose level instalments need a fixed rate.
-const floatingBlockedReason = computed(() => contingentCoupon.value && couponMemory.value ? 'not with memory' : rangeAccrualCoupon.value ? 'not with a range accrual' : amortized.value ? 'not with amortization' : null)
+const floatingBlockedReason = computed(() => cliquetSelected.value ? 'not with a cliquet' : contingentCoupon.value && couponMemory.value ? 'not with memory' : rangeAccrualCoupon.value ? 'not with a range accrual' : amortized.value ? 'not with amortization' : null)
 // A floating rate takes no memory, so choosing one drops memory, which a contingent coupon switched back on would otherwise bring back.
 watch(floatingCoupon, (floating) => { if (floating) couponMemory.value = false })
 // A coupon switched back on keeps its last condition, unless that condition is now blocked: it then comes back non-contingent.
@@ -562,11 +577,29 @@ const deliveryBlockedReason = computed(() => {
   if (chosen.kind === 'rate' || chosen.components.some(({ asset }) => !deliverable(asset.kind))) return 'stocks or funds only'
   if (chosen.kind === 'basket' && chosen.determination.basketReturn.kind !== 'worst-of') return 'one stock or worst-of'
   if (chosen.determination.final.kind === 'averaging') return 'not with averaging'
+  if (cliquetSelected.value) return 'not with a cliquet'
   if ((payoff.principalProtection ?? 0) > 0) return 'not with protection'
   if (downside.rate * (1 - (downside.buffer ?? 0)) > 1 + 1e-9) return 'downside rate too high'
   return null
 })
+// The features no public note read shows beside a cliquet: every one but participation, a buffer and principal protection.
+const besideCliquet: ReadonlyArray<FeatureId> = ['upside', 'downside', 'buffer', 'protection']
+// Why a cliquet cannot be chosen, or null: the same rules productIssues enforces, in short. Once chosen it stays available, and the
+// issues on its row say what no longer fits.
+const cliquetBlockedReason = computed(() => {
+  if (cliquetSelected.value) return null
+  if (underlierKind.value !== 'single') return 'single asset only'
+  if (lookingBack.value) return 'not with lookback'
+  if (wrapper.value === 'deposit') return 'not on a deposit'
+  if (endsEarly.value || amortized.value) return 'not with early redemption'
+  if (adjustmentFactor.value !== undefined) return 'not with an adjustment factor'
+  if (settlementKind.value === 'delivery') return 'not with delivery'
+  if (couponSelected.value && (couponCondition.value !== 'non-contingent' || couponRateKind.value === 'floating')) return 'with a fixed coupon only'
+  const other = payoffFeatures.find(({ id }) => isAdded(id) && !besideCliquet.includes(id))
+  return other === undefined ? null : `not with ${other.label.toLowerCase()}`
+})
 const blockedReason = (id: FeatureId) => {
+  if (cliquetSelected.value && !besideCliquet.includes(id)) return 'Not with a cliquet'
   if (wrapper.value === 'deposit' && depositExcludes.includes(id)) return 'Not on a deposit'
   // A holder put needs a tracker: participation both ways and nothing else.
   if (puttable.value && id !== 'upside' && id !== 'downside') return 'Not with a holder put'
@@ -607,6 +640,7 @@ const blockedReason = (id: FeatureId) => {
 // Why a wrapper cannot be chosen, or null when it can. Switching never removes the reader's terms, so a wrapper is
 // unavailable while the payoff has a feature it does not allow.
 const wrapperBlockedReason = (id: string) => {
+  if (id === 'deposit' && cliquetSelected.value) return 'Not with a cliquet'
   if (id === 'deposit' && selectedParticipation.downside) return 'Not with downside participation'
   if (id === 'deposit' && protectionSelected.value) return 'Not with principal protection'
   if (id === 'deposit' && digitalSelected.value) return 'Not with a digital return'
@@ -741,7 +775,7 @@ const underlier = computed<Underlier>(() => isRate.value ? { kind: 'rate', name:
       components: basketAssets.value.map(({ kind, name, weightPercent }) => weighted.value ? { asset: { kind, name }, weight: fractionFrom(weightPercent) } : { asset: { kind, name } }),
       determination: {
         initial: { kind: 'given', levels: basketAssets.value.map(({ name, initialLevel }) => ({ asset: name, level: initialLevel })) },
-        final: determination.value.final,
+        final: levelDetermination.value,
         basketReturn: { kind: basketReturnKind.value },
       },
     })
@@ -853,10 +887,18 @@ const openName = (name: MarketingName) => {
 }
 const category = computed(() => productCategory(note.value))
 // The observed levels fitted to the count the determination reads. While the count is invalid they are left as they are.
-const observations = computed(() => issuesFor('observationCount').length ? observedLevels.value : fitObservations(observedLevels.value, observationCountOf(determination.value.final)))
+// A cliquet reads one level at the end of each period.
+const cliquetPeriods = computed(() => {
+  const cliquet = cliquetOf(note.value)
+  return cliquet === undefined || issuesFor('resets', 'term').length ? undefined : cliquetPeriodsOf(note.value.term, cliquet)
+})
+const observations = computed(() => {
+  if (cliquetSelected.value) return cliquetPeriods.value === undefined ? observedLevels.value : fitObservations(observedLevels.value, cliquetPeriods.value)
+  return issuesFor('observationCount').length ? observedLevels.value : fitObservations(observedLevels.value, observationCountOf(levelDetermination.value))
+})
 const setObservation = (index: number, level: number) => { observedLevels.value = observations.value.map((current, i) => i === index ? level : current) }
 // Each basket asset's observed levels, fitted to the count in the same way.
-const basketObservations = computed(() => basketLevels.value.map((levels) => issuesFor('observationCount').length ? levels : fitObservations(levels, observationCountOf(determination.value.final))))
+const basketObservations = computed(() => basketLevels.value.map((levels) => issuesFor('observationCount').length ? levels : fitObservations(levels, observationCountOf(levelDetermination.value))))
 const setBasketObservation = (asset: number, index: number, level: number) => {
   basketLevels.value = basketObservations.value.map((levels, a) => a === asset ? levels.map((current, i) => i === index ? level : current) : levels)
 }
@@ -869,6 +911,8 @@ const setFinalLevel = (level: number) => {
 const finalError = computed(() => {
   if (isRate.value) return Number.isFinite(finalRatePercent.value) && finalRatePercent.value >= -5 && finalRatePercent.value <= 20 ? '' : 'The rate on the final date must be between −5% and 20% a year.'
   if (isBasket.value) return basketObservations.value.flat().every((level) => Number.isFinite(level) && level >= 0) ? '' : averaging.value ? 'Each observed level must be zero or greater.' : 'Each final level must be zero or greater.'
+  // The next period's return is measured from a level, so only the last can be zero.
+  if (cliquetSelected.value) return observations.value.every((level, index) => Number.isFinite(level) && (level > 0 || (level === 0 && index === observations.value.length - 1))) ? '' : 'Each observed level must be greater than zero, except the last, which can be zero.'
   return observations.value.every((level) => Number.isFinite(level) && level >= 0) ? '' : averaging.value ? 'Each observed level must be zero or greater.' : 'Final level must be zero or greater.'
 })
 // The levels after pricing fitted to the lookback count, in the same way. Without lookback there are none.
@@ -889,7 +933,17 @@ const basketMeasure = computed(() => payoffValid.value && note.value.underlier.k
 const determinedInitialLevel = computed(() => !initialValid.value ? Number.NaN : isBasket.value ? basketStartingLevel : initialLevelFrom(determination.value.initial, initialObservations.value))
 // Marks the observed level, or tied levels, that set the lookback level.
 const isLowest = (level: number) => Number.isFinite(determinedInitialLevel.value) && level === determinedInitialLevel.value
-const finalLevel = computed(() => !payoffValid.value ? Number.NaN : basketMeasure.value ? basketMeasure.value.levels.final : finalLevelFrom(determination.value.final, observations.value))
+const finalLevel = computed(() => {
+  const { underlier: read } = note.value
+  if (!payoffValid.value) return Number.NaN
+  if (basketMeasure.value) return basketMeasure.value.levels.final
+  return read.kind === 'single' ? singleFinalLevel({ ...note.value, underlier: read }, observations.value) : observations.value[0]
+})
+// A cliquet's periods, for the table of levels, and what the chart says it is measured by.
+const cliquetMeasure = computed(() => payoffValid.value && cliquetSelected.value ? cliquetBreakdown(note.value, observations.value) : null)
+// Its point on the chart is not a handle, since many paths give the same sum: the levels are set in the calculation.
+const cliquetPhrase = computed(() => `the sum of ${observations.value.length} ${resetFrequency.value} returns of ${underlierLabel.value}, each counted up to ${twoDecimalPercent(periodicCapPercent.value / 100)}`)
+const signedTwoDecimal = (value: number) => `${value < 0 ? '−' : value > 0 ? '+' : ''}${twoDecimalPercent(Math.abs(value))}`
 // The closes a barrier observed daily reads. A close is a level on a date in the period, so none can be beyond the initial level
 // or any level observed on the final or averaging dates; the reader's level is moved in to stay within them.
 // A basket's lowest close is a basket level, so it stays within the starting level and the basket's final level.
@@ -1079,6 +1133,7 @@ const outcomeSentence = computed(() => {
 })
 const formatAmount = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 2 })
 const formatPercent = (value: number) => `${(value * 100).toFixed(1).replace(/\.0$/, '')}%`
+const twoDecimalPercent = (value: number) => `${(value * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`
 // A return with its sign, as the calculation shows it: +10%, −43.7%.
 const signedPercent = (value: number) => `${value < 0 ? '−' : '+'}${formatPercent(Math.abs(value))}`
 const chartDescription = computed(() => {
@@ -1087,7 +1142,8 @@ const chartDescription = computed(() => {
     : coupon.barrier === undefined ? ' At every final level, the payment at the end of the term also includes the last review’s fixed coupon.'
       : ' At and above the coupon barrier, the payment at the end of the term also includes the last review’s coupon.'
   const withDelivery = note.value.settlement === 'delivery' ? ' Where shares are delivered, the line shows their value on the final date.' : ''
-  return `${payoffDescription.value}${withCoupon}${withDelivery}`
+  const text = `${payoffDescription.value}${withCoupon}${withDelivery}`
+  return !cliquetSelected.value ? text : text.replace(/underlier returns/g, 'cliquet returns').replace(/falls within the buffer/g, 'negative returns within the buffer').replace(/every final level/g, 'every cliquet return')
 })
 const payoffDescription = computed(() => {
   if (!hasFeatures.value) return 'Contractual maturity payment stays at principal for every final level.'
@@ -1396,7 +1452,8 @@ const keyHandle = (id: HandleId, event: KeyboardEvent) => {
 // initial level, the lookback level, or the basket's starting level. With lookback, editing a level can rescale it.
 const axisScale = computed(() => determinedInitialLevel.value)
 // The cap as a fraction of principal, or undefined when the note has none. The slope handle's position depends on it.
-const capFraction = computed(() => capSelected.value ? capPercent.value / 100 : undefined)
+// A cliquet has no cap of its own, but its line ends at the highest return its periods can add up to, so the handle stays below that.
+const capFraction = computed(() => capSelected.value ? capPercent.value / 100 : highestCliquetReturn(note.value))
 // The digital return, as a fraction, when upside participation is measured from it. The slope and the handles on it start there.
 const digitalMeasure = computed(() => measuredFromDigital.value && digitalSelected.value ? digitalPercent.value / 100 : undefined)
 // The upside barrier as a fraction of the level the return is measured from, while it is above it. The slope handle stays below it.
@@ -1421,11 +1478,18 @@ const chart = computed(() => {
   const initial = determinedInitialLevel.value
   const scale = axisScale.value
   const end = scale * levelAxisFactor
-  const axisLevels = Array.from({ length: 257 }, (_, i) => end * i / 256)
+  // A cliquet's line ends at the highest return it can have, every period at its cap, when that is inside the axis.
+  const cliquet = cliquetSelected.value
+  const lineEndOf = (product: Product) => Math.min(end, initial * (1 + (highestCliquetReturn(product) ?? Infinity)))
+  const axisLevelsOf = (product: Product) => {
+    const lineEnd = lineEndOf(product)
+    return [...Array.from({ length: 257 }, (_, i) => end * i / 256).filter((level) => level < lineEnd), lineEnd]
+  }
   // The final levels to sample for a note. A jump, at a barrier or where absolute return stops, adds the level itself and one
   // just to the side it does not pay like: just below it for a downside barrier or buffer, just above it for an upside barrier,
   // which is reached only above its level. The line can then break there. A note can have two, a barrier on each direction.
-  const levelsFor = (jumpList: Jump[] = []) => {
+  const levelsFor = (product: Product, jumpList: Jump[] = []) => {
+    const axisLevels = axisLevelsOf(product)
     const jumpsInView = jumpList.filter(({ level }) => level > 0 && level < end)
     return [...axisLevels.filter((level) => !jumpsInView.some((jump) => jump.level === level)), ...jumpsInView.flatMap(({ level, paysAbove }) => paysAbove ? [level * (1 - 1e-9), level] : [level, level * (1 + 1e-9)])].sort((a, b) => a - b)
   }
@@ -1438,7 +1502,7 @@ const chart = computed(() => {
   const barrierAt = barrierSelected.value ? initial * barrierPercent.value / 100 : undefined
   const upsideBarrierAt = upsideBarrierSelected.value ? barrierLevelAt(fractionFrom(upsideBarrierPercent.value), initial) : undefined
   const jumpList = jumpsOf(note.value, initial)
-  const levels = levelsFor(jumpList)
+  const levels = levelsFor(note.value, jumpList)
   const breakdowns = levels.map((level) => paymentBreakdown(note.value, at(level)))
   // At and above the trigger of a final review that is a call, the product is called instead of paying the payoff.
   const finalCall = finalCallLevel(note.value, initial)
@@ -1455,7 +1519,7 @@ const chart = computed(() => {
   const hasFloor = protectionSelected.value || minimumSelected.value
   const capAmount = principalAmount * (1 + (upsideOf(note.value)?.cap ?? 0))
   // The cap stays in view even where the payoff does not reach it.
-  const axis = frozenAxis.value ?? fitAmountAxis(Math.max(...values, ...branchValues.filter((value) => !Number.isNaN(value)), capSelected.value ? capAmount : 0), principalAmount)
+  const axis = frozenAxis.value ?? fitAmountAxis(Math.max(...values, ...branchValues.filter((value) => !Number.isNaN(value)), capSelected.value ? capAmount : 0, cliquet ? endPayment.value ?? 0 : 0), principalAmount)
   const x = (level: number) => levelToX(level, scale, plot)
   const y = (amount: number) => amountToY(amount, axis.top, plot)
   const pinnedY = (amount: number) => clamp(y(amount), plot.top, plot.bottom)
@@ -1468,7 +1532,8 @@ const chart = computed(() => {
   // The note is read against a payment that moves 1:1 with the underlier: zero at −100%, twice principal at +100%.
   const underlierY = (level: number) => y(principalAmount * level / initial)
   // A selected feature shades the gap between the note and the 1:1 line where it sets the payment.
-  const shades = !featureSelected.value ? [] : runs.filter(({ regime }) => highlighted(regimeConcept.value[regime])).map(({ regime, start, end: last }) => {
+  // A cliquet has no 1:1 line: its axis is not the underlier's move, and a reader would take the line for it.
+  const shades = !featureSelected.value || cliquet ? [] : runs.filter(({ regime }) => highlighted(regimeConcept.value[regime])).map(({ regime, start, end: last }) => {
     const span = levels.slice(start, last + 1)
     return { concept: regimeConcept.value[regime], points: [...span.map((level, i) => point(level, values[start + i])), ...span.slice().reverse().map((level) => `${x(level)},${underlierY(level)}`)].join(' ') }
   })
@@ -1480,16 +1545,18 @@ const chart = computed(() => {
   const ghostObservations = ghostInitialEnd?.kind === 'lookback' ? [initialLevel.value, ...fitLookbackObservations(lookbackLevels.value, initialObservationCountOf(ghostInitialEnd) - 1)] : []
   // A ghost of the other kind of underlier is not drawn: its horizontal axis measures something else. Nor is one measured
   // from another level, since the axis is the change from the current one.
-  const ghostDrawable = ghost !== null && ghost.underlier.kind === underlierKind.value && productIssues(ghost).length === 0 && ghostObservations.every((level) => Number.isFinite(level) && level > 0)
+  const ghostDrawable = ghost !== null && ghost.underlier.kind === underlierKind.value && (cliquetOf(ghost) !== undefined) === cliquet && productIssues(ghost).length === 0 && ghostObservations.every((level) => Number.isFinite(level) && level > 0)
   const ghostInitial = !ghostDrawable || ghost.underlier.kind === 'rate' ? Number.NaN : ghost.underlier.kind === 'basket' ? basketStartingLevel : initialLevelFrom(ghost.underlier.determination.initial, ghostObservations)
   const ghostOnAxis = ghostDrawable && ghostInitial === initial
-  const ghostLevels = levelsFor(ghostOnAxis ? jumpsOf(ghost, ghostInitial) : [])
+  const ghostLevels = ghostOnAxis ? levelsFor(ghost, jumpsOf(ghost, ghostInitial)) : []
   const ghostValues = ghostOnAxis ? ghostLevels.map((level) => paymentAtEnd(ghost, { initial: ghostInitial, final: level, lastReferenceRate: chartLastReferenceRate.value, lastAccrualShare: chartLastAccrualShare.value })) : []
   const ghostJumps = jumpsIn(ghostLevels, ghostValues)
   const ghostPieces = ghostOnAxis ? splitAtJumps(ghostLevels.map((level, i) => ({ point: point(level, ghostValues[i]), jump: ghostJumps[i] }))) : []
   const finalHandle = endPayment.value === null ? null : { x: x(clamp(finalLevel.value, 0, end)), y: pinnedY(endPayment.value) }
   // The bubble gives the change, the final level it comes from, and the payment.
-  const bubbleText = endPayment.value === null ? '' : `${changeText(finalLevel.value / initial - 1)} (${formatAmount(finalLevel.value)}) → ${formatAmount(endPayment.value)}`
+  // A cliquet's final level is a calculated number, so its bubble gives the return alone, and says when it is beyond the axis.
+  const offChart = finalLevel.value < 0 || finalLevel.value > end ? ', off the chart' : ''
+  const bubbleText = endPayment.value === null ? '' : cliquet ? `Cliquet return ${signedTwoDecimal(finalLevel.value / initial - 1)}${offChart} → ${formatAmount(endPayment.value)}` : `${changeText(finalLevel.value / initial - 1)} (${formatAmount(finalLevel.value)}) → ${formatAmount(endPayment.value)}`
   const labelWidth = (text: string) => text.length * 6.4 * labelScale.value
   const bubbleWidth = 16 + labelWidth(bubbleText)
   // The cap handle sits where the line actually bends flat. When the upside rate is too low for that to be in view,
@@ -1587,7 +1654,7 @@ const chart = computed(() => {
     ...(bubble ? [{ x: bubble.x, y: bubble.y, width: bubble.width, height: 22 }] : []),
     ...(finalHandle ? [{ x: finalHandle.x - ring, y: finalHandle.y - ring, width: ring * 2, height: ring * 2 }] : []),
     // Labels keep off the note's line and the 1:1 line, so the text never sits on a line it describes.
-    ...levels.filter((_, i) => i % 2 === 0).flatMap((level, i) => [{ x: x(level), y: y(values[i * 2]), width: 0, height: 0 }, { x: x(level), y: underlierY(level), width: 0, height: 0 }]),
+    ...levels.filter((_, i) => i % 2 === 0).flatMap((level, i) => [{ x: x(level), y: y(values[i * 2]), width: 0, height: 0 }, ...(cliquet ? [] : [{ x: x(level), y: underlierY(level), width: 0, height: 0 }])]),
     ...branchRuns.flatMap(({ start, end: last }) => levels.slice(start, last + 1).filter((_, i) => i % 2 === 0).map((level, i) => ({ x: x(level), y: y(branchValues[start + i * 2]), width: 0, height: 0 }))),
   ]
   const labels = placeLabels(requests, obstacles, plot).map((label) => ({
@@ -1610,7 +1677,7 @@ const chart = computed(() => {
     drops,
     labels,
     lineHeight,
-    underlierPoints: `${x(0)},${underlierY(0)} ${x(end)},${underlierY(end)}`,
+    underlierPoints: cliquet ? '' : `${x(0)},${underlierY(0)} ${x(end)},${underlierY(end)}`,
     ghostPieces: ghostPieces.join('|') !== pieces.join('|') ? ghostPieces : [],
     // Each jump has a mark at both ends, in the colour of the piece it ends: filled at the payment the jump level pays, open at
     // the payment on the other side, which the level itself does not pay. That is the higher end for a downside barrier or buffer
@@ -1749,6 +1816,9 @@ function loadProduct(product: Product) {
   // read only if the reader chooses a weighted basket.
   underlierKind.value = loaded.kind
   finalKind.value = loaded.kind === 'rate' ? 'final-date' : loaded.determination.final.kind
+  const loadedCliquet = cliquetOf(product)
+  resetFrequency.value = loadedCliquet?.resets.frequency ?? startingResets
+  periodicCapPercent.value = loadedCliquet ? percent(loadedCliquet.periodicCap) : startingPeriodicCapPercent
   observationCount.value = loaded.kind !== 'rate' && loaded.determination.final.kind === 'averaging' ? loaded.determination.final.observationCount : firstObservationCount
   rateName.value = loaded.kind === 'rate' ? loaded.name : startingRateName
   if (loaded.kind === 'rate') {
@@ -2201,7 +2271,7 @@ const chooseSample = (event: Event) => {
                         <li :class="['node', { sel: highlighted('initial-level') }]" :style="conceptStyle('initial-level')">
                           <div class="nrow" @click="select('initial-level')" @focusin="focusRow('initial-level')">
                             <span class="nlabel">Initial level<HintToggle id="initial-level" about="initial level" :text="hints['initial-level']" :active="activeHint === 'initial-level'" @toggle="toggleHint('initial-level')" /></span>
-                            <span class="ctrl pick"><select id="initial-determination" v-model="initialKind" aria-label="Initial level"><option v-for="option in initialDeterminationOptions" :key="option.id" :value="option.id" :title="option.description" :disabled="option.id === 'lookback' && (isBasket || dailySelected || bothWaysSelected)">{{ option.label }}{{ option.id === 'lookback' ? (isBasket ? ' (single asset only)' : bothWaysSelected ? ' (not with barrier absolute return)' : dailySelected ? ' (not with a daily barrier)' : '') : '' }}</option></select></span>
+                            <span class="ctrl pick"><select id="initial-determination" v-model="initialKind" aria-label="Initial level"><option v-for="option in initialDeterminationOptions" :key="option.id" :value="option.id" :title="option.description" :disabled="option.id === 'lookback' && (isBasket || dailySelected || bothWaysSelected || cliquetSelected)">{{ option.label }}{{ option.id === 'lookback' ? (isBasket ? ' (single asset only)' : bothWaysSelected ? ' (not with barrier absolute return)' : dailySelected ? ' (not with a daily barrier)' : cliquetSelected ? ' (not with a cliquet)' : '') : '' }}</option></select></span>
                             <span v-if="lookingBack" class="ctrl block wraps"><label for="lookback-count">Observations after pricing</label><HintToggle id="lookback-count" about="observations after pricing" :text="hints['lookback-observations']" :active="activeHint === 'lookback-observations'" @toggle="toggleHint('lookback-observations')" /><NumberInput id="lookback-count" v-model="lookbackCount" class="num count" /></span>
                             <span v-if="lookingBack" class="ctrl block wraps"><span class="flabel">Observed levels</span><span class="unit">Hypothetical, set in the calculation</span></span>
                             <template v-else-if="isBasket"><span v-for="(asset, index) in basketAssets" :key="index" class="ctrl block"><label :for="`initial-level-${index}`">{{ asset.name.trim() || `Asset ${index + 1}` }}</label><NumberInput :id="`initial-level-${index}`" v-model="asset.initialLevel" class="num" /></span></template>
@@ -2212,11 +2282,15 @@ const chooseSample = (event: Event) => {
                         <li :class="['node', { sel: highlighted('final-level') }]" :style="conceptStyle('final-level')">
                           <div class="nrow" @click="select('final-level')" @focusin="focusRow('final-level')">
                             <span class="nlabel">Final level<HintToggle id="final-level" about="final level" :text="hints['final-level']" :active="activeHint === 'final-level'" @toggle="toggleHint('final-level')" /></span>
-                            <span class="ctrl pick"><select id="final-determination" v-model="finalKind" aria-label="Final level"><option v-for="option in finalDeterminationOptions" :key="option.id" :value="option.id" :title="option.description" :disabled="option.id === 'averaging' && bothWaysSelected">{{ option.label }}{{ option.id === 'averaging' && bothWaysSelected ? ' (not with barrier absolute return)' : '' }}</option></select></span>
+                            <span class="ctrl pick"><select id="final-determination" v-model="finalKind" aria-label="Final level"><option v-for="option in finalDeterminationOptions" :key="option.id" :value="option.id" :title="option.description" :disabled="(option.id === 'averaging' && bothWaysSelected) || (option.id === 'cliquet' && !!cliquetBlockedReason)">{{ option.label }}{{ option.id === 'averaging' && bothWaysSelected ? ' (not with barrier absolute return)' : option.id === 'cliquet' && cliquetBlockedReason ? ` (${cliquetBlockedReason})` : '' }}</option></select></span>
                             <span v-if="averaging" class="ctrl block"><label for="observation-count">Observations</label><HintToggle id="observation-count" about="observations" :text="hints.observations" :active="activeHint === 'observations'" @toggle="toggleHint('observations')" /><NumberInput id="observation-count" v-model="observationCount" class="num count" /></span>
-                            <span class="ctrl block wraps"><span class="flabel">{{ averaging ? 'Observed levels' : isBasket ? 'Levels on the final date' : 'Level on the final date' }}</span><span class="unit">{{ amortized ? 'Not read: no payment depends on it' : averaging || isBasket ? 'Hypothetical, set in the calculation' : 'Hypothetical, set on the chart' }}</span></span>
+                            <template v-if="cliquetSelected">
+                              <span class="ctrl block"><label for="reset-frequency">Resets</label><HintToggle id="reset-frequency" about="resets" :text="hints.resets" :active="activeHint === 'resets'" @toggle="toggleHint('resets')" /><select id="reset-frequency" v-model="resetFrequency"><option v-for="option in reviewFrequencyOptions" :key="option.id" :value="option.id">{{ option.label }}</option></select></span>
+                              <span class="ctrl block"><label for="periodic-cap">Periodic cap</label><HintToggle id="periodic-cap" about="periodic cap" :text="hints['periodic-cap']" :active="activeHint === 'periodic-cap'" @toggle="toggleHint('periodic-cap')" /><NumberInput id="periodic-cap" v-model="periodicCapPercent" class="num" /><span class="unit">%</span></span>
+                            </template>
+                            <span class="ctrl block wraps"><span class="flabel">{{ averaging || cliquetSelected ? 'Observed levels' : isBasket ? 'Levels on the final date' : 'Level on the final date' }}</span><span class="unit">{{ amortized ? 'Not read: no payment depends on it' : averaging || cliquetSelected || isBasket ? 'Hypothetical, set in the calculation' : 'Hypothetical, set on the chart' }}</span></span>
                           </div>
-                          <ul v-if="issuesFor('observationCount').length" class="errors" role="alert"><li v-for="message in issuesFor('observationCount')" :key="message">{{ message }}</li></ul>
+                          <ul v-if="issuesFor('observationCount', 'cliquet', 'resets', 'periodicCap').length" class="errors" role="alert"><li v-for="message in issuesFor('observationCount', 'cliquet', 'resets', 'periodicCap')" :key="message">{{ message }}</li></ul>
                         </li>
                         <li v-if="isBasket" :class="['node', { sel: highlighted('basket-return') }]" :style="conceptStyle('basket-return')">
                           <div class="nrow" @click="select('basket-return')" @focusin="focusRow('basket-return')">
@@ -2403,7 +2477,7 @@ const chooseSample = (event: Event) => {
         </section>
 
         <section class="panel preview" aria-label="Payoff preview">
-          <header class="panel-head"><h2>Payoff at {{ wrapper === 'deposit' ? 'maturity' : 'redemption' }}</h2><p>{{ amortized ? 'What it pays on each review, whatever the underlier does' : scheduled ? (autocalled && callOnFinal ? 'What it pays at the end of its term for each hypothetical final level, if no earlier review called it. At or above the last trigger, the final review calls it' : 'What it pays if held to the end of its term, for each hypothetical final level') : 'What it pays for each hypothetical final level' }}</p></header>
+          <header class="panel-head"><h2>Payoff at {{ wrapper === 'deposit' ? 'maturity' : 'redemption' }}</h2><p>{{ amortized ? 'What it pays on each review, whatever the underlier does' : scheduled ? (autocalled && callOnFinal ? 'What it pays at the end of its term for each hypothetical final level, if no earlier review called it. At or above the last trigger, the final review calls it' : 'What it pays if held to the end of its term, for each hypothetical final level') : cliquetSelected ? 'What it pays for each hypothetical cliquet return' : 'What it pays for each hypothetical final level' }}</p></header>
           <template v-if="chart && !amortized">
             <svg ref="chartSvg" :class="['chart', { 'feature-selected': featureSelected, tracing: trace }]" viewBox="0 0 620 350" role="group" :aria-label="chartDescription" :style="{ '--label': `${11 * labelScale}px` }">
               <defs><clipPath id="plot-clip"><rect :x="plot.left" :y="plot.top" :width="plot.right - plot.left" :height="plot.bottom - plot.top"/></clipPath></defs>
@@ -2413,7 +2487,7 @@ const chooseSample = (event: Event) => {
               <line v-for="(drop, index) in chart.drops" :key="`drop-${index}`" :x1="drop.x" :y1="drop.y" :x2="drop.x" :y2="plot.bottom" class="drop-line"/>
               <g clip-path="url(#plot-clip)">
                 <polygon v-for="(shade, index) in chart.shades" :key="`shade-${index}`" :points="shade.points" class="shade" :style="conceptStyle(shade.concept)"/>
-                <polyline :points="chart.underlierPoints" class="underlier-line"/>
+                <polyline v-if="chart.underlierPoints" :points="chart.underlierPoints" class="underlier-line"/>
                 <polyline v-for="(piece, index) in chart.ghostPieces" :key="`ghost-${index}`" :points="piece" class="ghost-line"/>
                 <polyline v-for="(piece, index) in chart.pieces" :key="`casing-${index}`" :points="piece" class="payoff-casing"/>
                 <polyline v-for="(segment, index) in chart.segments" :key="index" :points="segment.points" class="payoff-line" :style="conceptStyle(regimeConcept[segment.regime])"/>
@@ -2472,12 +2546,14 @@ const chooseSample = (event: Event) => {
               <g v-if="chart.slopeHandle":class="['handle', { on: highlighted('upside') }]" :style="conceptStyle('upside')" :transform="`translate(${chart.slopeHandle.x} ${chart.slopeHandle.y})`" tabindex="0" role="slider" aria-orientation="vertical" aria-label="Upside participation rate" aria-valuemin="5" aria-valuemax="200" :aria-valuenow="participationPercent.upside" :aria-valuetext="`${participationPercent.upside}% upside participation`" @pointerdown="startDrag('slope', $event)" @pointermove="dragMove('slope', $event)" @pointerup="endDrag" @pointercancel="endDrag" @keydown="keyHandle('slope', $event)" @focus="focusHandle('slope')">
                 <circle class="handle-ring" :r="handleRadius + 5"/><circle :r="hitRadius" fill="transparent"/><circle class="handle-dot" :r="handleRadius"/>
               </g>
-              <g v-if="chart.finalHandle" class="handle final-dot" :transform="`translate(${chart.finalHandle.x} ${chart.finalHandle.y})`" tabindex="0" role="slider" :aria-label="`Hypothetical final level of ${underlierLabel}`" aria-valuemin="0" :aria-valuemax="Math.floor(chart.end)" :aria-valuenow="finalLevel" :aria-valuetext="`Final level ${formatAmount(finalLevel)}, payment ${formatAmount(endPayment ?? 0)}`" @pointerdown="startDrag('final', $event)" @pointermove="dragMove('final', $event)" @pointerup="endDrag" @pointercancel="endDrag" @keydown="keyHandle('final', $event)">
+              <g v-if="chart.finalHandle && cliquetSelected" class="final-dot" :transform="`translate(${chart.finalHandle.x} ${chart.finalHandle.y})`" role="img" :aria-label="chart.bubble?.text"><circle class="handle-dot" :r="handleRadius"/></g>
+              <g v-else-if="chart.finalHandle" class="handle final-dot" :transform="`translate(${chart.finalHandle.x} ${chart.finalHandle.y})`" tabindex="0" role="slider" :aria-label="`Hypothetical final level of ${underlierLabel}`" aria-valuemin="0" :aria-valuemax="Math.floor(chart.end)" :aria-valuenow="finalLevel" :aria-valuetext="`Final level ${formatAmount(finalLevel)}, payment ${formatAmount(endPayment ?? 0)}`" @pointerdown="startDrag('final', $event)" @pointermove="dragMove('final', $event)" @pointerup="endDrag" @pointercancel="endDrag" @keydown="keyHandle('final', $event)">
                 <circle class="handle-ring" :r="handleRadius + 5"/><circle :r="hitRadius" fill="transparent"/><circle class="handle-dot" :r="handleRadius"/>
               </g>
             </svg>
-            <div class="chart-axis-title">Change in {{ isBasket ? `the basket from its starting level${averaging ? `, each asset averaged over ${observationCount} observed levels` : ''}` : `${underlierLabel} from its ${lookingBack ? 'lookback' : 'initial'} level${averaging ? `, averaged over ${observations.length} observed levels` : ''}` }} →</div>
-            <ul class="chart-legend" aria-label="Key"><li :style="conceptStyle('payoff')"><span class="legend-swatch" aria-hidden="true"></span>The {{ wrapper }}</li><li><span class="legend-swatch underlier" aria-hidden="true"></span>Moving 1:1 with {{ isBasket ? 'the basket' : underlierLabel }}</li></ul>
+            <div v-if="cliquetSelected" class="chart-axis-title">Cliquet return: {{ cliquetPhrase }} →</div>
+            <div v-else class="chart-axis-title">Change in {{ isBasket ? `the basket from its starting level${averaging ? `, each asset averaged over ${observationCount} observed levels` : ''}` : `${underlierLabel} from its ${lookingBack ? 'lookback' : 'initial'} level${averaging ? `, averaged over ${observations.length} observed levels` : ''}` }} →</div>
+            <ul class="chart-legend" aria-label="Key"><li :style="conceptStyle('payoff')"><span class="legend-swatch" aria-hidden="true"></span>The {{ wrapper }}</li><li v-if="!cliquetSelected"><span class="legend-swatch underlier" aria-hidden="true"></span>Moving 1:1 with {{ isBasket ? 'the basket' : underlierLabel }}</li></ul>
             <div class="path-bar" role="group" aria-label="Calculation path" @keydown="pathKey">
               <div class="path-buttons">
                 <button type="button" class="path-button" aria-label="Previous step" title="Previous step (←)" :disabled="pathAt === null || pathAt === 0" @click="stepPath(-1)"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -2485,9 +2561,9 @@ const chooseSample = (event: Event) => {
                 <button type="button" class="path-button" aria-label="Next step" title="Next step (→)" :disabled="!pathStages.length || pathAt === lastStage" @click="stepPath(1)"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
                 <button type="button" class="path-button" aria-label="Close the path" title="Close the path (Esc)" :disabled="pathAt === null" @click="endPath"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
               </div>
-              <p class="path-status" aria-live="polite"><template v-if="pathStatus"><b>{{ pathStatus.title }}<span class="path-progress">{{ pathStatus.progress }}</span></b><span>{{ pathStatus.detail }}</span><span class="path-point">{{ pathStatus.point }}</span><span v-if="pathStatus.aside" class="path-aside">{{ pathStatus.aside }}</span></template><template v-else><b>How the payoff is built</b><span>Play or step through it: the line starts moving 1:1 with {{ isBasket ? 'the basket' : underlierLabel }}, and each rule reshapes it until it is what the {{ wrapper }} pays.</span></template></p>
+              <p class="path-status" aria-live="polite"><template v-if="pathStatus"><b>{{ pathStatus.title }}<span class="path-progress">{{ pathStatus.progress }}</span></b><span>{{ pathStatus.detail }}</span><span class="path-point">{{ pathStatus.point }}</span><span v-if="pathStatus.aside" class="path-aside">{{ pathStatus.aside }}</span></template><template v-else><b>How the payoff is built</b><span>Play or step through it: the line starts moving 1:1 with {{ cliquetSelected ? 'the cliquet return' : isBasket ? 'the basket' : underlierLabel }}, and each rule reshapes it until it is what the {{ wrapper }} pays.</span></template></p>
             </div>
-            <p class="chart-hint">Point at the chart to show its handles, then drag one, or focus one and use the arrow keys. Shift takes bigger steps. Select a feature to shade what it changes. A faint line shows the payoff before your last change.</p>
+            <p class="chart-hint">Point at the chart to show its handles, then drag one, or focus one and use the arrow keys. Shift takes bigger steps. {{ cliquetSelected ? '' : 'Select a feature to shade what it changes. ' }}A faint line shows the payoff before your last change.</p>
             <section v-if="couponChart" class="coupon-rate" aria-labelledby="coupon-rate-heading">
               <h3 id="coupon-rate-heading">Coupon rate</h3>
               <p class="chart-hint">The rate a year each review pays, for each reference rate: the reference rate plus the spread, held at the floor{{ note.coupon && typeof note.coupon.rate !== 'number' && note.coupon.rate.cap !== undefined ? ' and the cap' : '' }}. A dot marks each review the scenario reads.</p>
@@ -2536,6 +2612,8 @@ const chooseSample = (event: Event) => {
             <p v-if="lookbackError" class="errors" role="alert">{{ lookbackError }}</p>
             <div v-if="isRate" class="hint-field"><div class="field-heading"><label for="final-rate">Final rate: hypothetical rate of {{ rateName.trim() || 'the rate' }} on the final date, % a year</label><button type="button" class="hint-button" aria-label="About the final rate" aria-controls="final-rate-hint" :aria-expanded="activeHint === 'final-rate'" @click="toggleHint('final-rate')">ⓘ</button><p v-if="activeHint === 'final-rate'" id="final-rate-hint" class="hint-text" role="tooltip">A hypothetical rate for this scenario, as a rate a year. The ranges read it as it is. Changing it does not change the {{ wrapper }}'s terms.</p></div><NumberInput id="final-rate" v-model="finalRatePercent" class="final-input" /></div>
             <div v-else-if="isBasket" :class="['hint-field', { unused: finalUnused }]"><div class="field-heading"><span id="basket-levels-label" class="observed-heading">{{ averaging ? 'Final levels: hypothetical levels of each asset on the averaging dates' : 'Final levels: hypothetical level of each asset on the final date' }}</span><button type="button" class="hint-button" aria-label="About the basket's final levels" aria-controls="basket-levels-hint" :aria-expanded="activeHint === 'basket-levels'" @click="toggleHint('basket-levels')">ⓘ</button><p v-if="activeHint === 'basket-levels'" id="basket-levels-hint" class="hint-text" role="tooltip">{{ finalUnused }} Hypothetical levels for this scenario, earliest first. Each asset's return is measured from its own initial level{{ averaging ? ' to the average of its levels' : '' }}. Dragging the final level on the chart moves every asset's return by the same amount. Changing them does not change the {{ wrapper }}'s terms.</p></div><div class="table-wrap basket-levels" :style="conceptStyle('final-level')"><table aria-labelledby="basket-levels-label"><thead><tr><th scope="col">Asset</th><th v-for="(_, index) in basketObservations[0]" :key="index" scope="col">{{ averaging ? `Obs ${index + 1}${index === basketObservations[0].length - 1 ? ' · final date' : ''}` : 'Final date' }}</th><th v-if="averaging" scope="col">Final level</th><th scope="col">Return</th></tr></thead><tbody><tr v-for="(levels, asset) in basketObservations" :key="asset"><th scope="row">{{ basketAssets[asset].name.trim() || `Asset ${asset + 1}` }}</th><td v-for="(level, index) in levels" :key="index"><NumberInput :model-value="level" class="observed-input" :aria-label="`${basketAssets[asset].name.trim() || `Asset ${asset + 1}`}, ${averaging ? `observation ${index + 1}` : 'final date'}`" @update:model-value="setBasketObservation(asset, index, $event)" /></td><td v-if="averaging"><output class="observed-result" aria-live="polite">{{ basketMeasure ? formatAmount(basketMeasure.components[asset].finalLevel) : '—' }}</output></td><td class="asset-return">{{ basketMeasure ? signedPercent(basketMeasure.components[asset].componentReturn) : '—' }}</td></tr></tbody></table></div></div>
+            <div v-else-if="cliquetSelected" class="hint-field"><div class="field-heading"><span id="cliquet-levels-label" class="observed-heading">Observed levels: hypothetical level of {{ underlierLabel }} at the end of each period</span><button type="button" class="hint-button" aria-label="About the levels at the end of each period" aria-controls="cliquet-levels-hint" :aria-expanded="activeHint === 'cliquet-levels'" @click="toggleHint('cliquet-levels')">ⓘ</button><p v-if="activeHint === 'cliquet-levels'" id="cliquet-levels-hint" class="hint-text" role="tooltip">Hypothetical levels for this scenario, earliest first. Each period’s return is measured from the level before it, so changing one level changes two returns. Changing them does not change the {{ wrapper }}'s terms.</p></div>
+              <div class="table-wrap basket-levels review-levels" :style="conceptStyle('final-level')" tabindex="0" role="region" aria-labelledby="cliquet-levels-label"><table aria-labelledby="cliquet-levels-label"><thead><tr><th scope="col">Period</th><th scope="col">Month</th><th scope="col">Level</th><th scope="col" class="payment-amount">Return</th><th scope="col" class="payment-amount">Counted</th></tr></thead><tbody><tr v-for="(level, index) in observations" :key="index"><th scope="row">{{ index + 1 }}</th><td>{{ (index + 1) * monthsPerReview[resetFrequency] }}</td><td><NumberInput :id="`period-level-${index + 1}`" :model-value="level" class="observed-input" :aria-label="`Level at the end of period ${index + 1}`" @update:model-value="setObservation(index, $event)" /></td><td class="payment-amount">{{ cliquetMeasure ? signedTwoDecimal(cliquetMeasure.periods[index].periodReturn) : '—' }}</td><td class="payment-amount">{{ cliquetMeasure ? signedTwoDecimal(cliquetMeasure.periods[index].countedReturn) : '—' }}</td></tr></tbody><tfoot><tr><th scope="row" colspan="4">Cliquet return</th><td class="payment-amount"><output aria-live="polite">{{ cliquetMeasure ? signedTwoDecimal(cliquetMeasure.cliquetReturn) : '—' }}</output></td></tr></tfoot></table></div></div>
             <div v-else-if="averaging" :class="['hint-field', { unused: finalUnused }]"><div class="field-heading"><span id="observed-levels-label" class="observed-heading">Final level: hypothetical levels of {{ underlierLabel }} on the averaging dates</span><button type="button" class="hint-button" aria-label="About the averaged final level" aria-controls="observed-levels-hint" :aria-expanded="activeHint === 'observed-levels'" @click="toggleHint('observed-levels')">ⓘ</button><p v-if="activeHint === 'observed-levels'" id="observed-levels-hint" class="hint-text" role="tooltip">{{ finalUnused }} Hypothetical levels on each averaging date, earliest first. Their average is the final level. Changing them does not change the {{ wrapper }}'s terms.</p></div><div class="observed-levels" role="group" aria-labelledby="observed-levels-label" :style="conceptStyle('final-level')"><template v-for="(level, index) in observations" :key="index"><span v-if="index > 0" class="observed-op" aria-hidden="true">+</span><span class="observed-cell"><label :for="`observation-${index}`" class="observed-name">Obs {{ index + 1 }}<template v-if="index === observations.length - 1"> · final date</template></label><NumberInput :id="`observation-${index}`" :model-value="level" class="observed-input" @update:model-value="setObservation(index, $event)" /></span></template><span class="observed-op" aria-hidden="true">÷ {{ observations.length }} =</span><span class="observed-cell"><span class="observed-name">Final level</span><output class="observed-result" aria-live="polite">{{ Number.isFinite(finalLevel) ? formatAmount(finalLevel) : '—' }}</output></span></div></div>
             <div v-else :class="['hint-field', { unused: finalUnused }]"><div class="field-heading"><label for="final-level">Final level: hypothetical level of {{ underlierLabel }} on the final date</label><button type="button" class="hint-button" aria-label="About the final level" aria-controls="final-level-hint" :aria-expanded="activeHint === 'final-level'" @click="toggleHint('final-level')">ⓘ</button><p v-if="activeHint === 'final-level'" id="final-level-hint" class="hint-text" role="tooltip">{{ finalUnused }} A hypothetical level for this scenario. Changing it does not change the {{ wrapper }}'s terms.</p></div><NumberInput id="final-level" :model-value="observations[0]" :title="finalUnused || undefined" class="final-input" @update:model-value="setObservation(0, $event)" /></div>
             <p v-if="finalError" class="errors" role="alert">{{ finalError }}</p>

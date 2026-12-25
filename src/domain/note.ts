@@ -274,10 +274,10 @@ export type InitialDetermination =
     }
 
 /**
- * How the final level is measured. Final-date takes the level on the one final date. Averaging takes the arithmetic
+ * A final level read from observed levels. Final-date takes the level on the one final date. Averaging takes the arithmetic
  * average of the levels on several dates before maturity (averaging out).
  */
-export type FinalDetermination =
+export type LevelDetermination =
   | { kind: 'final-date' }
   | {
       kind: 'averaging'
@@ -290,6 +290,29 @@ export type FinalDetermination =
        */
       observationCount: number
     }
+
+// See docs/cliquet.md.
+/**
+ * A sum of capped periodic returns. The term is divided into periods, and each period's return is measured from the level at the end of
+ * the period before, the first from the initial level. Each return counts up to the periodic cap, and a fall counts in full. The payoff
+ * reads their sum, which does not compound, in place of the underlier's return over the term.
+ */
+export interface Cliquet {
+  kind: 'cliquet'
+  /**
+   * The dates on which the starting level resets, each the end of one period and the start of the next. This reference accepts 2 to 24
+   * periods, so each level can be set by hand; that is a limit of this reference, not of the product type.
+   */
+  resets: Schedule
+  /**
+   * The most one period's return can count for: 0.0425 is 4.25%.
+   * @exclusiveMinimum 0
+   */
+  periodicCap: number
+}
+
+/** How the final end of a single underlier is measured: as a level it reached, or by a cliquet, as a sum of capped periodic returns. */
+export type FinalDetermination = LevelDetermination | Cliquet
 
 /** How the underlier's change is measured, one end at a time. Given at the start and final-date at the end is point-to-point. */
 export interface Determination {
@@ -372,7 +395,7 @@ export type BasketReturn =
  */
 export interface BasketDetermination {
   initial: { kind: 'given'; levels: ComponentLevel[] }
-  final: FinalDetermination
+  final: LevelDetermination
   basketReturn: BasketReturn
 }
 
@@ -425,9 +448,9 @@ export interface Term {
 export type ReviewFrequency = 'monthly' | 'quarterly' | 'semi-annual' | 'annual'
 
 /**
- * Reviews: the dates on which a condition of the product is tested. They are evenly spaced through the term and numbered from 1,
- * and the last is the end of the term. The term must hold a whole number of periods. A call and a coupon each have their own. The
- * first review is one period in, unless a call states a later first review month.
+ * Dates spaced evenly through the term and numbered from 1, the last at the end of the term, which must hold a whole number of periods.
+ * They are the reviews on which a call or a coupon is tested, or the dates on which a cliquet resets, and each has its own. The first
+ * is one period in, unless a call states a later first review month.
  */
 export interface Schedule {
   frequency: ReviewFrequency
@@ -835,7 +858,7 @@ export const withSubFeatures = (participations: Participation[], { buffer, barri
     ? { direction: 'downside', buffer, barrier, absoluteReturn, rate: participation.rate }
     : { direction: 'upside', ...(measuredFrom === undefined ? {} : { measuredFrom }), barrier: upsideBarrier, rate: participation.rate, cap })
 
-export type ProductIssueField = 'mechanisms' | 'adjustmentFactor' | 'principalAmount' | 'term' | 'underlierName' | 'basketComponents' | 'initialLevel' | 'weights' | 'lookbackObservationCount' | 'observationCount' | 'buffer' | 'barrier' | 'upsideBarrier' | 'absoluteReturn' | 'participations' | 'principalProtection' | 'cap' | 'digitalReturn' | 'minimumReturn' | 'barrierAbsoluteReturn' | 'lowerBarrier' | 'upperBarrier' | 'conditionalReturn' | 'schedule' | 'trigger' | 'firstReviewMonth' | 'triggerStep' | 'callAmount' | 'coupon' | 'couponSchedule' | 'settlement' | 'tieredRange'
+export type ProductIssueField = 'mechanisms' | 'adjustmentFactor' | 'principalAmount' | 'term' | 'underlierName' | 'basketComponents' | 'initialLevel' | 'weights' | 'lookbackObservationCount' | 'observationCount' | 'cliquet' | 'resets' | 'periodicCap' | 'buffer' | 'barrier' | 'upsideBarrier' | 'absoluteReturn' | 'participations' | 'principalProtection' | 'cap' | 'digitalReturn' | 'minimumReturn' | 'barrierAbsoluteReturn' | 'lowerBarrier' | 'upperBarrier' | 'conditionalReturn' | 'schedule' | 'trigger' | 'firstReviewMonth' | 'triggerStep' | 'callAmount' | 'coupon' | 'couponSchedule' | 'settlement' | 'tieredRange'
 
 // A barrier as an underlier level: its fraction of the level the return is measured from. Rounded to nine decimals, because
 // 1.1 × 100 is 110.00000000000001 in floating point, which would put a final level of 110 on the wrong side of a barrier at 110%.
@@ -920,6 +943,50 @@ function finalIssues(final: FinalDetermination): ProductIssue[] {
     return [{ field: 'observationCount', message: `Observations must be a whole number from ${observationCountRange.min} to ${observationCountRange.max}.` }]
   }
   return []
+}
+
+// The cliquet a product's final level is measured by, if it is.
+export function cliquetOf({ underlier }: Pick<Product, 'underlier'>): Cliquet | undefined {
+  return underlier.kind === 'single' && underlier.determination.final.kind === 'cliquet' ? underlier.determination.final : undefined
+}
+
+// Each period's starting level is one the reader sets by hand, so the count is kept small. Real notes can have more.
+export const cliquetPeriodRange = { min: 2, max: 24 }
+
+// The number of periods, or undefined when the term does not hold a whole number of them.
+export const cliquetPeriodsOf = (term: Term, cliquet: Cliquet): number | undefined => reviewCount({ term, schedule: cliquet.resets })
+
+// A cliquet's own terms, and the features no public note read shows beside one (docs/cliquet.md). A basket and a rate cannot hold one.
+function cliquetIssues(note: Product): ProductIssue[] {
+  const cliquet = cliquetOf(note)
+  if (cliquet === undefined) {
+    const { underlier } = note
+    // The type does not allow it, but a saved product may state it, and it would be read as an average.
+    return underlier.kind === 'basket' && (underlier.determination.final as FinalDetermination).kind === 'cliquet' ? [{ field: 'cliquet', message: 'A cliquet needs a single underlier.' }] : []
+  }
+  const issues: ProductIssue[] = []
+  if (!Number.isFinite(cliquet.periodicCap) || cliquet.periodicCap <= 0) issues.push({ field: 'periodicCap', message: 'Periodic cap must be greater than zero.' })
+  const periods = cliquetPeriodsOf(note.term, cliquet)
+  if (periods === undefined) issues.push({ field: 'resets', message: 'The term must be a whole number of cliquet periods.' })
+  else if (periods < cliquetPeriodRange.min || periods > cliquetPeriodRange.max) issues.push({ field: 'resets', message: `A cliquet must have from ${cliquetPeriodRange.min} to ${cliquetPeriodRange.max} periods; this term has ${periods}.` })
+  const { payoff, coupon, redemption } = note
+  const [downside, upside] = [downsideOf(note), upsideOf(note)]
+  const beside: Array<[boolean, string]> = [
+    [note.wrapper === 'deposit', 'a deposit'],
+    [note.underlier.kind === 'single' && note.underlier.determination.initial.kind === 'lookback', 'a lookback initial level'],
+    [redemption.kind !== 'bullet', 'early redemption'],
+    [(redemption.adjustmentFactor ?? 1) !== 1, 'an adjustment factor other than 100%'],
+    [note.settlement === 'delivery', 'delivery'],
+    [coupon !== undefined && (coupon.barrier !== undefined || coupon.accrual !== undefined || typeof coupon.rate !== 'number'), 'a contingent, floating or range accrual coupon'],
+    [downside?.barrier !== undefined || upside?.barrier !== undefined, 'a barrier'],
+    [upside?.cap !== undefined, 'a cap on the whole return'],
+    [downside?.absoluteReturn !== undefined || payoff.barrierAbsoluteReturn !== undefined, 'absolute return'],
+    [payoff.digitalReturn !== undefined || upside?.measuredFrom === 'digital-return', 'a digital return'],
+    [payoff.tieredRange !== undefined, 'a tiered range return'],
+    [payoff.minimumReturn !== undefined, 'a minimum return'],
+  ]
+  for (const [present, name] of beside) if (present) issues.push({ field: 'cliquet', message: `A cliquet cannot be combined with ${name}.` })
+  return issues
 }
 
 // Daily observation reads closes of the underlier from pricing. Lookback and a basket have no verified public note that settles how.
@@ -1428,7 +1495,7 @@ export function productIssues(note: Product): ProductIssue[] {
   if (note.payoff.tieredRange !== undefined) issues.push(...tieredRangeIssues(note, note.payoff.tieredRange))
   // A rate is read as a level, not as a return from an initial level, and only a tiered range return reads a level (docs/wedding-cake.md).
   else if (note.underlier.kind === 'rate') issues.push({ field: 'tieredRange', message: 'A rate underlier needs a tiered range return: the rate is read as a level, and every other payoff feature reads a return from an initial level.' })
-  issues.push(...redemptionIssues(note), ...couponIssues(note), ...settlementIssues(note), ...adjustmentFactorIssues(note))
+  issues.push(...redemptionIssues(note), ...couponIssues(note), ...settlementIssues(note), ...adjustmentFactorIssues(note), ...cliquetIssues(note))
   // A deposit is repaid in full, so nothing may take the payment below principal, and principal needs no protection term.
   if (note.wrapper === 'deposit' && downsideOf(note)) issues.push({ field: 'participations', message: 'A deposit repays principal in full, so it cannot have downside participation.' })
   if (note.wrapper === 'deposit' && protection !== undefined) issues.push({ field: 'principalProtection', message: 'A deposit repays principal in full, so it has no principal protection term.' })
@@ -1447,7 +1514,7 @@ export function validateProduct(note: Product): string[] {
 }
 
 // The number of observed levels the final end of the determination reads.
-export const observationCountOf = (determination: FinalDetermination) => determination.kind === 'averaging' ? determination.observationCount : 1
+export const observationCountOf = (determination: LevelDetermination) => determination.kind === 'averaging' ? determination.observationCount : 1
 
 // The number of observed levels the initial end of the determination reads: none when the level is given, and with
 // lookback the level on the pricing date and one on each date after it.
@@ -1465,10 +1532,59 @@ export function initialLevelFrom(determination: InitialDetermination, observedLe
 
 // The final level the payoff reads, from the levels observed on the determination dates, in date order.
 // Final-date reads the one level; averaging reads the arithmetic average of all of them.
-export function finalLevelFrom(determination: FinalDetermination, observedLevels: number[]): number {
+export function finalLevelFrom(determination: LevelDetermination, observedLevels: number[]): number {
   if (observedLevels.length !== observationCountOf(determination)) throw new Error(`Expected ${observationCountOf(determination)} observed levels.`)
   if (observedLevels.some((level) => !Number.isFinite(level) || level < 0)) throw new Error('Observed levels must be zero or greater.')
   return observedLevels.reduce((sum, level) => sum + level, 0) / observedLevels.length
+}
+
+export interface CliquetPeriod {
+  // The level the period's return is measured from, and the level at its end.
+  start: number
+  end: number
+  periodReturn: number
+  // The return after the periodic cap, which is what the sum counts.
+  countedReturn: number
+}
+
+export interface CliquetBreakdown {
+  periods: CliquetPeriod[]
+  // The sum of the counted returns. It can be below −100%, since each period's fall counts in full.
+  cliquetReturn: number
+  // The initial level, and the level the payoff reads as final: initial × (1 + cliquet return). No date has that level, and it is
+  // negative for a sum below −100%. It is not floored here: the payment is, after the buffer and participation.
+  levels: DeterminedLevels
+}
+
+// Measures a cliquet from the level at the end of each period, in date order. The next period's return divides by a level, so only the
+// last can be zero.
+export function cliquetBreakdown(note: Product, observedLevels: number[]): CliquetBreakdown {
+  const cliquet = cliquetOf(note)
+  if (cliquet === undefined || note.underlier.kind !== 'single') throw new Error('The product has no cliquet.')
+  const periodCount = cliquetPeriodsOf(note.term, cliquet)
+  if (observedLevels.length !== periodCount) throw new Error(`Expected ${periodCount} observed levels, one for each period.`)
+  if (observedLevels.some((level, index) => !Number.isFinite(level) || level < 0 || (level === 0 && index < observedLevels.length - 1))) throw new Error('Each observed level must be greater than zero, except the last, which can be zero.')
+  const initial = initialLevelFrom(note.underlier.determination.initial, [])
+  const periods = observedLevels.map((end, index): CliquetPeriod => {
+    const start = index === 0 ? initial : observedLevels[index - 1]
+    const periodReturn = end / start - 1
+    return { start, end, periodReturn, countedReturn: Math.min(periodReturn, cliquet.periodicCap) }
+  })
+  const cliquetReturn = periods.reduce((sum, { countedReturn }) => sum + countedReturn, 0)
+  return { periods, cliquetReturn, levels: { initial, final: Math.round(initial * (1 + cliquetReturn) * 1e9) / 1e9 } }
+}
+
+// The final level the payoff reads on a single underlier: a cliquet's, or the one its observed levels give.
+export function singleFinalLevel(note: SingleProduct, observedLevels: number[]): number {
+  const { final } = note.underlier.determination
+  return final.kind === 'cliquet' ? cliquetBreakdown(note, observedLevels).levels.final : finalLevelFrom(final, observedLevels)
+}
+
+// The most a cliquet can return: every period at its cap.
+export const highestCliquetReturn = (note: Product): number | undefined => {
+  const cliquet = cliquetOf(note)
+  const periods = cliquet && cliquetPeriodsOf(note.term, cliquet)
+  return cliquet === undefined || periods === undefined ? undefined : periods * cliquet.periodicCap
 }
 
 // A basket's level starts here, as public notes state it, so the payoff reads a basket as it reads a single asset's levels.
@@ -1635,13 +1751,15 @@ export function paymentBreakdown(note: Product, levels: DeterminedLevels): Payme
   if (errors.length) throw new Error(errors.join(' '))
   if (note.underlier.kind === 'rate') return ratePaymentBreakdown(note, levels)
   if (!Number.isFinite(levels.initial) || levels.initial <= 0) throw new Error('Initial level must be greater than zero.')
-  if (!Number.isFinite(levels.final) || levels.final < 0) throw new Error('Final level must be zero or greater.')
+  // A cliquet's sum can be below −100%, so its final level can be below zero. It has no closes: nothing beside it reads one.
+  const cliquet = cliquetOf(note) !== undefined
+  if (!Number.isFinite(levels.final) || (levels.final < 0 && !cliquet)) throw new Error('Final level must be zero or greater.')
 
   // The initial level is the closing level on the pricing date, so no close in the period is below the lowest of it and the
   // final level, or above the highest.
   const lowestClose = levels.lowestClose ?? Math.min(levels.initial, levels.final)
   const highestClose = levels.highestClose ?? Math.max(levels.initial, levels.final)
-  if (!Number.isFinite(lowestClose) || lowestClose < 0 || lowestClose > Math.min(levels.initial, levels.final)) throw new Error('Lowest close must be zero or greater and no higher than the initial and final levels.')
+  if (!Number.isFinite(lowestClose) || (lowestClose < 0 && !cliquet) || lowestClose > Math.min(levels.initial, levels.final)) throw new Error('Lowest close must be zero or greater and no higher than the initial and final levels.')
   if (!Number.isFinite(highestClose) || highestClose < Math.max(levels.initial, levels.final)) throw new Error('Highest close must be no lower than the initial and final levels.')
 
   const unadjustedReturn = levels.final / levels.initial - 1

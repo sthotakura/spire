@@ -1,5 +1,6 @@
 import { couponBarrierLevel, finalCallLevel, paymentAtEnd, type RedemptionOutcome } from '../domain/autocall'
-import { autocallOf, callAmountAtReview, couponPerReview, downsideOf, upsideOf, type DeterminedLevels, type PaymentBreakdown, type Product } from '../domain/note'
+import { autocallOf, callAmountAtReview, cliquetOf, couponPerReview, downsideOf, upsideOf, type DeterminedLevels, type PaymentBreakdown, type Product } from '../domain/note'
+import { inReturnWords } from './cliquet'
 import type { ConceptId } from './concepts'
 
 // One stage of the calculation path: the payment at one final level after the payoff's rules up to this one. Drawn at every final
@@ -30,11 +31,12 @@ export function lineStages(note: Product, b: PaymentBreakdown, levels: Determine
   let settled = 0
   const amount = () => principal * (1 + pending + settled)
   const stages: LineStage[] = []
-  const add = (step: string, concept: ConceptId, detail: string) => stages.push({ step, concept, detail, amount: amount() })
+  const add = (step: string, concept: ConceptId, detail: string) => stages.push({ step, concept, detail: inReturnWords(note, detail), amount: amount() })
 
   const isBasket = note.underlier.kind === 'basket'
   const name = note.underlier.kind === 'single' ? note.underlier.components[0].asset.name.trim() : ''
-  add(isBasket ? 'Basket level' : `${name || 'Underlier'} return`, isBasket ? 'basket-return' : 'determination', `A payment that moves 1:1 with the ${isBasket ? 'basket' : 'underlier'}`)
+  if (cliquetOf(note) !== undefined) add('Cliquet return', 'final-level', 'A payment that moves 1:1 with the cliquet return')
+  else add(isBasket ? 'Basket level' : `${name || 'Underlier'} return`, isBasket ? 'basket-return' : 'determination', `A payment that moves 1:1 with the ${isBasket ? 'basket' : 'underlier'}`)
 
   const factor = note.redemption.adjustmentFactor ?? 1
   if (factor !== 1) {
