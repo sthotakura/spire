@@ -1,4 +1,3 @@
-
 ---
 name: compatibility
 description: Assess pricing supplement compatibility with SPIRe
