@@ -18,7 +18,7 @@ Determine whether a pricing supplement can be modelled using the current SPIRe i
 
 ## Output
 
-- Give an overall verdict for the complete product: supported, partially supported, unsupported, or undetermined.
+- Give an overall verdict for the product economics within SPIRe's modelling scope: supported, partially supported, unsupported or undetermined.
 - List supported, partially supported, and unsupported terms with implementation evidence. Report any differences between validation, calculation, and builder support.
 - Explain each approximation and its effect on payments, timing, or settlement. Identify known mismatches separately from missing, preliminary, or unverified terms, and state what remains unresolved.
 
