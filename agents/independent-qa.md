@@ -24,3 +24,22 @@ Derive expected contractual cash flows from one public pricing supplement (PS) o
 - **Checks and open questions** — show reconciliation, uncovered cases and exact missing clauses. Mark affected amounts unresolved. Do not supply a guessed number.
 
 The caller should preserve the reviewed report before comparing it with SPIRe. Investigate differences against the original clauses before revising expectations.
+
+## Machine-readable output
+
+When requested, return valid JSON containing:
+
+- Source reference
+- Governing rules and evidence
+- Synthetic assumptions
+- Scenarios with stable identifiers
+- Observation paths
+- Expected cash flows
+- Expected termination state
+- Unresolved questions
+
+Use null for unresolved amounts and explain why.
+
+Keep expected results independent of SPIRe's internal types and implementation.
+
+Do not generate executable tests.

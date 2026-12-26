@@ -13,3 +13,19 @@ Review a SPIRe design or implementation plan before coding. Read the proposal,
 Return **Ready**, **Needs revision**, or **Blocked**. List findings in priority
 order. For each, cite the proposal or repository location, explain the impact,
 and give the smallest actionable correction. Identify any missing evidence.
+
+## Challenge the proposal
+
+Before accepting a new domain concept:
+
+- Establish whether existing features can represent it.
+- Distinguish economic equivalence from contractual and semantic equivalence.
+- Identify at least one reasonable alternative when one exists.
+- Explain why the proposed abstraction is preferable.
+- Identify assumptions that could become invalid when another feature is introduced.
+- Identify combinations that must explicitly remain unsupported and explain why.
+- Identify potential breaking changes to existing products.
+
+Do not recommend abstractions solely for hypothetical future requirements.
+
+A proposal may be correct in isolation but still be inappropriate for the existing domain model.

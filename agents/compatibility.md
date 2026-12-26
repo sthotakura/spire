@@ -21,3 +21,24 @@ Determine whether a pricing supplement can be modelled using the current SPIRe i
 - Give an overall verdict for the complete product: supported, partially supported, unsupported, or undetermined.
 - List supported, partially supported, and unsupported terms with implementation evidence. Report any differences between validation, calculation, and builder support.
 - Explain each approximation and its effect on payments, timing, or settlement. Identify known mismatches separately from missing, preliminary, or unverified terms, and state what remains unresolved.
+
+## Evidence requirements
+
+Classify each finding as:
+
+- Verified — confirmed through an executed calculation or validation result.
+- Inferred — established through source code inspection.
+- Unverified — insufficient evidence to establish behaviour.
+
+Cite the relevant file and symbol for implementation findings.
+
+Never claim a calculation or validation was executed when it was established through static analysis alone.
+
+Distinguish between:
+- Schema representation
+- Domain validation
+- Payoff calculation
+- UI configuration
+- Cash-flow representation
+
+Report each independently.

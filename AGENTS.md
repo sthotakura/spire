@@ -112,3 +112,23 @@ Keep `README.md` as the public entry point and `PLAN.md` as the near-term work p
 ## Financial examples
 
 Payoff diagrams and scenarios illustrate contractual payments under stated assumptions. They are not valuations, investment advice, or guarantees of issuer payment. Use clearly synthetic underliers, levels, amounts, and dates.
+
+## Specialised agents
+
+Use the following agents when explicitly requested or when the assigned workflow requires them.
+
+| Agent | Responsibility |
+|---|---|
+| compatibility | Existing modelling capabilities |
+| independent-qa | Independent economic expectations |
+| proposal-review | Review proposed design before coding |
+| implementation-review | Review completed implementation |
+
+Compatibility and independent QA may run concurrently.
+
+Independent QA must receive only the assigned source material and its own instructions. Use a clean context
+where necessary.
+
+Preserve independent expectations before implementation review.
+
+Do not treat an agent's recommendation as owner approval.
