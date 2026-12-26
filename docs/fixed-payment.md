@@ -1,6 +1,6 @@
 # Fixed payment
 
-A proposal for one new payoff term: an amount paid once, at maturity, whatever the underlier does. **The owner agreed the decisions at the end on 25 December 2026. It is built, with a sample from each filing. The owner compared the terms of the two Credit Suisse samples with the filings.**
+A proposal for one new payoff term: an amount paid once, at maturity, whatever the underlier does. **The owner agreed the decisions at the end on 25 December 2026. It is built, with a sample from each filing. The owner compared the terms of the two Credit Suisse samples with the filings, and approved the JPMorgan sample and its terms on 26 December 2026.**
 
 It is the one term missing for a sample of the Credit Suisse Buffered Cliquets, which [cliquet.md](cliquet.md) left out.
 
@@ -185,7 +185,7 @@ Both notes could then be reproduced in full:
 
 Agreed by the owner on 25 December 2026.
 
-1. **The sources are enough.** Two notes fourteen years apart with different payoffs use the same term, but both are from one issuer. Searches on 25 December 2026 found no other issuer with it.
+1. **The sources are enough.** Two notes fourteen years apart with different payoffs use the same term, but both are from one issuer. Searches on 25 December 2026 found no other issuer with it. The JPMorgan filing, read after the build, has since shown a second issuer using it.
 2. **It is a payoff term, `fixedPayment`**, not a coupon paid once.
 3. **It combines only with the parts the two notes use**, on any underlier but a rate, and it needs a participation.
 4. **Both notes become samples.** K1971 shows the term on its own; the cliquet shows the order, and a cliquet that can lose principal.

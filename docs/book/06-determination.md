@@ -88,9 +88,10 @@ in full at maturity when the sum is negative, and pays at most 85% above it, the
 
 A cliquet need not protect principal. The
 [Buffered cliquet note with a fixed payment](https://sthotakura.github.io/spire/?example=buffered-cliquet-note-with-a-fixed-payment)
-adds up 13 monthly returns, each counted up to 3.15%, and loses principal when the
-sum is below −10%. Its [fixed payment](07-payoff-and-payment.md#fixed-payment) is
-the least it pays.
+adds up 13 monthly returns, each counted up to 3.15%, and takes a loss when the
+sum is below −10%. Its 9% [fixed payment](07-payoff-and-payment.md#fixed-payment)
+is added after that loss, so the note pays less than principal only when the sum is
+below about −18.1%. The fixed payment is also the least it pays.
 
 ## Combining the methods
 

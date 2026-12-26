@@ -901,7 +901,9 @@ const putIssues = computed(() => issues.value.filter(({ field, mechanism }) => m
 const amortizationIssues = computed(() => issues.value.filter(({ mechanism }) => mechanism === 'amortization').map(({ message }) => message))
 const issuerIssuesFor = (...fields: ProductIssueField[]) => issues.value.filter(({ field, mechanism }) => mechanism === 'issuer-call' && fields.includes(field)).map(({ message }) => message)
 const summary = computed(() => summarize(note.value))
-const names = computed(() => marketingNames(note.value))
+// The names in view when a drag starts, held until it ends so their row does not appear or vanish and move the chart under the pointer.
+const frozenNames = ref<MarketingName[] | null>(null)
+const names = computed(() => frozenNames.value ?? marketingNames(note.value))
 const nameHintKey = (name: MarketingName) => `name:${name.name}`
 const nameHintId = (name: MarketingName) => `${name.name.toLowerCase().replace(/[^a-z]+/g, '-')}-hint`
 // A name that rests on one part of the note selects that part. One that rests on several selects the whole payoff.
@@ -1429,6 +1431,7 @@ const startDrag = (id: HandleId, event: PointerEvent) => {
   target.focus({ preventScroll: true })
   dragging.value = id
   frozenAxis.value = chart.value?.axis ?? null
+  frozenNames.value = names.value
   focusHandle(id)
 }
 const dragMove = (id: HandleId, event: PointerEvent) => {
@@ -1453,6 +1456,7 @@ const dragMove = (id: HandleId, event: PointerEvent) => {
 const endDrag = () => {
   dragging.value = null
   frozenAxis.value = null
+  frozenNames.value = null
 }
 const keyHandle = (id: HandleId, event: KeyboardEvent) => {
   const delta = keyDelta(event.key, event.shiftKey, id === 'slope' ? 5 : 1)

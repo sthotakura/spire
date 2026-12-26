@@ -64,8 +64,8 @@ only when the underlier falls by more than 25%, not 20%. It is not principal
 protection: it is an addition, and here a fall to zero still costs 750.
 
 It is not a coupon either. A [coupon](18-coupons.md) is a rate a year, paid on
-each review of its schedule, and the public notes with a fixed payment say they
-pay no interest. A coupon paid once, on a term of exactly one coupon period,
+each review of its schedule, while a fixed payment is a single amount at
+maturity. A coupon paid once, on a term of exactly one coupon period,
 would give the same cash flow.
 
 Three public notes have one: [Buffered Cliquets](https://www.sec.gov/Archives/edgar/data/1053092/000104746908009542/a2187588z424b2.htm)
