@@ -155,3 +155,11 @@ Where an excluded detail affects the exact reproduction of contractual payments,
 
 Consult the latest agreed decisions in PLAN.md and the relevant domain documentation when the boundary
 is unclear.
+
+## Workflows
+
+For coordinated pricing supplement assessments, follow `workflows/assess-product.md`.
+
+Workflow instructions govern sequencing, delegation, persistence and human approval checkpoints.
+
+Specialised agent instructions govern individual agent responsibilities.
