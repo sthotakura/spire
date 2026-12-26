@@ -79,7 +79,7 @@ describe('a fixed payment in words', () => {
     expect(marketingNames(buffered)[0].reason).toContain('The name does not cover the fixed payment')
     expect(names(noteWith([down(), up()]))).toEqual([])
     expect(names(noteWith([up()]))).toEqual([])
-    expect(names(noteWith([down(0.2), up(1.5)]))).toEqual(['Buffered note', 'Leveraged participation note'])
+    expect(names(noteWith([down(0.2), up(1.5)]))).toEqual(['Buffered note', 'Leveraged participation note', 'Accelerated note'])
     expect(names(cliquet)).toEqual([])
   })
 

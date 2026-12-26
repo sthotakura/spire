@@ -357,6 +357,31 @@ describe('the autocallable dual directional barrier note', () => {
     })
 })
 
+// The JPMorgan auto callable accelerated barrier notes on three stocks, due 2029, at the least call premium, 61.5%. The payments at maturity
+// are the filing's table, by the least performing stock's final level on an initial level of 100.
+describe('the worst-of autocallable accelerated barrier note', () => {
+  const { product } = sampleBySlug('worst-of-autocallable-accelerated-barrier-note')!
+  const level = (...levels: number[]) => basketLevelFrom(product.underlier as BasketUnderlier, levels)
+  const outcome = (review: number[], final: number[]) => redemptionOutcome(product, [level(...review)], { initial: 100, final: level(...final) })
+
+  it('reviews once, in month 12, before the end of the term in month 36', () => {
+    expect(reviewDates(product).map(({ month }) => month)).toEqual([12, 36])
+  })
+
+  it.each([[[95, 95, 95]], [[200, 210, 220]]])('is called with stocks at %j on the review, paying 1,615', (review) => {
+    const called = outcome(review, [10, 10, 10])
+    expect(called.months).toBe(12)
+    expect(called.payment).toBeCloseTo(1615, 9)
+  })
+
+  it.each([[165, 2300], [150, 2000], [110, 1200], [105, 1100], [101, 1020], [100, 1000], [95, 1000], [50, 1000], [49.99, 499.9], [40, 400], [0, 0]])(
+    'is not called with one stock below 95%%, and a least performing stock at %s pays %s at maturity', (final, payment) => {
+      const notCalled = outcome([300, 94.99, 300], [170, final, 180])
+      expect(notCalled.months).toBe(36)
+      expect(notCalled.payment).toBeCloseTo(payment, 9)
+    })
+})
+
 // The Barclays Phoenix AutoCallable Notes' examples, on initial prices of $100 for both funds and a reference rate of 2.00% on every date,
 // so a coupon of 0.50 × (2.00% + 2.75%) × $1,000 = $23.75. Each date gives both funds' closes; the lesser decides the coupon and the call.
 describe('the worst-of autocallable floating contingent coupon note', () => {

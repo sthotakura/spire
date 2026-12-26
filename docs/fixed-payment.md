@@ -129,7 +129,7 @@ The holder always receives at least the fixed payment, so no text may give zero 
 
 ### Names and category
 
-- **Kept:** "Buffered note" and "Leveraged participation note", since each describes one part of the payoff. Their reasons add that the note also pays a fixed amount.
+- **Kept:** "Buffered note", "Leveraged participation note" and "Accelerated note", since each describes one part of the payoff. Their reasons add that the note also pays a fixed amount.
 - **Not offered:** Tracker, Delta One, Outperformance and Participation note, which describe a payment that moves with the underlier alone; and the issuer titles such as PLUS, Buffered PLUS, Buffered return enhanced note, Accelerated return note and Return enhanced note, whose filings have no fixed payment.
 - **On a cliquet no name is offered,** as today: a cliquet gets the protection names only.
 - **Category:** with downside participation and no upside, Yield Enhancement, as for a coupon in place of upside. Otherwise Participation. This is an assumption of this reference.

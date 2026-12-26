@@ -292,7 +292,7 @@ Because no payment reads the underlier, an amortizing note on its own is fixed-r
 
 ## In the builder
 
-These samples open in the builder, on synthetic indices, with the terms of the
+These samples open in the builder, on synthetic underliers, with the terms of the
 public notes they are modelled on:
 
 - [Worst-of step-down autocallable note](https://sthotakura.github.io/spire/?example=worst-of-step-down-autocallable-note):
@@ -309,6 +309,10 @@ public notes they are modelled on:
   three years on a synthetic index, with one call, in month 12, at or above the starting level, paying 14%.
   Not called, it pays 150% of any rise at maturity, repays principal down to 75% of the starting level, and
   below that loses one for one.
+- [Worst-of autocallable accelerated barrier note](https://sthotakura.github.io/spire/?example=worst-of-autocallable-accelerated-barrier-note):
+  three years on the worst of three synthetic stocks, with one call, in month 12, if every stock is at or above
+  95% of its starting level, paying 61.5%. Not called, it pays 200% of any rise of the worst stock at maturity,
+  repays principal while that stock is at or above 50% of its starting level, and below that loses one for one.
 - [Autocallable dual directional barrier note](https://sthotakura.github.io/spire/?example=autocallable-dual-directional-barrier-note):
   two years on a synthetic index, with one call, in month 12, at or above the starting level, paying 26.50%.
   Not called, it pays 150% of any rise at maturity, pays a fall down to 70% of the starting level as a gain,

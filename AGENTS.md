@@ -132,3 +132,26 @@ where necessary.
 Preserve independent expectations before implementation review.
 
 Do not treat an agent's recommendation as owner approval.
+
+## Product model and issuance boundary
+
+SPIRe models the economic structure of a product.
+
+The product model captures features that determine contractual payoff behaviour, including term, observation
+patterns, review frequencies, redemption conditions, coupon rules and settlement form.
+
+Issuance-specific details, including actual calendar dates, business-day conventions, postponement rules,
+day-count conventions, payment lags and security identifiers, are intentionally outside the product model.
+
+Distinguish between:
+
+- Unsupported product economics.
+- Intentionally excluded issuance details.
+- Unresolved or insufficiently specified terms.
+
+An intentionally excluded issuance detail must not, by itself, be treated as a product modelling gap.
+
+Where an excluded detail affects the exact reproduction of contractual payments, disclose that limitation.
+
+Consult the latest agreed decisions in PLAN.md and the relevant domain documentation when the boundary
+is unclear.

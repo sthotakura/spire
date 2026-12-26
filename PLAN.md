@@ -794,6 +794,14 @@ An amount paid once, at maturity, whatever the underlier does, agreed and built 
 - **Book.** Chapter 7 has a section with a worked example and a chart.
 - **Samples.** Buffered note with a fixed payment and Buffered cliquet note with a fixed payment, one from each filing. The owner compared their terms with the filings. The 2008 filing's four scenarios and the 2022 filing's payments, at the fixed payment its terms state, are tests. A third, Return note with a fixed payment, is from the JPMorgan Return Notes due May 2011, with their net amount of 0.036%; every row of their table is a test.
 
+## 69. Add a worst-of autocallable accelerated barrier sample
+
+A JPMorgan note on the least performing of three stocks (preliminary pricing supplement, December 2026) has one call a year into three years, at 95% of the initial level, and a 200% share of a rise at maturity. The model already holds every part, so this adds no term.
+
+- **Sample.** Worst-of autocallable accelerated barrier note: 36 months, a call in month 12 at 95% paying 61.5%, the least the filing states, 200% upside and a 50% downside barrier on the final date. Tests check the filing's table of payments at maturity and its call example.
+- **Names.** Accelerated note is shown wherever Leveraged participation note is, on any note with a rise shared at more than 100%. The issuer title Accelerated barrier note stays with notes redeemed at maturity only ([docs/marketing-names.md](docs/marketing-names.md)).
+- **Book.** The sample is listed in chapter 17, and chapter 1 names the accelerated note.
+
 ## Later direction: a composable form
 
 Eventually the outline should become a composable form, where the reader builds a note by dragging concepts into place. The model already suits this: the note is composed from small named parts rather than one universal object, the outline has the same shape as the Structure JSON, and each concept has its own row, colour and highlights. The form would be another way to edit the same tree. It is worth building once there are enough concepts to arrange; it is not planned yet.

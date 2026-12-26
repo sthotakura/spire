@@ -343,6 +343,17 @@ export const sampleGroups: SampleGroup[] = [
           redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { months: [12] }, trigger: 1, triggerStep: 0, callAmount: 0.14, callAmountBasis: 'flat', callOnFinalReview: false }] },
         }),
       },
+      // The filing has one review date, about a year after pricing, and none after it. Its call value is below the initial value, so a call
+      // can follow a small fall.
+      {
+        slug: 'worst-of-autocallable-accelerated-barrier-note',
+        name: 'Worst-of autocallable accelerated barrier note',
+        source: { title: 'JPMorgan auto callable accelerated barrier notes on the least performing of three stocks, due 2029', url: 'https://www.sec.gov/Archives/edgar/data/19617/000121390026131856/ea0316329-01_424b2.htm', note: 'The filing is a preliminary pricing supplement, and its call premium is set at pricing at 61.5% or more; this takes 61.5%. Its one review date, about 12 months after pricing, is a call in month 12 of a 36-month term.' },
+        product: product(36, { participations: [{ direction: 'downside', barrier: { level: 0.5, observation: 'final' }, rate: 1 }, { direction: 'upside', rate: 2 }] }, {
+          redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { months: [12] }, trigger: 0.95, triggerStep: 0, callAmount: 0.615, callAmountBasis: 'flat', callOnFinalReview: false }] },
+          underlier: worstOfStocks('Stock A', 'Stock B', 'Stock C'),
+        }),
+      },
       // Its "trigger value" pays a fall at or above 70% as a gain and loses one for one below it: a barrier read on the final date with
       // absolute return. The filing's limit of $300 on that gain is the 30% fall to the barrier, so it needs no cap of its own.
       {

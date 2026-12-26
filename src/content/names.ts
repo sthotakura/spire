@@ -257,10 +257,16 @@ export function marketingNames(note: Product): MarketingName[] {
   // A rise shared at more than 100%, whatever else the note does. The name describes the upside only. A value that is present but invalid
   // is not absent, so a draft with one gets no name here.
   if (note.wrapper !== 'deposit' && isRate(upside) && upside > 1 && (cap === undefined || hasCap) && (downside === undefined || isRate(downside))) {
+    const rise = `${upsideOf(note)?.measuredFrom === 'digital-return' ? `Beyond the digital return, a rise pays ${percentText(upside)} of what lies beyond it` : `A rise is shared at a rate of ${percentText(upside)}`}, more than one for one.`
     names.push({
       name: 'Leveraged participation note',
       vocabulary: 'US descriptive',
-      reason: `${upsideOf(note)?.measuredFrom === 'digital-return' ? `Beyond the digital return, a rise pays ${percentText(upside)} of what lies beyond it` : `A rise is shared at a rate of ${percentText(upside)}`}, more than one for one. US investor material calls this a leveraged or enhanced participation rate. The name describes the upside and says nothing about a fall.`,
+      reason: `${rise} US investor material calls this a leveraged or enhanced participation rate. The name describes the upside and says nothing about a fall.`,
+      concepts: ['upside'],
+    }, {
+      name: 'Accelerated note',
+      vocabulary: 'Market usage',
+      reason: `${rise} Issuers such as JPMorgan and BofA put “accelerated” in the titles of notes with such a rise. The word describes the upside, not an earlier payment, and says nothing about a fall.`,
       concepts: ['upside'],
     })
   }

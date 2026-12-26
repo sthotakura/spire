@@ -42,3 +42,24 @@ Distinguish between:
 - Cash-flow representation
 
 Report each independently.
+
+## Modelling scope
+
+Assess compatibility against SPIRe's product model, respecting the product and issuance boundary defined in AGENTS.md.
+
+Classify each relevant term as:
+
+- Supported
+- Partially supported
+- Unsupported
+- Outside scope — issuance
+- Undetermined
+
+Report intentionally excluded issuance details separately.
+
+Do not downgrade the overall product compatibility verdict solely because of issuance-specific omissions.
+
+Explain when such omissions prevent exact reproduction of contractual cash flows.
+
+Do not classify an unsupported economic feature as an issuance concern merely because it involves dates,
+observations or settlement.
