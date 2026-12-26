@@ -16,6 +16,8 @@ The reference states a fixed coupon with two terms: the **rate**, a share of pri
 
 A fixed coupon does not protect principal. In the public fixed coupon notes read for this chapter, the holder receives every coupon and can still lose most of the principal at the end of the term: one pays 536.05 on 1,000, half the principal and its last coupon of 36.05, when the worst of its stocks ends at half its initial level ([Barclays Bank PLC, 424B2](https://www.sec.gov/Archives/edgar/data/312070/000095010326010923/dp250300_424b2-9273ms.htm)). The coupon is high because the holder bears that loss. Both issuers describe each coupon, for tax purposes, as partly interest and partly a premium for an option the holder has in effect sold: the right to hand the holder the fall in the underlier. That is how the issuers characterise the payment, not a price; the reference does not price anything.
 
+Issuers put the words in the title of such notes: one is sold as "Autocallable Fixed Coupon Notes" ([Barclays Bank PLC, 424B2](https://www.sec.gov/Archives/edgar/data/312070/000191870425021058/form424b2.htm)). The reference shows the name **fixed coupon note** where a fall can cost principal and the holder has no share in a rise. It is not an ordinary bond, whose principal does not depend on an underlier.
+
 ## A contingent coupon
 
 A contingent coupon is paid on a review only if a condition holds. The condition is a **coupon barrier**: a level of the underlier, as a share of its initial level. On each review the level is compared with it. At or above the barrier, the coupon for that review is paid. Below it, the coupon is missed.

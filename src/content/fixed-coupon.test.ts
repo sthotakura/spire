@@ -101,6 +101,27 @@ describe('the names of a note with a fixed coupon', () => {
     expect(productCategory(product())).toBe('Yield Enhancement')
   })
 
+  it('calls it a Fixed coupon note, in cash or delivery and with or without a call, where a fall can cost principal', () => {
+    const name = marketingNames(product()).find((entry) => entry.name === 'Fixed coupon note')
+    expect(name).toMatchObject({ vocabulary: 'Market usage', concepts: ['coupon'] })
+    expect(name?.reason).toContain('not an ordinary bond')
+    const stock: Product = { ...product(), settlement: 'delivery', underlier: { kind: 'single', components: [{ asset: { kind: 'equity', name: 'Synthetic Co' } }], determination: { initial: { kind: 'given', level: 100 }, final: { kind: 'final-date' } } } }
+    expect(marketingNames(stock).map((entry) => entry.name)).toEqual(['Autocallable note', 'Fixed coupon note', 'Barrier reverse convertible'])
+    expect(marketingNames({ ...bullet, payoff: product().payoff }).map((entry) => entry.name)).toEqual(['Fixed coupon note'])
+  })
+
+  it.each<[string, Product]>([
+    ['a contingent coupon', product({ barrier: 0.6 })],
+    ['a floating coupon', product({ rate: { reference: 'Synthetic rate', spread: 0.02 } as Coupon['rate'] })],
+    ['a share in a rise', { ...product(), payoff: { participations: [{ direction: 'downside', rate: 1 }, { direction: 'upside', rate: 1 }] } }],
+    ['protection', { ...bullet, payoff: { participations: [{ direction: 'downside', rate: 1 }], principalProtection: 0.9 } }],
+    ['no downside participation', { ...bullet, payoff: { participations: [] } }],
+    ['no coupon', { ...product(), coupon: undefined }],
+    ['a deposit', { ...bullet, wrapper: 'deposit' }],
+  ])('does not call a product with %s a Fixed coupon note', (_, other) => {
+    expect(marketingNames(other).map(({ name }) => name)).not.toContain('Fixed coupon note')
+  })
+
   it('does not call a protected note with a fixed coupon a Capital Protection Certificate with Coupon, whose coupon depends on the underlier', () => {
     const protectedNote: Product = { ...bullet, payoff: { participations: [], principalProtection: 1 } }
     expect(marketingNames(protectedNote).find(({ name }) => name === 'Principal-protected note')?.reason).not.toContain('Certificate with Coupon')

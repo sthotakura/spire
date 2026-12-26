@@ -802,6 +802,14 @@ A JPMorgan note on the least performing of three stocks (preliminary pricing sup
 - **Names.** Accelerated note is shown wherever Leveraged participation note is, on any note with a rise shared at more than 100%. The issuer title Accelerated barrier note stays with notes redeemed at maturity only ([docs/marketing-names.md](docs/marketing-names.md)).
 - **Book.** The sample is listed in chapter 17, and chapter 1 names the accelerated note.
 
+## 70. Add the Fixed coupon note name
+
+A note with a contingent coupon has a name for it; one with a fixed coupon, settled in cash, showed only its call. The gap was found in an assessment of Barclays' Autocallable Fixed Coupon Notes (pricing supplement, December 2025), whose structure the model already holds.
+
+- **Name.** Fixed coupon note, as market usage, on a note with a fixed coupon, downside participation, no upside participation and no protection, for any redemption and settlement. It is its own name beside Autocallable note: still no combined name. This changes section 40's rule that a fixed coupon has no name of its own ([docs/call-and-coupon-names.md](docs/call-and-coupon-names.md)).
+- **Not added.** A sample, since the Autocallable worst-of barrier reverse convertible differs only in its numbers; and the issuer's choice of cash or shares, which stays out by decision 2 in [docs/settlement.md](docs/settlement.md).
+- **Book.** Chapter 18 states the name and what it does not mean.
+
 ## Later direction: a composable form
 
 Eventually the outline should become a composable form, where the reader builds a note by dragging concepts into place. The model already suits this: the note is composed from small named parts rather than one universal object, the outline has the same shape as the Structure JSON, and each concept has its own row, colour and highlights. The form would be another way to edit the same tree. It is worth building once there are enough concepts to arrange; it is not planned yet.

@@ -469,6 +469,17 @@ function callAndCouponNames(note: Product): MarketingName[] {
     })
   }
 
+  // The words for a fixed coupon in the titles of autocallable notes and certificates, as Contingent coupon note is for a contingent one.
+  // The titles are of notes that put principal at risk with no share in a rise, so only those get it: any note with interest would otherwise.
+  if (coupon !== undefined && coupon.barrier === undefined && coupon.accrual === undefined && fixedRateOf(coupon) !== undefined && unprotected && upsideOf(note) === undefined && note.payoff.barrierAbsoluteReturn === undefined && downside !== undefined) {
+    names.push({
+      name: 'Fixed coupon note',
+      vocabulary: 'Market usage',
+      reason: 'A fixed coupon is paid on every coupon review until the product ends, whatever the underlier does, with no share in a rise. It is not an ordinary bond: a fall in the underlier can cost principal at maturity. Issuers put the words in the titles of such notes, often beside the call.',
+      concepts: ['coupon'],
+    })
+  }
+
   // The Swiss Reverse Convertible (1220) and Barrier Reverse Convertible (1230): a fixed coupon in place of upside, and shares or their
   // value below a strike. A floating or range accrual coupon is not the fixed coupon both describe, so it gets neither. Both need delivery: the sources also allow cash, but a name for converting into shares would mislead on a product
   // this reference states as paying cash. The rules and sources are in docs/call-and-coupon-names.md.

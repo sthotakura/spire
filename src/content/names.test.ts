@@ -397,14 +397,15 @@ describe('names for a call and a coupon', () => {
     const fixed: Product['coupon'] = { schedule: { frequency: 'quarterly' }, rate: 0.08 }
     const reverseConvertible = 'Reverse convertible'
     const barrierReverseConvertible = 'Barrier reverse convertible'
+    const fixedCouponNote = 'Fixed coupon note'
 
     it('calls a fixed coupon with a strike at the initial level and no share in a rise a reverse convertible', () => {
       const names = marketingNames(withTerms({ participations: [down(1)] }, { coupon: fixed, settlement: 'delivery' }))
-      expect(names.map(({ name }) => name)).toEqual([reverseConvertible])
-      expect(names[0]).toMatchObject({ vocabulary: 'SSPA', concepts: ['coupon', 'downside'] })
-      expect(names[0].reason).toContain('Reverse Convertible (1220)')
-      expect(names[0].reason).toContain('a strike at the initial level')
-      expect(names[0].reason).toContain('it delivers shares')
+      expect(names.map(({ name }) => name)).toEqual([fixedCouponNote, reverseConvertible])
+      expect(names[1]).toMatchObject({ vocabulary: 'SSPA', concepts: ['coupon', 'downside'] })
+      expect(names[1].reason).toContain('Reverse Convertible (1220)')
+      expect(names[1].reason).toContain('a strike at the initial level')
+      expect(names[1].reason).toContain('it delivers shares')
     })
 
     it('reads a strike below the initial level from a buffer and the rate that restores the whole fall', () => {
@@ -423,24 +424,24 @@ describe('names for a call and a coupon', () => {
 
     it('calls a fixed coupon with a downside barrier at rate 1 and no share in a rise a barrier reverse convertible', () => {
       const names = marketingNames(withTerms({ participations: [barrierDown] }, { coupon: fixed, settlement: 'delivery' }))
-      expect(names.map(({ name }) => name)).toEqual([barrierReverseConvertible])
-      expect(names[0]).toMatchObject({ vocabulary: 'SSPA', concepts: ['coupon', 'barrier'] })
-      expect(names[0].reason).toContain('Barrier Reverse Convertible (1230)')
-      expect(names[0].reason).toContain('60%')
-      expect(names[0].reason).toContain('knock-in')
+      expect(names.map(({ name }) => name)).toEqual([fixedCouponNote, barrierReverseConvertible])
+      expect(names[1]).toMatchObject({ vocabulary: 'SSPA', concepts: ['coupon', 'barrier'] })
+      expect(names[1].reason).toContain('Barrier Reverse Convertible (1230)')
+      expect(names[1].reason).toContain('60%')
+      expect(names[1].reason).toContain('knock-in')
       expect(namesWith({ participations: [{ direction: 'downside', rate: 1, barrier: { level: 0.6, observation: 'daily-close' } }] }, { coupon: fixed, settlement: 'delivery' })).toContain(barrierReverseConvertible)
       expect(namesWith({ participations: [{ direction: 'downside', rate: 1.25, barrier: { level: 0.6, observation: 'final' } }] }, { coupon: fixed, settlement: 'delivery' })).not.toContain(barrierReverseConvertible)
     })
 
     it('keeps the name when the shares delivered are a fund’s, since the sources say underlying, not stock', () => {
       const fund: Product['underlier'] = { kind: 'single', components: [{ asset: { kind: 'fund', name: 'Synthetic Fund' } }], determination: { initial: { kind: 'given', level: 100 }, final: { kind: 'final-date' } } }
-      expect(namesWith({ participations: [barrierDown] }, { coupon: fixed, settlement: 'delivery', underlier: fund })).toEqual([barrierReverseConvertible])
+      expect(namesWith({ participations: [barrierDown] }, { coupon: fixed, settlement: 'delivery', underlier: fund })).toEqual([fixedCouponNote, barrierReverseConvertible])
       expect(namesWith({ participations: [down(1.25)], buffer: 0.2 }, { coupon: fixed, settlement: 'delivery', underlier: fund })).toContain(reverseConvertible)
     })
 
     it('keeps the name beside a call, since the Swiss and US types can both be called', () => {
-      expect(namesWith({ participations: [barrierDown] }, { coupon: fixed, settlement: 'delivery', redemption: autocall })).toEqual(['Autocallable note', barrierReverseConvertible])
-      expect(namesWith({ participations: [down(1)] }, { coupon: fixed, settlement: 'delivery', redemption: issuerCall })).toEqual(['Callable note', reverseConvertible])
+      expect(namesWith({ participations: [barrierDown] }, { coupon: fixed, settlement: 'delivery', redemption: autocall })).toEqual(['Autocallable note', fixedCouponNote, barrierReverseConvertible])
+      expect(namesWith({ participations: [down(1)] }, { coupon: fixed, settlement: 'delivery', redemption: issuerCall })).toEqual(['Callable note', fixedCouponNote, reverseConvertible])
     })
 
     it('gives neither name without a fixed coupon or a downside, or with upside, protection, a digital return or an absolute return', () => {
