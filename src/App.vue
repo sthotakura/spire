@@ -763,7 +763,10 @@ const removeFeature = async (id: FeatureId) => {
   if (id === 'downside' || id === 'buffer' || id === 'barrier') absoluteSelected.value = false
   if (id === 'upside') { capSelected.value = false; upsideBarrierSelected.value = false; rebateSelected.value = false }
   if (id === 'upside' || id === 'digital') measuredFromDigital.value = false
+  // A barrier added again is read on the final date, since what was chosen since may not allow every close.
   if (id === 'digital') digitalObservation.value = 'final'
+  if (id === 'downside' || id === 'barrier') barrierObservation.value = 'final'
+  if (id === 'upside' || id === 'upside-barrier') upsideBarrierObservation.value = 'final'
   if (id === 'upside-barrier') rebateSelected.value = false
   if (id === 'absolute-both') conditionalSelected.value = false
   // The barrier concept belongs to both barriers, so it stays selected while either remains.
@@ -1817,6 +1820,8 @@ watch(selected, endPath)
 function loadProduct(product: Product) {
   // A percent from a fraction, without floating-point noise: 1.39 × 100 is 138.99999999999997.
   const percent = (fraction: number) => Math.round(fraction * 1e8) / 1e6
+  // Weights keep two more places, all that fractionFrom keeps, so that twelve weights of 1/12 still add up to 100%.
+  const weightPercentFrom = (weight: number) => Math.round(weight * 1e10) / 1e8
   const { redemption: terms, coupon, underlier: loaded, payoff } = product
   wrapper.value = product.wrapper
   principal.value = product.principalAmount
@@ -1906,8 +1911,8 @@ function loadProduct(product: Product) {
     lookbackCount.value = firstLookbackMoves.length
     const { basketReturn } = loaded.determination
     basketReturnKind.value = basketReturn.kind
-    rankWeightPercents.value = basketReturn.kind === 'rank-weighted' ? basketReturn.weights.map(percent) : startingRankWeightPercents(loaded.components.length)
-    const assets = loaded.components.map(({ asset, weight }) => ({ kind: asset.kind, name: asset.name, initialLevel: levels.find((level) => level.asset === asset.name)?.level ?? 100, weightPercent: weight === undefined ? 0 : percent(weight) }))
+    rankWeightPercents.value = basketReturn.kind === 'rank-weighted' ? basketReturn.weights.map(weightPercentFrom) : startingRankWeightPercents(loaded.components.length)
+    const assets = loaded.components.map(({ asset, weight }) => ({ kind: asset.kind, name: asset.name, initialLevel: levels.find((level) => level.asset === asset.name)?.level ?? 100, weightPercent: weight === undefined ? 0 : weightPercentFrom(weight) }))
     basketAssets.value = loaded.components.every(({ weight }) => weight !== undefined) ? assets : withEqualWeights(assets)
   }
   const downside = payoff.participations.find((participation): participation is DownsideParticipation => participation.direction === 'downside')
