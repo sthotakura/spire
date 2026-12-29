@@ -810,6 +810,18 @@ A note with a contingent coupon has a name for it; one with a fixed coupon, sett
 - **Not added.** A sample, since the Autocallable worst-of barrier reverse convertible differs only in its numbers; and the issuer's choice of cash or shares, which stays out by decision 2 in [docs/settlement.md](docs/settlement.md).
 - **Book.** Chapter 18 states the name and what it does not mean.
 
+## 71. Add a rank-weighted basket
+
+Agreed and built on 29 December 2026. A JPMorgan return note of December 2026 weights three indices by their final rank: 86% on the best, 14% on the second and 0% on the worst. No basket rule could express it. Barclays and Morgan Stanley use the same rule with other weights. The sources, the design and the decisions are in [docs/rank-weighted.md](docs/rank-weighted.md).
+
+- **Model.** `rank-weighted` is a fourth kind of `basketReturn`, with a `weights` list, best rank first, one for each asset. The assets have no weights.
+- **Final date only.** Not with averaging, an autocall, a contingent coupon, a daily barrier, a holder put or delivery. No note read ranks its assets on any other date.
+- **Numerical stability.** Weights are accepted within 0.000000001 of 100%, so a total slightly above it put a basket whose every asset fell to zero just below zero, and the payment threw. The weighted basket had this flaw too. Both now stop at a return of −100%.
+- **Names.** Tracker and Delta One are shown on a one for one note as on any basket. A change to the names is left to a separate review.
+- **Verification.** The 26 payments set by an independent reading of the filing before the design are tests, from the final levels of the three indices to the payment. So are the three examples in each of the Barclays and Morgan Stanley filings.
+- **Sample.** Rank-weighted basket return note.
+- **Book.** Chapter 5 gains a section; chapters 6, 12, 14, 16, 17, 18 and 23 state its limits.
+
 ## Later direction: a composable form
 
 Eventually the outline should become a composable form, where the reader builds a note by dragging concepts into place. The model already suits this: the note is composed from small named parts rather than one universal object, the outline has the same shape as the Structure JSON, and each concept has its own row, colour and highlights. The form would be another way to edit the same tree. It is worth building once there are enough concepts to arrange; it is not planned yet.

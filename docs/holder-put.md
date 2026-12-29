@@ -75,7 +75,7 @@ The product ends on the earliest event, compared by month, as it does for an aut
 | Autocall, issuer call | Allowed, each on its own schedule |
 | Coupon | Allowed. Coupons are paid up to the date the product ends |
 | Single underlier, weighted basket | Allowed. A weighted basket's level is linear in its assets |
-| Worst-of or best-of basket | Unavailable: a worst-of return bends |
+| Worst-of, best-of or rank-weighted basket | Unavailable: the return bends |
 | Averaged final level | Unavailable: the final level is an average over dates a put date comes before |
 | Lookback initial level | Allowed, on the assumption already made for an autocall: the lookback period ends before the first review |
 | Delivery | Unavailable: delivery is defined at the final date |

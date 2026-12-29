@@ -186,7 +186,7 @@ payoff: {
 | 160 | none | 1,000 |
 | 50 | none | 1,000 |
 
-**Baskets.** A basket comes with no extra rule, since it already reduces to one return. For a weighted basket that is the weighted return, which raises no question. For a worst-of or best-of basket it is the lowest or highest component return, so a worst-of note pays a tier's amount when the worst performer is in range, even if another component has risen past the upper bound. That reading is an assumption of this reference; no filing shows a tiered range on a basket.
+**Baskets.** A basket comes with no extra rule, since it already reduces to one return. For a weighted basket that is the weighted return, which raises no question. For a worst-of or best-of basket it is the lowest or highest component return, so a worst-of note pays a tier's amount when the worst performer is in range, even if another component has risen past the upper bound. For a rank-weighted basket it is the sum of the ranked returns. That reading is an assumption of this reference; no filing shows a tiered range on a basket.
 
 Rules, all checked by `validateProduct`:
 

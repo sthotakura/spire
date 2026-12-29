@@ -220,8 +220,9 @@ Index at 160: outside every range; payment = 1,000
 The level is read the way the rest of the payoff reads it. An averaged final
 level is the average, and a basket's level is its starting level of 100 moved by
 the basket return. A worst-of or best-of basket reads the worst or best
-performer, an assumption of this reference, since the public notes read one
-asset or one rate.
+performer, and a rank-weighted basket the sum of its ranked returns. These are
+assumptions of this reference, since the public notes read one asset or one
+rate.
 
 ### On a rate
 

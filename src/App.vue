@@ -19,7 +19,7 @@ import { explainDelivery, settlementFormula } from './content/settlement'
 import { sameProduct, sampleBySlug, sampleGroups } from './content/examples'
 import { isHighlighted } from './content/selection'
 import { structureLines } from './content/structure-json'
-import { summarize } from './content/summary'
+import { rankNames, summarize } from './content/summary'
 import { finalCallLevel, paymentAtEnd, redemptionOutcome } from './domain/autocall'
 import { type Settlement, type CouponRate, couponRateOn, couponPerReview, floatingRateOf, referenceRateLimits, amortizationOf, deliverable, autocallOf, issuerCallOf, holderPutOf, isExplicitSchedule, barrierLevelAt, basketBreakdown, deliveryFrom, basketLevelFrom, monthsPerReview, suggestedFrequency, triggerAtReview, reviewCount, reviewDates, scheduleReviews, type ReviewedMechanism, type ReviewDate, type ReviewFrequency, basketStartingLevel, equalWeights, cliquetOf, cliquetBreakdown, cliquetPeriodsOf, highestCliquetReturn, singleFinalLevel, initialLevelFrom, initialObservationCountOf, productIssues, observationCountOf, paymentBreakdown, upsideOf, withSubFeatures, type BarrierObservation, type BasketReturn, type Determination, type DownsideParticipation, type FinalDetermination, type LevelDetermination, type InitialDetermination, type ProductIssueField, type ParticipationDirection, type Product, type Underlier, type AssetKind, type Wrapper } from './domain/note'
 import { inReturnWords } from './content/cliquet'
@@ -99,7 +99,8 @@ const hints = {
   'digital-barrier': 'A level of the underlier, as a percentage of the initial level, at most 100%. It is reached at or above its level, so a level exactly at it earns the digital return, and one just below it does not. It reads the final level only; a worst-of basket reaches it when every asset is at or above its level.',
   'minimum-return': 'The lowest return the deposit pays on principal, whatever the underlier does. The payment is the greater of the participated payment and principal plus this return, so it is a floor, not an addition.',
   'fixed-payment': 'An amount paid once, at maturity, whatever the underlier does. It is added to what the rest of the payoff pays, after that is floored at zero, so it is not a floor, and it is not a coupon: nothing is paid before maturity.',
-  'basket-return': 'How a basket’s asset returns make its one return. Weighted adds up each asset’s return times its weight. Worst of uses the return of the asset that performs worst, so a fall in any one asset counts in full. Best of uses the return of the asset that performs best. The basket level starts at 100 and moves by that return, and the payoff reads it as it reads a single asset’s level.',
+  'basket-return': 'How a basket’s asset returns make its one return. Weighted adds up each asset’s return times its weight. Worst of uses the return of the asset that performs worst, so a fall in any one asset counts in full. Best of uses the return of the asset that performs best. Rank-weighted ranks the returns on the final date, from best to worst, and adds up each one times the weight of its rank. The basket level starts at 100 and moves by that return, and the payoff reads it as it reads a single asset’s level.',
+  'rank-weight': 'The weight of each rank, fixed on the pricing date. A weight belongs to a rank, not to an asset: which asset performs best, and so gets the first weight, is known only on the final date. A weight can be 0%, and then the asset with that rank has no effect. The weights add up to 100%.',
   weight: 'The asset’s share of the basket, fixed on the pricing date. The weights add up to 100%: the total beside Add asset shows how much is left to allocate, or how much is over.',
 }
 const wrapperOptions = [
@@ -136,6 +137,7 @@ const underlierOptions = [
 ] as const
 const basketReturnOptions = [
   { id: 'weighted', label: 'Weighted', description: 'Adds up each asset’s return times its weight.', available: true },
+  { id: 'rank-weighted', label: 'Rank-weighted', description: 'Adds up the assets’ returns, ranked from best to worst, each times the weight of its rank.', available: true },
   { id: 'worst-of', label: 'Worst of', description: 'Uses the return of the asset that performs worst.', available: true },
   { id: 'best-of', label: 'Best of', description: 'Uses the return of the asset that performs best.', available: true },
 ] as const
@@ -256,7 +258,7 @@ const puttable = computed(() => redemptionKind.value === 'early-redemption' && p
 // Whether a mechanism is the only one ticked, which cannot be unticked: Bullet is the choice for no early redemption.
 const onlyMechanism = (kind: 'autocall' | 'issuer' | 'put') => [autocalled.value, issuerCalled.value, puttable.value].filter(Boolean).length === 1 && (kind === 'autocall' ? autocalled.value : kind === 'issuer' ? issuerCalled.value : puttable.value)
 // Ticking amortization unticks the calls and, when the product has no coupon, adds a fixed one, whose interest each instalment pays.
-// Unticking it leaves the autocall ticked, so an early redemption always has a mechanism.
+// Unticking it leaves the autocall ticked, or the issuer call on a rank-weighted basket, so an early redemption always has a mechanism.
 const setAmortizing = (ticked: boolean) => {
   amortizeTicked.value = ticked
   if (ticked) {
@@ -268,7 +270,7 @@ const setAmortizing = (ticked: boolean) => {
       couponCondition.value = 'non-contingent'
       couponRateKind.value = 'fixed'
     }
-  } else if (!issuerTicked.value && !putTicked.value) autocallTicked.value = true
+  } else if (!issuerTicked.value && !putTicked.value) (rankWeighted.value ? issuerTicked : autocallTicked).value = true
 }
 const setCall = (call: 'autocall' | 'issuer' | 'put', ticked: boolean) => {
   if (call === 'autocall') autocallTicked.value = ticked
@@ -337,6 +339,11 @@ const finalRatePercent = ref(startingFinalRatePercent)
 // How a basket's asset returns make its return. Weights are kept while another rule is chosen, and are not part of the note then.
 const basketReturnKind = ref<BasketReturn['kind']>('weighted')
 const weighted = computed(() => basketReturnKind.value === 'weighted')
+const rankWeighted = computed(() => isBasket.value && basketReturnKind.value === 'rank-weighted')
+// The weight of each rank, best first, one for each asset. They are kept while another rule is chosen, as the assets' weights are.
+const startingRankWeightPercents = (count: number) => [70, 30, ...Array.from({ length: count - 2 }, () => 0)]
+const rankWeightPercents = ref(startingRankWeightPercents(2))
+const rankWeightLabels = computed(() => rankNames(rankWeightPercents.value.length).map((name) => name[0].toUpperCase() + name.slice(1)))
 // The terms of each asset in a basket, in order. While the note tracks a basket, the single asset's terms above are not read.
 interface BasketAsset { kind: AssetKind; name: string; initialLevel: number; weightPercent: number }
 const basketAssets = ref<BasketAsset[]>([])
@@ -363,6 +370,8 @@ function setUnderlierKind(kind: Underlier['kind']) {
     const otherLevels = basketLevels.value.slice(1)
     basketLevels.value = [observations.value, ...(otherLevels.length ? otherLevels : [observations.value.map((level) => Math.round(level / initialLevel.value * secondAsset.initialLevel * 100) / 100)])]
     initialKind.value = 'given'
+    // The rule is kept from the last basket, unless something chosen since cannot be combined with it.
+    if (basketReturnKind.value === 'rank-weighted' && rankWeightedBlockedReason.value) basketReturnKind.value = 'weighted'
   } else {
     const [first] = basketAssets.value
     assetKind.value = first.kind
@@ -372,7 +381,8 @@ function setUnderlierKind(kind: Underlier['kind']) {
   }
   underlierKind.value = kind
 }
-// A new asset starts flat, at its initial level on every date. Adding or removing an asset gives every asset an equal weight again.
+// A new asset starts flat, at its initial level on every date. Adding or removing an asset gives every asset an equal weight again. The
+// rank weights keep their total: a new last rank has 0%, and a rank that goes gives its weight to the one above.
 function addAsset() {
   beginGesture()
   const names = new Set(basketAssets.value.map(({ name }) => name))
@@ -380,11 +390,14 @@ function addAsset() {
   while (names.has(`Synthetic Asset ${n}`)) n++
   basketAssets.value = withEqualWeights([...basketAssets.value, { kind: 'equity', name: `Synthetic Asset ${n}`, initialLevel: 100, weightPercent: 0 }])
   basketLevels.value = [...basketObservations.value, basketObservations.value[0].map(() => 100)]
+  rankWeightPercents.value = [...rankWeightPercents.value, 0]
 }
 function removeAsset(index: number) {
   beginGesture()
   basketAssets.value = withEqualWeights(basketAssets.value.filter((_, i) => i !== index))
   basketLevels.value = basketObservations.value.filter((_, i) => i !== index)
+  const ranks = rankWeightPercents.value
+  rankWeightPercents.value = [...ranks.slice(0, -2), Math.round((ranks.at(-2)! + ranks.at(-1)!) * 1e6) / 1e6]
   reviewAssetInputs.value = Object.fromEntries(Object.entries(reviewAssetInputs.value).map(([month, levels]) => [month, levels.filter((_, i) => i !== index)]))
 }
 // The final level as observed levels give it, which is every way a basket's is measured.
@@ -471,7 +484,7 @@ const dailyBlockedReason = (barrier: ParticipationDirection | 'digital') => {
   // A contingent coupon reads levels the closes would have to agree with; a fixed coupon reads none.
   if (contingentCoupon.value) return 'Not with a contingent coupon'
   if (barrier === 'upside' && (lookingBack.value || isBasket.value)) return 'Not with lookback or a basket'
-  if (barrier !== 'upside' && (lookingBack.value || (isBasket.value && basketReturnKind.value === 'best-of'))) return 'Not with lookback or a best-of basket'
+  if (barrier !== 'upside' && (lookingBack.value || (isBasket.value && (basketReturnKind.value === 'best-of' || rankWeighted.value)))) return 'Not with lookback, or a best-of or rank-weighted basket'
   if (barrier === 'downside' && absoluteSelected.value) return 'Not with absolute return'
   if (barrier === 'digital' && measuredFromDigital.value && selectedParticipation.upside) return 'Not with upside measured from the digital return'
   return null
@@ -545,20 +558,27 @@ const putBlockedReason = computed(() => {
     ? participation.buffer === undefined && participation.barrier === undefined && participation.absoluteReturn === undefined
     : participation.barrier === undefined && participation.cap === undefined && participation.measuredFrom === undefined)
   if (rates !== 'downside:1 upside:1' || !plain || payoff.principalProtection !== undefined || payoff.digitalReturn !== undefined || payoff.barrierAbsoluteReturn !== undefined || payoff.minimumReturn !== undefined || payoff.fixedPayment !== undefined) return 'needs a tracker: 100% each way, nothing else'
-  if (chosen.kind === 'basket' && chosen.determination.basketReturn.kind !== 'weighted') return 'not with a worst-of or best-of basket'
+  if (chosen.kind === 'basket' && chosen.determination.basketReturn.kind !== 'weighted') return 'weighted baskets only'
   if (chosen.kind !== 'rate' && chosen.determination.final.kind === 'averaging') return 'not with averaging'
   if (note.value.settlement === 'delivery') return 'not with delivery'
   return null
 })
-// Why a contingent coupon cannot be chosen, or null: a daily barrier, or a rate underlier, which has no initial level for its barrier.
-const couponBlockedReason = computed(() => cliquetSelected.value ? 'not with a cliquet' : dailySelected.value || bothWaysSelected.value ? 'not with a daily barrier' : isRate.value ? 'not with a rate underlier' : null)
-// Early redemption on a rate starts with an issuer call, since an autocall cannot read a rate.
+// Why an autocall cannot be ticked, or null: a rate has no initial level for its trigger, and a rank-weighted basket is read on the final date only.
+const autocallBlockedReason = computed(() => isRate.value ? 'not with a rate underlier' : rankWeighted.value ? 'not with a rank-weighted basket' : null)
+// Why a contingent coupon cannot be chosen, or null: a daily barrier, a rate underlier, which has no initial level for its barrier, or a
+// rank-weighted basket, which is read on the final date only.
+const couponBlockedReason = computed(() => cliquetSelected.value ? 'not with a cliquet' : dailySelected.value || bothWaysSelected.value ? 'not with a daily barrier' : autocallBlockedReason.value)
+// Early redemption on a rate or a rank-weighted basket starts with an issuer call, since an autocall cannot read either.
 watch(redemptionKind, (kind) => {
-  if (kind === 'early-redemption' && isRate.value && autocallTicked.value) {
+  // A put ticked before is dropped on a rank-weighted basket too, which takes none.
+  if (kind === 'early-redemption' && autocallBlockedReason.value && (autocallTicked.value || (rankWeighted.value && putTicked.value))) {
     autocallTicked.value = false
+    if (rankWeighted.value) putTicked.value = false
     issuerTicked.value = true
   }
 })
+// Why Rank-weighted cannot be chosen, or null: what reads the basket before the final date, or needs one asset or a straight line.
+const rankWeightedBlockedReason = computed(() => averaging.value ? 'not with averaging' : autocalled.value ? 'not with an autocall' : contingentCoupon.value ? 'not with a contingent coupon' : lowestCloseWanted.value ? 'not with a daily barrier' : puttable.value ? 'not with a holder put' : settlementKind.value === 'delivery' ? 'not with delivery' : null)
 // Why Rate cannot be chosen as the underlier, or null: only a tiered range return reads a rate, and an autocall's trigger and a contingent
 // coupon's barrier are shares of an initial level, which a rate does not have.
 const rateBlockedReason = computed(() => !tieredSelected.value ? 'needs a tiered range return' : autocalled.value ? 'not with an autocall' : contingentCoupon.value ? 'not with a contingent coupon' : null)
@@ -783,12 +803,14 @@ const couponRate = computed<CouponRate>(() => couponRateKind.value === 'floating
 // At 100% the factor changes nothing, so the structure leaves it out.
 const adjustmentFactor = computed(() => (adjustmentFactorPercent.value === 100 ? undefined : fractionFrom(adjustmentFactorPercent.value)))
 // The weights entered so far and how far they are from 100%, so the reader can see what is left to allocate.
-const weightTotal = computed(() => {
-  const total = Math.round(basketAssets.value.reduce((sum, { weightPercent }) => sum + weightPercent, 0) * 100) / 100
+const totalOf = (weightPercents: number[]) => {
+  const total = Math.round(weightPercents.reduce((sum, weightPercent) => sum + weightPercent, 0) * 100) / 100
   if (!Number.isFinite(total)) return 'total —'
   const gap = Math.round((100 - total) * 100) / 100
   return gap === 0 ? `total ${formatAmount(total)}%` : `total ${formatAmount(total)}% · ${formatAmount(Math.abs(gap))}% ${gap > 0 ? 'left' : 'over'}`
-})
+}
+const weightTotal = computed(() => totalOf(basketAssets.value.map(({ weightPercent }) => weightPercent)))
+const rankWeightTotal = computed(() => totalOf(rankWeightPercents.value))
 // Each weight sits on its asset. Each initial level refers to its asset by name, as the note states it.
 const underlier = computed<Underlier>(() => isRate.value ? { kind: 'rate', name: rateName.value, final: { kind: 'final-date' } }
   : !isBasket.value
@@ -799,7 +821,7 @@ const underlier = computed<Underlier>(() => isRate.value ? { kind: 'rate', name:
       determination: {
         initial: { kind: 'given', levels: basketAssets.value.map(({ name, initialLevel }) => ({ asset: name, level: initialLevel })) },
         final: levelDetermination.value,
-        basketReturn: { kind: basketReturnKind.value },
+        basketReturn: basketReturnKind.value === 'rank-weighted' ? { kind: 'rank-weighted', weights: rankWeightPercents.value.map(fractionFrom) } : { kind: basketReturnKind.value },
       },
     })
 const note = computed<Product>(() => ({
@@ -894,6 +916,9 @@ onBeforeUnmount(() => clearTimeout(copyReset))
 const issues = computed(() => productIssues(note.value))
 const errors = computed(() => issues.value.map(({ message }) => message))
 const issuesFor = (...fields: ProductIssueField[]) => issues.value.filter(({ field, mechanism }) => mechanism !== 'issuer-call' && mechanism !== 'holder-put' && mechanism !== 'amortization' && fields.includes(field)).map(({ message }) => message)
+// A basket's weights are on its assets, or on its ranks beside the rule, and their issues are shown where they are.
+const basketAssetIssues = computed(() => rankWeighted.value ? issuesFor('underlierName', 'basketComponents') : issuesFor('underlierName', 'basketComponents', 'weights'))
+const basketReturnIssues = computed(() => rankWeighted.value ? issuesFor('weights', 'basketReturn') : issuesFor('basketReturn'))
 // A holder put's issues about its reviews are shown on those rows, and those about what it is combined with on its own row.
 const putIssuesFor = (...fields: ProductIssueField[]) => issues.value.filter(({ field, mechanism }) => mechanism === 'holder-put' && fields.includes(field)).map(({ message }) => message)
 const putIssues = computed(() => issues.value.filter(({ field, mechanism }) => mechanism === 'holder-put' && field !== 'schedule' && field !== 'firstReviewMonth').map(({ message }) => message))
@@ -1860,6 +1885,7 @@ function loadProduct(product: Product) {
     lookbackCount.value = firstLookbackMoves.length
     basketReturnKind.value = 'weighted'
     basketAssets.value = []
+    rankWeightPercents.value = startingRankWeightPercents(2)
   } else if (loaded.kind === 'single') {
     const [{ asset }] = loaded.components
     const { initial } = loaded.determination
@@ -1870,6 +1896,7 @@ function loadProduct(product: Product) {
     lookbackCount.value = initial.kind === 'lookback' ? initial.observationCount : firstLookbackMoves.length
     basketReturnKind.value = 'weighted'
     basketAssets.value = []
+    rankWeightPercents.value = startingRankWeightPercents(2)
   } else {
     const { levels } = loaded.determination.initial
     assetKind.value = startingComponent.asset.kind
@@ -1877,7 +1904,9 @@ function loadProduct(product: Product) {
     initialKind.value = 'given'
     initialLevel.value = startingInitialLevel
     lookbackCount.value = firstLookbackMoves.length
-    basketReturnKind.value = loaded.determination.basketReturn.kind
+    const { basketReturn } = loaded.determination
+    basketReturnKind.value = basketReturn.kind
+    rankWeightPercents.value = basketReturn.kind === 'rank-weighted' ? basketReturn.weights.map(percent) : startingRankWeightPercents(loaded.components.length)
     const assets = loaded.components.map(({ asset, weight }) => ({ kind: asset.kind, name: asset.name, initialLevel: levels.find((level) => level.asset === asset.name)?.level ?? 100, weightPercent: weight === undefined ? 0 : percent(weight) }))
     basketAssets.value = loaded.components.every(({ weight }) => weight !== undefined) ? assets : withEqualWeights(assets)
   }
@@ -2025,7 +2054,7 @@ const chooseSample = (event: Event) => {
                   <ul v-if="redemptionKind === 'early-redemption'">
                     <li :class="['node', { sel: highlighted('autocall') }]" :style="conceptStyle('autocall')">
                       <div class="nrow" @click="select('autocall')" @focusin="focusRow('autocall')">
-                        <span class="nlabel"><label :class="['mechanism-check', { unavailable: isRate && !autocalled }]"><input id="mechanism-autocall" type="checkbox" :checked="autocalled" :disabled="onlyMechanism('autocall') || (isRate && !autocalled)" :title="onlyMechanism('autocall') ? 'Choose Bullet for no early redemption' : undefined" @click.stop @change="setCall('autocall', ($event.target as HTMLInputElement).checked)">Autocallable{{ isRate && !autocalled ? ' (not with a rate underlier)' : '' }}</label><HintToggle id="mechanism-autocall" about="autocallable redemption" :text="hints['mechanism-autocall']" :active="activeHint === 'mechanism-autocall'" @toggle="toggleHint('mechanism-autocall')" /></span>
+                        <span class="nlabel"><label :class="['mechanism-check', { unavailable: autocallBlockedReason && !autocalled }]"><input id="mechanism-autocall" type="checkbox" :checked="autocalled" :disabled="onlyMechanism('autocall') || (!!autocallBlockedReason && !autocalled)" :title="onlyMechanism('autocall') ? 'Choose Bullet for no early redemption' : undefined" @click.stop @change="setCall('autocall', ($event.target as HTMLInputElement).checked)">Autocallable{{ autocallBlockedReason && !autocalled ? ` (${autocallBlockedReason})` : '' }}</label><HintToggle id="mechanism-autocall" about="autocallable redemption" :text="hints['mechanism-autocall']" :active="activeHint === 'mechanism-autocall'" @toggle="toggleHint('mechanism-autocall')" /></span>
                       </div>
                       <ul v-if="autocalled">
                         <li :class="['node', { sel: highlighted('schedule') }]" :style="conceptStyle('schedule')">
@@ -2293,7 +2322,7 @@ const chooseSample = (event: Event) => {
                         </div>
                       </li>
                       <li class="addrow"><button type="button" class="addbtn" @click="addAsset">＋ Add asset</button><output v-if="weighted" class="unit weights-total" aria-live="polite">Weights: {{ weightTotal }}</output></li>
-                      <li v-if="issuesFor('underlierName', 'basketComponents', 'weights').length" class="addrow"><ul class="errors" role="alert"><li v-for="message in issuesFor('underlierName', 'basketComponents', 'weights')" :key="message">{{ message }}</li></ul></li>
+                      <li v-if="basketAssetIssues.length" class="addrow"><ul class="errors" role="alert"><li v-for="message in basketAssetIssues" :key="message">{{ message }}</li></ul></li>
                     </template>
                     <li v-if="!isRate" :class="['node', { sel: highlighted('determination') }]" :style="conceptStyle('determination')">
                       <div class="nrow" @click="select('determination')" @focusin="focusRow('determination')">
@@ -2314,7 +2343,7 @@ const chooseSample = (event: Event) => {
                         <li :class="['node', { sel: highlighted('final-level') }]" :style="conceptStyle('final-level')">
                           <div class="nrow" @click="select('final-level')" @focusin="focusRow('final-level')">
                             <span class="nlabel">Final level<HintToggle id="final-level" about="final level" :text="hints['final-level']" :active="activeHint === 'final-level'" @toggle="toggleHint('final-level')" /></span>
-                            <span class="ctrl pick"><select id="final-determination" v-model="finalKind" aria-label="Final level"><option v-for="option in finalDeterminationOptions" :key="option.id" :value="option.id" :title="option.description" :disabled="(option.id === 'averaging' && bothWaysSelected) || (option.id === 'cliquet' && !!cliquetBlockedReason)">{{ option.label }}{{ option.id === 'averaging' && bothWaysSelected ? ' (not with barrier absolute return)' : option.id === 'cliquet' && cliquetBlockedReason ? ` (${cliquetBlockedReason})` : '' }}</option></select></span>
+                            <span class="ctrl pick"><select id="final-determination" v-model="finalKind" aria-label="Final level"><option v-for="option in finalDeterminationOptions" :key="option.id" :value="option.id" :title="option.description" :disabled="(option.id === 'averaging' && (bothWaysSelected || rankWeighted)) || (option.id === 'cliquet' && !!cliquetBlockedReason)">{{ option.label }}{{ option.id === 'averaging' && bothWaysSelected ? ' (not with barrier absolute return)' : option.id === 'averaging' && rankWeighted ? ' (not with a rank-weighted basket)' : option.id === 'cliquet' && cliquetBlockedReason ? ` (${cliquetBlockedReason})` : '' }}</option></select></span>
                             <span v-if="averaging" class="ctrl block"><label for="observation-count">Observations</label><HintToggle id="observation-count" about="observations" :text="hints.observations" :active="activeHint === 'observations'" @toggle="toggleHint('observations')" /><NumberInput id="observation-count" v-model="observationCount" class="num count" /></span>
                             <template v-if="cliquetSelected">
                               <span class="ctrl block"><label for="reset-frequency">Resets</label><HintToggle id="reset-frequency" about="resets" :text="hints.resets" :active="activeHint === 'resets'" @toggle="toggleHint('resets')" /><select id="reset-frequency" v-model="resetFrequency"><option v-for="option in reviewFrequencyOptions" :key="option.id" :value="option.id">{{ option.label }}</option></select></span>
@@ -2327,8 +2356,13 @@ const chooseSample = (event: Event) => {
                         <li v-if="isBasket" :class="['node', { sel: highlighted('basket-return') }]" :style="conceptStyle('basket-return')">
                           <div class="nrow" @click="select('basket-return')" @focusin="focusRow('basket-return')">
                             <span class="nlabel long">Return combination<HintToggle id="basket-return" about="return combination" :text="hints['basket-return']" :active="activeHint === 'basket-return'" @toggle="toggleHint('basket-return')" /></span>
-                            <span class="ctrl pick"><select v-model="basketReturnKind" aria-label="Return combination"><option v-for="option in basketReturnOptions" :key="option.id" :value="option.id" :title="option.description" :disabled="!option.available">{{ option.label }}{{ option.available ? '' : ' (unavailable)' }}</option></select></span>
+                            <span class="ctrl pick"><select v-model="basketReturnKind" aria-label="Return combination"><option v-for="option in basketReturnOptions" :key="option.id" :value="option.id" :title="option.description" :disabled="option.id === 'rank-weighted' && !rankWeighted && !!rankWeightedBlockedReason">{{ option.label }}{{ option.id === 'rank-weighted' && !rankWeighted && rankWeightedBlockedReason ? ` (${rankWeightedBlockedReason})` : '' }}</option></select></span>
+                            <template v-if="rankWeighted">
+                              <span v-for="(label, index) in rankWeightLabels" :key="index" class="ctrl block"><label :for="`rank-weight-${index}`">{{ label }}</label><HintToggle v-if="index === 0" id="rank-weight" about="rank weights" :text="hints['rank-weight']" :active="activeHint === 'rank-weight'" @toggle="toggleHint('rank-weight')" /><NumberInput :id="`rank-weight-${index}`" v-model="rankWeightPercents[index]" class="num rate" /><span class="unit">%</span></span>
+                              <output class="unit weights-total" aria-live="polite">Weights: {{ rankWeightTotal }}</output>
+                            </template>
                           </div>
+                          <ul v-if="basketReturnIssues.length" class="errors" role="alert"><li v-for="message in basketReturnIssues" :key="message">{{ message }}</li></ul>
                         </li>
                       </ul>
                     </li>

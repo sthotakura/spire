@@ -38,6 +38,9 @@ interact.
 - A cap and an upside barrier on the same upside participation.
 - Lookback with a barrier observed on every close, a best-of basket with one, and
   any basket with an upside barrier observed on every close.
+- A rank-weighted basket with averaging, an autocall, a contingent coupon, a
+  holder put, delivery or a barrier observed on every close. The public notes
+  rank their assets once, on the final date.
 - A digital barrier observed on every close with upside participation measured
   from the digital return, which would pay the digital return after a breach.
 - A downside barrier observed on every close with absolute return on a fall,

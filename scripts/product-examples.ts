@@ -141,6 +141,16 @@ export const productExamples: ReadonlyArray<readonly [string, Product]> = [
     }),
   ],
   [
+    'a rank-weighted basket of three assets: 60% on the best performing, 30% on the second and 10% on the worst, ranked on the final date',
+    note({ participations: [{ direction: 'downside', rate: 1 }, { direction: 'upside', rate: 1 }] }, {
+      underlier: {
+        kind: 'basket',
+        components: [{ asset: asset('Index A') }, { asset: asset('Index B') }, { asset: asset('Index C') }],
+        determination: { initial: { kind: 'given', levels: [{ asset: 'Index A', level: 100 }, { asset: 'Index B', level: 50 }, { asset: 'Index C', level: 200 }] }, final: { kind: 'final-date' }, basketReturn: { kind: 'rank-weighted', weights: [0.6, 0.3, 0.1] } },
+      },
+    }),
+  ],
+  [
     'a best-of basket with averaging',
     note({ participations: [{ direction: 'upside', rate: 1 }] }, {
       underlier: {

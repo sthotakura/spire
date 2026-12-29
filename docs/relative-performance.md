@@ -1,6 +1,6 @@
 # Relative performance
 
-A proposal for a fourth way to make a basket's return, beside weighted, worst-of and best-of: one asset's return minus another's. **Nothing is built.** **Parked on 2 December 2026**: the model below is not agreed, and work resumes from its open questions. Chapter 12 of the book describes the public certificate below and says the rule is not modelled. Open question 5 of [barrier.md](barrier.md) records how it was found.
+A proposal for another way to make a basket's return, beside weighted, worst-of and best-of: one asset's return minus another's. **Nothing is built.** **Parked on 2 December 2026**: the model below is not agreed, and work resumes from its open questions. Chapter 12 of the book describes the public certificate below and says the rule is not modelled. Open question 5 of [barrier.md](barrier.md) records how it was found.
 
 ## Established concepts
 

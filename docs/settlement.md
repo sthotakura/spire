@@ -156,7 +156,7 @@ Otherwise the payment is cash.
 | No downside participation, which also rules out a deposit and barrier absolute return | Rejected | Nothing would be delivered. A product could state delivery and never deliver, so it is an issue, not ignored. |
 | Rate × (1 − buffer) above 1 | Rejected | The cash would be negative: the holder would owe the issuer. Compare with a tolerance, since (1 ÷ 0.9) × 0.9 may not be exactly 1 in floating point. |
 | An index or strategy index, including any such component of a worst-of | Rejected | It cannot be delivered, and any component can end up the worst. |
-| A weighted or best-of basket | Rejected | No public note read does this, and it is not settled which assets would be delivered. |
+| A weighted, rank-weighted or best-of basket | Rejected | No public note read does this, and it is not settled which assets would be delivered. |
 | An averaged final level | Rejected | The shares are worth their close, not an average, so shares × final level would not equal the payment. |
 | Principal protection | Rejected | A floor is not a share count plus fixed cash, and no note read has both. |
 | Rate below 1, for example shares for half the fall and cash for the rest | Allowed, stated | Coherent, by the formula. No public note was read with it. |

@@ -132,7 +132,7 @@ describe('what a holder put combines with', () => {
   it('rejects a worst-of basket, an averaged final level and delivery', () => {
     const names = ['Index A', 'Index B']
     const worstOf: Underlier = { kind: 'basket', components: names.map((name) => ({ asset: { kind: 'equity-index', name } })), determination: { initial: { kind: 'given', levels: names.map((asset) => ({ asset, level: 100 })) }, final: { kind: 'final-date' }, basketReturn: { kind: 'worst-of' } } }
-    expect(putIssues(tracker([put()], { underlier: worstOf }))).toEqual(['A holder put cannot be combined with a worst-of or best-of basket, whose return bends.'])
+    expect(putIssues(tracker([put()], { underlier: worstOf }))).toEqual(['A holder put cannot be combined with a worst-of, best-of or rank-weighted basket, whose return bends.'])
     const averaged: Underlier = { ...single, determination: { initial: { kind: 'given', level: 100 }, final: { kind: 'averaging', observationCount: 5 } } }
     expect(putIssues(tracker([put()], { underlier: averaged }))).toEqual(['A holder put cannot be combined with an averaged final level, which reads dates after the put.'])
     const stock: Underlier = { ...single, components: [{ asset: { kind: 'equity', name: 'Synthetic Stock' } }] }

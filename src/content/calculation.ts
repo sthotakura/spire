@@ -1,4 +1,4 @@
-import { annualisedReturn, barrierLevelAt, type Barrier, deliveryFrom, downsideOf, type BarrierAbsoluteReturn, cliquetBreakdown, singleFinalLevel, type TieredRange, initialLevelFrom, upsideOf, type BasketBreakdown, type ParticipationDirection, type PaymentBreakdown, type Product, type SingleProduct } from '../domain/note'
+import { annualisedReturn, barrierLevelAt, type Barrier, deliveryFrom, downsideOf, type BarrierAbsoluteReturn, cliquetBreakdown, rankedReturns, singleFinalLevel, type TieredRange, initialLevelFrom, upsideOf, type BasketBreakdown, type ParticipationDirection, type PaymentBreakdown, type Product, type SingleProduct } from '../domain/note'
 import { inReturnWords } from './cliquet'
 import type { ConceptId } from './concepts'
 import { deliveryStep } from './settlement'
@@ -166,8 +166,9 @@ function singleSteps(note: SingleProduct, breakdown: PaymentBreakdown, observedL
   return steps
 }
 
-// How the asset returns make the basket return: each weighted and added, or the lowest or highest of them.
-function basketReturnHow({ rule, components }: BasketBreakdown): string {
+// How the asset returns make the basket return: each weighted and added, by asset or by rank, or the lowest or highest of them.
+function basketReturnHow({ rule, components, rankWeights }: BasketBreakdown): string {
+  if (rankWeights !== undefined) return rankedReturns(components).map((componentReturn, rank) => `${formatPercent(rankWeights[rank])} × ${signedPercent(componentReturn)}`).join(' + ')
   if (rule === 'weighted') return components.map(({ weight, componentReturn }) => `${formatPercent(weight!)} × ${signedPercent(componentReturn)}`).join(' + ')
   return `${rule === 'worst-of' ? 'min' : 'max'}(${components.map(({ componentReturn }) => signedPercent(componentReturn)).join(', ')})`
 }

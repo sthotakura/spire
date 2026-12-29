@@ -99,7 +99,8 @@ The initial and final ends are separate choices. A single underlier can use
 lookback at the start and averaging at the end. A basket in SPIRe
 uses fixed initial levels and can average each component's final levels before
 combining their returns: weighted, or the lowest (worst-of) or highest
-(best-of) of them. Basket lookback is not assigned a rule here. A cliquet needs
+(best-of) of them. A basket whose weights are decided by rank is read on the
+final date only, with no averaging. Basket lookback is not assigned a rule here. A cliquet needs
 a single underlier with a fixed initial level, and is not combined with lookback
 or averaging.
 

@@ -69,6 +69,44 @@ performing" or "worst performing" asset's return. No public note linked to the
 single best performing asset was verified, so best-of is shown as the mirror
 rule, not as a description of a public product.
 
+## Weights decided by rank
+
+A rank-weighted basket has weights too, but each one belongs to a rank and not
+to an asset. The weights are fixed when the note is priced. On the final date
+the asset returns are put in order, from best to worst, and each is multiplied
+by the weight of its rank. Until then nobody knows which asset will count for
+most.
+
+Take three synthetic indices. A starts at 100, B at 50 and C at 200, and the
+weights are 60% for the best return, 30% for the second and 10% for the worst.
+They end at 130, 55 and 180.
+
+```text
+A return = 130 ÷ 100 − 1 = +30%   best, 60%
+B return = 55 ÷ 50 − 1 = +10%     second, 30%
+C return = 180 ÷ 200 − 1 = −10%   worst, 10%
+Basket return = 60% × 30% + 30% × 10% + 10% × (−10%) = +20%
+Basket final level = 100 × (1 + 20%) = 120
+```
+
+If A and B had swapped returns, ending at 110 and 65, the ranks would swap with
+them and the basket would still end at 120. In a weighted basket with 60% on A
+and 30% on B it would end at 114.
+
+The rule favours the holder, because the largest weight goes to the best return.
+It is not protection. If the three end at 90, 40 and 100, their returns are
+−10%, −20% and −50%, and the basket still falls, by 17%.
+
+A weight can be 0%. A note that gives 86% to the best, 14% to the second and 0%
+to the worst ignores its worst performer, however far that falls. Two assets with
+the same return can take their ranks in either order, since the sum is the same.
+
+The public notes read here rank their indices once, on the final date. So the
+reference does not combine this rule with averaging, an autocall, a contingent
+coupon or a daily barrier, each of which would need the assets ranked on other
+dates, by a rule no note has shown. A holder put and delivery are not combined
+with it either.
+
 ## Strategy indices
 
 Not every index tracks a set of shares. A **strategy index** follows published
@@ -151,8 +189,8 @@ the rate sits on the coupon ([Coupons](18-coupons.md)).
 
 ## Assumptions
 
-These examples keep weights fixed and use assets in the same currency.
-Currency conversion and rebalancing are not included. A barrier observed on
+These examples fix every weight at pricing, for an asset or for a rank, and use
+assets in the same currency. Currency conversion and rebalancing are not included. A barrier observed on
 every close needs each asset's own closes, which this reference does not
 calculate for a basket.
 
@@ -164,6 +202,16 @@ A [pricing supplement for a note linked to two funds](https://www.sec.gov/Archiv
 defines the "Lesser Performing Fund Return" as the lower of the two fund returns.
 The builder opens a note modelled on it, on two synthetic indices: the
 [Worst-of autocallable contingent coupon note with memory and a buffer](https://sthotakura.github.io/spire/?example=worst-of-autocallable-contingent-coupon-note).
+
+A [pricing supplement for a note linked to three indices](https://www.sec.gov/Archives/edgar/data/19617/000121390026132556/ea0316490-01_424b2.htm)
+weights the best performing at 86%, the second best at 14% and the worst at 0%,
+and says the worst "will have no effect on the Final Basket Value". Issuers name
+the rule differently: a [Morgan Stanley note](https://www.sec.gov/Archives/edgar/data/895421/000183988225026738/ms7849_424b2-14175.htm)
+is based on a "Performance-Allocation Basket", and a
+[Barclays note](https://www.sec.gov/Archives/edgar/data/312070/000095010326010362/dp249783_424b2-9186barc.htm)
+has "Weighted Allocation" in its title. The builder opens a note modelled on the
+first, on synthetic indices: the
+[Rank-weighted basket return note](https://sthotakura.github.io/spire/?example=rank-weighted-basket-return-note).
 
 A [pricing supplement for a note on the SPDR S&P 500 ETF Trust](https://www.sec.gov/Archives/edgar/data/947263/000114036125006567/ef20044740_424b2.htm)
 reads the fund's closing price and, below a buffer, delivers its shares: the

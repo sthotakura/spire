@@ -190,7 +190,8 @@ level    close    reached?
 ```
 
 A best-of basket takes no daily barrier: its lowest level is not the lowest of
-any one asset's closes, and no public note was found with one.
+any one asset's closes, and no public note was found with one. A rank-weighted
+basket takes none either, because its ranking could change on every close.
 
 Assumptions and limits of this version:
 
@@ -202,7 +203,7 @@ Assumptions and limits of this version:
 - A daily barrier is available on a single underlier with a fixed initial level.
   A daily downside barrier is also available on a worst-of or a weighted basket;
   a daily upside barrier is not available on any basket. Neither is combined with
-  lookback, and neither is available on a best-of basket. Nor is a daily downside barrier
+  lookback, and neither is available on a best-of or a rank-weighted basket. Nor is a daily downside barrier
   combined with the absolute return on a fall, which the public trigger note
   reads on the final date. Absolute return in both directions is a separate
   payoff that carries its own daily barriers, described in the

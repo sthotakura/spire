@@ -5,7 +5,9 @@ import { paymentFormula, paymentInWords } from './formula'
 import { explainOutcome } from './outcome'
 import { isHighlighted } from './selection'
 import { structureLines } from './structure-json'
-import { summarize } from './summary'
+import { sampleBySlug } from './examples'
+import { marketingNames } from './names'
+import { rankNames, summarize } from './summary'
 
 // The worked example in docs/basket.md: Synthetic Index A starts at 100 and Synthetic Co at 40, each weighted 50%.
 const basket: BasketUnderlier = {
@@ -194,5 +196,49 @@ describe('a worst-of or best-of basket', () => {
     const lines = structureLines(rankedNote('worst-of'))
     expect(lines.filter(({ concept }) => concept === 'basket-return').map(({ text }) => text.trim())).toEqual(['"basketReturn": {', '"kind": "worst-of"', '}'])
     expect(lines.some(({ text }) => text.includes('"weight"'))).toBe(false)
+  })
+})
+
+// The worked example in docs/rank-weighted.md: three indices starting at 100, 50 and 200, with weights of 60%, 30% and 10% by rank.
+describe('a rank-weighted basket', () => {
+  const names = ['Synthetic Index A', 'Synthetic Index B', 'Synthetic Index C']
+  const byRank: BasketUnderlier = {
+    kind: 'basket',
+    components: names.map((name) => ({ asset: { kind: 'equity-index', name } })),
+    determination: { initial: { kind: 'given', levels: names.map((asset, i) => ({ asset, level: [100, 50, 200][i] })) }, final: { kind: 'final-date' }, basketReturn: { kind: 'rank-weighted', weights: [0.6, 0.3, 0.1] } },
+  }
+  const product: Product = { ...note, underlier: byRank, payoff: { participations: [{ direction: 'downside', rate: 1 }, { direction: 'upside', rate: 1 }] } }
+
+  it('names each rank', () => {
+    expect(rankNames(2)).toEqual(['best', 'worst'])
+    expect(rankNames(3)).toEqual(['best', '2nd best', 'worst'])
+    expect(rankNames(24).slice(2)).toEqual(['3rd best', ...[4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map((n) => `${n}th best`), '21st best', '22nd best', '23rd best', 'worst'])
+  })
+
+  it('states the weights after the assets, since none belongs to an asset', () => {
+    expect(sentence(product)).toContain('of a rank-weighted basket of Synthetic Index A, Synthetic Index B and Synthetic Index C (60% best, 30% 2nd best, 10% worst),')
+    expect(summarize(product).find(({ text }) => text === 'rank-weighted basket')?.concept).toBe('basket-return')
+  })
+
+  it('writes the rule as a sum of ranked returns, for a payoff on the return and for a tiered range return', () => {
+    const returnLine = (n: Product) => paymentFormula(n).find(({ lead }) => lead === 'Return')?.segments.map(({ text }) => text).join('')
+    expect(returnLine(product)).toBe('Sum of Rank weight × Ranked asset return')
+    expect(returnLine({ ...product, payoff: { participations: [], tieredRange: { tiers: [{ lowerBound: 0.9, upperBound: 1.1, amount: 0.1 }] } } })).toBe('Sum of Rank weight × Ranked asset return')
+  })
+
+  it('shows the ranked sum in the calculation, best first, whatever the order of the assets', () => {
+    // B rises most, then A, then C.
+    const measure = basketBreakdown(byRank, [[110], [65], [180]])
+    const steps = calculationSteps(product, paymentBreakdown(product, measure.levels), [], [], measure)
+    expect(steps.find(({ title }) => title === 'Basket return')).toMatchObject({ how: '60% × +30% + 30% × +10% + 10% × −10%', value: '+20%', concept: 'basket-return' })
+    expect(steps.find(({ title }) => title === 'Basket level')?.value).toBe('120')
+  })
+
+  it('puts the weights on the rule in the Structure JSON', () => {
+    expect(structureLines(product).filter(({ concept }) => concept === 'basket-return').map(({ text }) => text.trim()).join(' ')).toMatch(/"kind": "rank-weighted",? "weights": \[.*0\.6.*0\.3.*0\.1.*\]/)
+  })
+
+  it('keeps the names of a one for one note on the sample, as any basket does', () => {
+    expect(marketingNames(sampleBySlug('rank-weighted-basket-return-note')!.product).map(({ name }) => name)).toEqual(['Tracker', 'Delta One'])
   })
 })

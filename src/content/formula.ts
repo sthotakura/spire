@@ -1,4 +1,4 @@
-import { cliquetOf, downsideOf, upsideOf, type BarrierAbsoluteReturn, type Product, type TieredRange } from '../domain/note'
+import { cliquetOf, downsideOf, upsideOf, type BarrierAbsoluteReturn, type BasketReturn, type Product, type TieredRange } from '../domain/note'
 import { inReturnWords } from './cliquet'
 import type { ConceptId } from './concepts'
 
@@ -11,6 +11,14 @@ export interface FormulaSegment {
 export interface FormulaLine {
   lead?: string
   segments: FormulaSegment[]
+}
+
+// How a basket's asset returns make its return, by each rule.
+const basketReturnRules: Record<BasketReturn['kind'], string> = {
+  weighted: 'Sum of Weight × Asset return',
+  'worst-of': 'Lowest Asset return',
+  'best-of': 'Highest Asset return',
+  'rank-weighted': 'Sum of Rank weight × Ranked asset return',
 }
 
 // The payment rule in words and symbols, built only from the features the note has. It reads in the order of the worked
@@ -50,7 +58,7 @@ function tieredRangeFormula(note: Product): FormulaLine[] {
     if (underlier.determination.final.kind === 'averaging') lines.push({ lead: 'Final level', segments: [{ text: 'Average of each asset’s observed levels', concept: 'final-level' }] })
     lines.push(
       { lead: 'Asset return', segments: [{ text: 'Final level ÷ Initial level − 1', concept: 'determination' }, { text: ', for each asset' }] },
-      { lead: 'Return', segments: [{ text: rule === 'worst-of' ? 'Lowest Asset return' : rule === 'best-of' ? 'Highest Asset return' : 'Sum of Weight × Asset return', concept: 'basket-return' }] },
+      { lead: 'Return', segments: [{ text: basketReturnRules[rule], concept: 'basket-return' }] },
       { lead: 'Level', segments: [{ text: '1 + Return', concept: 'basket-return' }] },
     )
   } else {
@@ -105,7 +113,7 @@ export function paymentFormula(note: Product): FormulaLine[] {
   if (basket) {
     lines.push(
       { lead: 'Asset return', segments: [{ text: 'Final level ÷ Initial level − 1', concept: 'determination' }, { text: ', for each asset' }] },
-      { lead: 'Return', segments: [{ text: basketRule === 'worst-of' ? 'Lowest Asset return' : basketRule === 'best-of' ? 'Highest Asset return' : 'Sum of Weight × Asset return', concept: 'basket-return' }] },
+      { lead: 'Return', segments: [{ text: basketReturnRules[basketRule!], concept: 'basket-return' }] },
       { lead: 'Basket level', segments: [{ text: '100 × (1 + Return)', concept: 'basket-return' }] },
     )
   } else if (final.kind === 'cliquet') {

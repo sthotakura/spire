@@ -78,6 +78,19 @@ export const sampleGroups: SampleGroup[] = [
           underlier: { kind: 'single', components: [{ asset: { kind: 'strategy-index', name: 'Synthetic Strategy Index' } }], determination: { initial: { kind: 'given', level: 100 }, final: { kind: 'final-date' } } },
         }),
       },
+      // The weights belong to ranks, decided by each index's return on the final date, so no index has a weight of its own (docs/rank-weighted.md).
+      {
+        slug: 'rank-weighted-basket-return-note',
+        name: 'Rank-weighted basket return note',
+        source: { title: 'JPMorgan Return Notes linked to an unequally weighted basket of three indices, due December 2031', url: 'https://www.sec.gov/Archives/edgar/data/19617/000121390026132556/ea0316490-01_424b2.htm', note: 'The filing’s underliers are an index of S&P 500 futures and two share indices, shown here as synthetic ones. The 60 months run from pricing to the observation date. The issuer may accelerate the notes after certain legal or regulatory changes, on terms this does not show: it is held to its scheduled maturity.' },
+        product: product(60, { participations: [{ direction: 'downside', rate: 1 }, { direction: 'upside', rate: 1 }] }, {
+          underlier: {
+            kind: 'basket',
+            components: [{ asset: { kind: 'strategy-index', name: 'Strategy Index A' } }, { asset: index('Index B') }, { asset: index('Index C') }],
+            determination: { initial: { kind: 'given', levels: ['Strategy Index A', 'Index B', 'Index C'].map((asset) => ({ asset, level: 100 })) }, final: { kind: 'final-date' }, basketReturn: { kind: 'rank-weighted', weights: [0.86, 0.14, 0] } },
+          },
+        }),
+      },
       {
         slug: 'capped-principal-protected-note',
         name: 'Capped principal-protected note',

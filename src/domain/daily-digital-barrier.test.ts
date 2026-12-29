@@ -3,7 +3,7 @@ import { maturityPayment, paymentBreakdown, productIssues, type BasketReturn, ty
 
 // Synthetic: the worked examples in docs/digital-return.md, under Proposal: a digital barrier observed on every close. The levels are
 // the basket's own, from a starting level of 100, and the lowest close is the basket's lowest level over the term.
-const basketOf = (kind: BasketReturn['kind'], count: number): BasketUnderlier => {
+const basketOf = (kind: Exclude<BasketReturn['kind'], 'rank-weighted'>, count: number): BasketUnderlier => {
   const names = Array.from({ length: count }, (_, index) => `Synthetic Index ${String.fromCharCode(65 + index)}`)
   return {
     kind: 'basket',
@@ -116,7 +116,7 @@ describe('validation of a barrier observed on every close on a basket', () => {
   it('accepts a daily digital barrier on a weighted basket and refuses it on a best-of basket', () => {
     expect(productIssues({ ...digitalBarrierNote, underlier: basketOf('weighted', 3) })).toEqual([])
     expect(productIssues({ ...digitalBarrierNote, payoff: { ...digitalBarrierNote.payoff, participations: [{ direction: 'downside', rate: 1 }] }, underlier: basketOf('best-of', 3) }))
-      .toEqual([{ field: 'digitalReturn', message: 'A digital barrier cannot be observed daily with lookback or a best-of basket.' }])
+      .toEqual([{ field: 'digitalReturn', message: 'A digital barrier cannot be observed daily with lookback, or with a best-of or rank-weighted basket.' }])
   })
 
   it('refuses a daily digital barrier with lookback', () => {
@@ -125,7 +125,7 @@ describe('validation of a barrier observed on every close on a basket', () => {
       underlier: { kind: 'single', components: [{ asset: { kind: 'equity-index', name: 'Synthetic Index' } }], determination: { initial: { kind: 'lookback', observationCount: 3 }, final: { kind: 'final-date' } } },
       payoff: { participations: [{ direction: 'downside', rate: 1 }], digitalReturn: { amount: 0.1625, barrier: { level: 0.7, observation: 'daily-close' } } },
     }
-    expect(productIssues(lookback)).toEqual([{ field: 'digitalReturn', message: 'A digital barrier cannot be observed daily with lookback or a best-of basket.' }])
+    expect(productIssues(lookback)).toEqual([{ field: 'digitalReturn', message: 'A digital barrier cannot be observed daily with lookback, or with a best-of or rank-weighted basket.' }])
   })
 
   it('refuses a daily digital barrier with a call or a coupon, as the other daily barriers are', () => {

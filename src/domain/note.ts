@@ -351,13 +351,15 @@ export interface SingleUnderlier {
 
 /**
  * An asset in a basket. In a weighted basket it has a weight, which is part of what the basket holds. Weights are fixed on
- * the pricing date and add up to 100%. In a worst-of or best-of basket nothing is weighted, so a component has none.
+ * the pricing date and add up to 100%. In a worst-of or best-of basket nothing is weighted, and in a rank-weighted basket the
+ * weights belong to ranks, so a component has none.
  */
 export interface BasketComponent {
   asset: Asset
   /**
    * The asset's share of the basket: 1 is 100%. The weights of a weighted basket add up to 1. Present for a weighted basket
-   * only: a worst-of or best-of basket reads one asset's return, so a weight would have no effect.
+   * only: a worst-of or best-of basket reads one asset's return, so a weight would have no effect, and a rank-weighted basket
+   * states a weight for each rank instead.
    * @exclusiveMinimum 0
    */
   weight?: number
@@ -378,13 +380,30 @@ export interface ComponentLevel {
 }
 
 /**
+ * The weight of one rank in a rank-weighted basket: 1 is 100%. It can be zero, so that the asset with that rank has no effect.
+ * @minimum 0
+ * @maximum 1
+ */
+export type RankWeight = number
+
+/**
  * How a basket's component returns make its return. Weighted adds up each component's return times its weight. Worst-of
- * takes the lowest component return, and best-of the highest.
+ * takes the lowest component return, and best-of the highest. Rank-weighted ranks the component returns on the final date, from
+ * highest to lowest, and adds up each return times the weight of its rank.
  */
 export type BasketReturn =
   | { kind: 'weighted' }
   | { kind: 'worst-of' }
   | { kind: 'best-of' }
+  | {
+    kind: 'rank-weighted'
+    /**
+     * The weight of each rank, the best performing asset's first. There is one for each asset, and they add up to 1. They are fixed
+     * on the pricing date; which asset has which rank is known only on the final date.
+     * @minItems 2
+     */
+    weights: RankWeight[]
+  }
 
 // See docs/basket.md.
 /**
@@ -400,8 +419,8 @@ export interface BasketDetermination {
 }
 
 /**
- * A basket tracks several assets and turns their changes into one return: a weighted average of them, or the return of the
- * worst or the best performing asset.
+ * A basket tracks several assets and turns their changes into one return: a weighted average of them, with a weight for each asset
+ * or for each rank, or the return of the worst or the best performing asset.
  */
 export interface BasketUnderlier {
   kind: 'basket'
@@ -865,7 +884,7 @@ export const withSubFeatures = (participations: Participation[], { buffer, barri
     ? { direction: 'downside', buffer, barrier, absoluteReturn, rate: participation.rate }
     : { direction: 'upside', ...(measuredFrom === undefined ? {} : { measuredFrom }), barrier: upsideBarrier, rate: participation.rate, cap })
 
-export type ProductIssueField = 'mechanisms' | 'adjustmentFactor' | 'principalAmount' | 'term' | 'underlierName' | 'basketComponents' | 'initialLevel' | 'weights' | 'lookbackObservationCount' | 'observationCount' | 'cliquet' | 'resets' | 'periodicCap' | 'buffer' | 'barrier' | 'upsideBarrier' | 'absoluteReturn' | 'participations' | 'principalProtection' | 'cap' | 'digitalReturn' | 'minimumReturn' | 'fixedPayment' | 'barrierAbsoluteReturn' | 'lowerBarrier' | 'upperBarrier' | 'conditionalReturn' | 'schedule' | 'trigger' | 'firstReviewMonth' | 'triggerStep' | 'callAmount' | 'coupon' | 'couponSchedule' | 'settlement' | 'tieredRange'
+export type ProductIssueField = 'mechanisms' | 'adjustmentFactor' | 'principalAmount' | 'term' | 'underlierName' | 'basketComponents' | 'basketReturn' | 'initialLevel' | 'weights' | 'lookbackObservationCount' | 'observationCount' | 'cliquet' | 'resets' | 'periodicCap' | 'buffer' | 'barrier' | 'upsideBarrier' | 'absoluteReturn' | 'participations' | 'principalProtection' | 'cap' | 'digitalReturn' | 'minimumReturn' | 'fixedPayment' | 'barrierAbsoluteReturn' | 'lowerBarrier' | 'upperBarrier' | 'conditionalReturn' | 'schedule' | 'trigger' | 'firstReviewMonth' | 'triggerStep' | 'callAmount' | 'coupon' | 'couponSchedule' | 'settlement' | 'tieredRange'
 
 // A barrier as an underlier level: its fraction of the level the return is measured from. Rounded to nine decimals, because
 // 1.1 × 100 is 110.00000000000001 in floating point, which would put a final level of 110 on the wrong side of a barrier at 110%.
@@ -901,6 +920,7 @@ const matchesComponents = (components: BasketComponent[], levels: ComponentLevel
 
 // Weights such as three equal thirds do not add up to exactly 1 in floating point.
 const weightTolerance = 1e-9
+const addUpToOne = (weights: number[]) => Math.abs(weights.reduce((sum, weight) => sum + weight, 0) - 1) <= weightTolerance
 
 function basketIssues(underlier: BasketUnderlier): ProductIssue[] {
   const issues: ProductIssue[] = []
@@ -914,7 +934,18 @@ function basketIssues(underlier: BasketUnderlier): ProductIssue[] {
   for (const { asset, level } of levels) {
     if (!Number.isFinite(level) || level <= 0) issues.push({ field: 'initialLevel', message: `Initial level of ${asset} must be greater than zero.` })
   }
-  if (underlier.determination.basketReturn.kind !== 'weighted') {
+  const { basketReturn } = underlier.determination
+  if (basketReturn.kind === 'rank-weighted') {
+    const { weights } = basketReturn
+    if (underlier.components.some(({ weight }) => weight !== undefined)) issues.push({ field: 'weights', message: 'A rank-weighted basket has a weight for each rank, not for each asset.' })
+    if (weights.length !== names.length) issues.push({ field: 'weights', message: 'A rank-weighted basket needs one weight for each asset.' })
+    if (!weights.every((weight) => weight >= 0 && weight <= 1)) issues.push({ field: 'weights', message: 'Each rank weight must be from 0% to 100%.' })
+    if (!addUpToOne(weights)) issues.push({ field: 'weights', message: 'Rank weights must add up to 100%.' })
+    // Ranking the averages is not the average of a ranking on each date, and no public note read settles which (docs/rank-weighted.md).
+    if (underlier.determination.final.kind === 'averaging') issues.push({ field: 'basketReturn', message: 'A rank-weighted basket is read on the final date only: it cannot be combined with an averaged final level.' })
+    return issues
+  }
+  if (basketReturn.kind !== 'weighted') {
     // The rule reads one asset's return, so a weight would look like a term that matters and have no effect.
     if (underlier.components.some(({ weight }) => weight !== undefined)) issues.push({ field: 'weights', message: 'A worst-of or best-of basket has no weights.' })
     return issues
@@ -922,7 +953,7 @@ function basketIssues(underlier: BasketUnderlier): ProductIssue[] {
   for (const { asset, weight } of underlier.components) {
     if (weight === undefined || !Number.isFinite(weight) || weight <= 0) issues.push({ field: 'weights', message: `Weight of ${asset.name} must be greater than zero.` })
   }
-  if (!(Math.abs(underlier.components.reduce((sum, { weight }) => sum + (weight ?? 0), 0) - 1) <= weightTolerance)) issues.push({ field: 'weights', message: 'Weights must add up to 100%.' })
+  if (!addUpToOne(underlier.components.map(({ weight }) => weight ?? 0))) issues.push({ field: 'weights', message: 'Weights must add up to 100%.' })
   return issues
 }
 
@@ -1029,9 +1060,10 @@ const dailyCloseAllowedOn = (underlier: Underlier) => underlier.kind === 'single
 
 // A barrier read on the lowest close may also be observed daily on a worst-of or a weighted basket, whose lowest close is the basket's own
 // lowest level: for worst-of the lowest of each asset's lowest close, for weighted the lowest weighted closing level. Best-of has no
-// verified note, and its lowest level is not the lowest of any one asset's closes (docs/digital-return.md, rule 2).
+// verified note, and its lowest level is not the lowest of any one asset's closes (docs/digital-return.md, rule 2). A rank-weighted
+// basket is read on the final date only, since its ranking could change on every close (docs/rank-weighted.md).
 const lowestCloseAllowedOn = (underlier: Underlier) => dailyCloseAllowedOn(underlier)
-  || (underlier.kind === 'basket' && underlier.determination.basketReturn.kind !== 'best-of')
+  || (underlier.kind === 'basket' && ['worst-of', 'weighted'].includes(underlier.determination.basketReturn.kind))
 
 // The trigger on one review, as a fraction of the initial level: it moves by the step on each review after the first.
 export const triggerAtReview = (redemption: Autocall, review: number): number => redemption.trigger + (redemption.triggerStep ?? 0) * (review - 1)
@@ -1217,7 +1249,7 @@ function explicitScheduleIssues(term: Term, redemption: ReviewedMechanism): Prod
 // A holder put pays the maturity formula read at the level on the put date. That is the product's current value under its terms only
 // for a tracker, whose formula is a straight line in the underlier one for one both ways; a formula that bends, at a barrier, a buffer,
 // a cap or a floor, read early is not what the product is worth on that date (docs/holder-put.md). The same reasoning rules out a
-// worst-of or best-of basket, whose return bends, an averaged final level, which reads dates after the put, and delivery, which is
+// worst-of, best-of or rank-weighted basket, whose return bends, an averaged final level, which reads dates after the put, and delivery, which is
 // defined at the final date. A weighted basket's level is a straight line in its assets, so it is allowed.
 function holderPutIssues(note: Product): ProductIssue[] {
   const issues: ProductIssue[] = []
@@ -1229,7 +1261,7 @@ function holderPutIssues(note: Product): ProductIssue[] {
     && upside.barrier === undefined && upside.cap === undefined && (upside.measuredFrom ?? 'initial-level') === 'initial-level'
     && payoff.principalProtection === undefined && payoff.digitalReturn === undefined && payoff.barrierAbsoluteReturn === undefined && payoff.minimumReturn === undefined
   if (!tracker) issues.push({ field: 'mechanisms', message: 'A holder put needs a tracker: upside and downside participation at 100% each and no other payoff feature, so that its payment, the maturity formula read early, is what the product is worth under its terms.' })
-  if (underlier.kind === 'basket' && underlier.determination.basketReturn.kind !== 'weighted') issues.push({ field: 'mechanisms', message: 'A holder put cannot be combined with a worst-of or best-of basket, whose return bends.' })
+  if (underlier.kind === 'basket' && underlier.determination.basketReturn.kind !== 'weighted') issues.push({ field: 'mechanisms', message: 'A holder put cannot be combined with a worst-of, best-of or rank-weighted basket, whose return bends.' })
   if (underlier.kind !== 'rate' && underlier.determination.final.kind === 'averaging') issues.push({ field: 'mechanisms', message: 'A holder put cannot be combined with an averaged final level, which reads dates after the put.' })
   if (note.settlement === 'delivery') issues.push({ field: 'mechanisms', message: 'A holder put pays in cash: delivery is defined at the final date.' })
   return issues
@@ -1446,6 +1478,16 @@ export const couponPerReview = (note: Product, referenceRate?: number, accrualSh
 // Scenario limits of this reference on a reference rate: −5% to 20% a year.
 export const referenceRateLimits = { min: -0.05, max: 0.2 }
 
+// A rank-weighted basket is read once, on the final date, as every public note read does. An autocall or a contingent coupon would rank
+// the assets again on each review (docs/rank-weighted.md).
+function rankWeightedIssues(note: Product): ProductIssue[] {
+  if (note.underlier.kind !== 'basket' || note.underlier.determination.basketReturn.kind !== 'rank-weighted') return []
+  const issues: ProductIssue[] = []
+  if (autocallOf(note.redemption) !== undefined) issues.push({ field: 'basketReturn', message: 'A rank-weighted basket is read on the final date only: it cannot be combined with an autocall.' })
+  if (note.coupon?.barrier !== undefined) issues.push({ field: 'coupon', message: 'A rank-weighted basket is read on the final date only: it cannot be combined with a contingent coupon.' })
+  return issues
+}
+
 export function productIssues(note: Product): ProductIssue[] {
   const issues: ProductIssue[] = underlierIssues(note.underlier)
   if (!Number.isFinite(note.principalAmount) || note.principalAmount <= 0) issues.push({ field: 'principalAmount', message: 'Principal must be greater than zero.' })
@@ -1459,7 +1501,7 @@ export function productIssues(note: Product): ProductIssue[] {
   // No public note combining the two was verified, so they are not combined.
   if (barrier !== undefined && buffer !== undefined) issues.push({ field: 'barrier', message: 'A downside barrier and a buffer cannot both apply to downside participation.' })
   if (barrier?.observation === 'daily-close') {
-    if (!lowestCloseAllowedOn(note.underlier)) issues.push({ field: 'barrier', message: 'A downside barrier cannot be observed daily with lookback or a best-of basket.' })
+    if (!lowestCloseAllowedOn(note.underlier)) issues.push({ field: 'barrier', message: 'A downside barrier cannot be observed daily with lookback, or with a best-of or rank-weighted basket.' })
     if (downsideOf(note)?.absoluteReturn !== undefined) issues.push({ field: 'barrier', message: 'Absolute return reads a downside barrier on the final date only.' })
   }
   const absoluteReturn = downsideOf(note)?.absoluteReturn
@@ -1521,7 +1563,7 @@ export function productIssues(note: Product): ProductIssue[] {
     if (bothWays !== undefined) issues.push({ field: 'digitalReturn', message: 'A digital return cannot be combined with absolute return in both directions.' })
     if (note.payoff.minimumReturn !== undefined) issues.push({ field: 'digitalReturn', message: 'A digital return cannot be combined with a minimum return.' })
     if (digitalBarrier.observation === 'daily-close') {
-      if (!lowestCloseAllowedOn(note.underlier)) issues.push({ field: 'digitalReturn', message: 'A digital barrier cannot be observed daily with lookback or a best-of basket.' })
+      if (!lowestCloseAllowedOn(note.underlier)) issues.push({ field: 'digitalReturn', message: 'A digital barrier cannot be observed daily with lookback, or with a best-of or rank-weighted basket.' })
       // Measured from the digital return, a rise past 100% plus it pays the digital return without testing the barrier, which a final-date
       // barrier at most 100% always meets there. A daily barrier can be breached before such a rise, and no source says what is paid then.
       if (upsideOf(note)?.measuredFrom === 'digital-return') issues.push({ field: 'participations', message: 'Upside participation measured from the digital return needs a digital barrier observed on the final date.' })
@@ -1530,7 +1572,7 @@ export function productIssues(note: Product): ProductIssue[] {
   if (note.payoff.tieredRange !== undefined) issues.push(...tieredRangeIssues(note, note.payoff.tieredRange))
   // A rate is read as a level, not as a return from an initial level, and only a tiered range return reads a level (docs/wedding-cake.md).
   else if (note.underlier.kind === 'rate') issues.push({ field: 'tieredRange', message: 'A rate underlier needs a tiered range return: the rate is read as a level, and every other payoff feature reads a return from an initial level.' })
-  issues.push(...redemptionIssues(note), ...couponIssues(note), ...settlementIssues(note), ...adjustmentFactorIssues(note), ...cliquetIssues(note), ...fixedPaymentIssues(note))
+  issues.push(...redemptionIssues(note), ...couponIssues(note), ...settlementIssues(note), ...adjustmentFactorIssues(note), ...cliquetIssues(note), ...fixedPaymentIssues(note), ...rankWeightedIssues(note))
   // A deposit is repaid in full, so nothing may take the payment below principal, and principal needs no protection term.
   if (note.wrapper === 'deposit' && downsideOf(note)) issues.push({ field: 'participations', message: 'A deposit repays principal in full, so it cannot have downside participation.' })
   if (note.wrapper === 'deposit' && protection !== undefined) issues.push({ field: 'principalProtection', message: 'A deposit repays principal in full, so it has no principal protection term.' })
@@ -1645,19 +1687,29 @@ export interface BasketBreakdown {
   // The rule that made the basket return from the component returns.
   rule: BasketReturn['kind']
   components: ComponentPerformance[]
-  // The weighted sum of the component returns, or the lowest or highest of them for worst-of or best-of.
+  // The weight of each rank, best first. Undefined unless the basket is rank-weighted.
+  rankWeights?: number[]
+  // The weighted sum of the component returns, by asset or by rank, or the lowest or highest of them for worst-of or best-of.
   basketReturn: number
   // The basket's starting level and its final level, 100 × (1 + basket return), which the payoff reads.
   levels: DeterminedLevels
 }
 
-// The basket return from the component returns, by the basket's rule. Weighted adds up each return times its weight; worst-of
-// and best-of take the lowest and the highest, so two assets with the same return give the same basket return.
-function basketReturnFrom(rule: BasketReturn['kind'], components: ComponentPerformance[]): number {
+// Component returns from highest to lowest, as a rank-weighted basket reads them. Tied returns are equal, so their order changes nothing.
+export const rankedReturns = (components: ComponentPerformance[]): number[] => components.map(({ componentReturn }) => componentReturn).sort((a, b) => b - a)
+
+// The basket return from the component returns, by the basket's rule. Weighted adds up each return times its weight, and rank-weighted
+// each ranked return times the weight of its rank; worst-of and best-of take the lowest and the highest, so two assets with the same
+// return give the same basket return. Weights can add up to slightly more than 1 within the tolerance, so a weighted sum stops at a
+// total loss: otherwise a basket whose every asset ends at zero would have a level below zero.
+function basketReturnFrom(rule: BasketReturn, components: ComponentPerformance[]): number {
   const returns = components.map(({ componentReturn }) => componentReturn)
-  if (rule === 'worst-of') return Math.min(...returns)
-  if (rule === 'best-of') return Math.max(...returns)
-  return components.reduce((sum, { weight, componentReturn }) => sum + weight! * componentReturn, 0)
+  if (rule.kind === 'worst-of') return Math.min(...returns)
+  if (rule.kind === 'best-of') return Math.max(...returns)
+  const sum = rule.kind === 'rank-weighted'
+    ? rankedReturns(components).reduce((total, componentReturn, rank) => total + rule.weights[rank] * componentReturn, 0)
+    : components.reduce((total, { weight, componentReturn }) => total + weight! * componentReturn, 0)
+  return Math.max(-1, sum)
 }
 
 // Measures each component from its own initial level to its final level, then makes the basket return by the basket's rule.
@@ -1674,8 +1726,8 @@ export function basketBreakdown(underlier: BasketUnderlier, observedLevels: numb
     const finalLevel = finalLevelFrom(final, observedLevels[index])
     return { asset: asset.name, weight, initialLevel, observedLevels: observedLevels[index], finalLevel, componentReturn: finalLevel / initialLevel - 1 }
   })
-  const basketReturn = basketReturnFrom(rule.kind, components)
-  return { rule: rule.kind, components, basketReturn, levels: { initial: basketStartingLevel, final: basketLevelAt(basketReturn) } }
+  const basketReturn = basketReturnFrom(rule, components)
+  return { rule: rule.kind, components, ...(rule.kind === 'rank-weighted' && { rankWeights: rule.weights }), basketReturn, levels: { initial: basketStartingLevel, final: basketLevelAt(basketReturn) } }
 }
 
 // The basket's level on one date, from the level of each asset on it, in the order of the components. The same rule as
@@ -1690,7 +1742,7 @@ export function basketLevelFrom(underlier: BasketUnderlier, levels: number[]): n
     const initialLevel = initial.levels.find((term) => term.asset === asset.name)!.level
     return { asset: asset.name, weight, initialLevel, observedLevels: [levels[index]], finalLevel: levels[index], componentReturn: levels[index] / initialLevel - 1 }
   })
-  return basketLevelAt(basketReturnFrom(rule.kind, components))
+  return basketLevelAt(basketReturnFrom(rule, components))
 }
 
 // How the two barriers of barrier absolute return stand: each as an underlier level and whether it is reached, and whether either is,

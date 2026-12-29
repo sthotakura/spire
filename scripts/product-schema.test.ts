@@ -75,6 +75,19 @@ const basket = (levels: number[], names = ['Index A', 'Index B'], weights?: numb
     determination: { initial: { kind: 'given', levels: names.map((asset, i) => ({ asset, level: levels[i] })) }, final: { kind: 'final-date' }, basketReturn: { kind: 'weighted' } },
   },
 })
+const ranked = (weights: number[], names = ['Index A', 'Index B']): Product => ({
+  ...base,
+  underlier: {
+    kind: 'basket',
+    components: names.map((name) => ({ asset: { kind: 'equity-index' as const, name } })),
+    determination: { initial: { kind: 'given', levels: names.map((asset) => ({ asset, level: 100 })) }, final: { kind: 'final-date' }, basketReturn: { kind: 'rank-weighted', weights } },
+  },
+})
+const averagedRanked = (): Product => {
+  const product = clone(ranked([0.7, 0.3])) as Json
+  product.underlier.determination.final = { kind: 'averaging', observationCount: 2 }
+  return product as Product
+}
 
 describe('product schema', () => {
   it('is up to date: run npm run schema after adding or changing a field of the structure', () => {
@@ -140,6 +153,11 @@ describe('product schema', () => {
       ]),
       ['initial level 0', determined({ initial: { kind: 'given', level: 0 }, final: { kind: 'final-date' } }), false],
       ['a basket of one asset', basket([100], ['Index A']), false], ['a basket with an initial level of 0', basket([100, 0]), false],
+      // Each list adds up to 1, so only the limit on a weight decides.
+      ['rank weights of 1 and 0', ranked([1, 0]), true], ['rank weights of 1.01 and -0.01', ranked([1.01, -0.01]), false],
+      ['a rank weight of -0.01', ranked([0.51, 0.5, -0.01], ['Index A', 'Index B', 'Index C']), false],
+      // Within the tolerance on the total, so only the maximum refuses it.
+      ['a rank weight just above 1', ranked([1 + 5e-10, 0]), false], ['one rank weight', ranked([1]), false],
       ['a blank asset name', { ...base, underlier: { ...(base.underlier as object), components: [{ asset: { kind: 'equity', name: ' ' } }] } } as Product, false],
       ['an asset name', { ...base, underlier: { ...(base.underlier as object), components: [{ asset: { kind: 'equity', name: 'Synthetic Co' } }] } } as Product, true],
       ['barrier absolute return rate 0', bothWays({ rate: 0 }), false],
@@ -205,6 +223,11 @@ describe('product schema', () => {
       ['a digital return and an upside barrier together', withPayoff({ participations: [{ direction: 'upside', rate: 1, barrier: { level: 1.3, observation: 'final' } }], digitalReturn: { amount: 0.26, barrier: { level: 0.7, observation: 'final' } } })],
       ['a digital return and barrier absolute return together', bothWays({}, { digitalReturn: { amount: 0.26, barrier: { level: 0.7, observation: 'final' } } })],
       ['basket weights that do not add up to 1', basket([100, 100], ['Index A', 'Index B'], [5, 5])],
+      ['rank weights that do not add up to 1', ranked([0.7, 0.2])],
+      ['fewer rank weights than assets', ranked([0.7, 0.3], ['Index A', 'Index B', 'Index C'])],
+      ['a rank-weighted basket with averaging', averagedRanked()],
+      ['a rank-weighted basket with an autocall', { ...callable({}), underlier: ranked([0.7, 0.3]).underlier }],
+      ['a rank-weighted basket with a contingent coupon', { ...withCoupon({}), underlier: ranked([0.7, 0.3]).underlier }],
       ['a quarterly call schedule over a term of 10 months', { ...callable({ schedule: { frequency: 'quarterly' } }), term: { months: 10 } }],
       ['an annual coupon schedule over a term of 18 months', { ...withCoupon({}), term: { months: 18 }, coupon: { schedule: { frequency: 'annual' }, rate: 0.1, barrier: 0.7 } } as Product],
       ['a floating rate with its cap below its floor', withFloating({ floor: 0.03, cap: 0.02 })],

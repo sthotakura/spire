@@ -28,15 +28,30 @@ const amount = (value: number) => Number.isFinite(value) ? value.toLocaleString(
 // Names the assets in a list: "A", "A and B", "A, B and C".
 const listed = (items: SummarySegment[][]): SummarySegment[] => items.flatMap((item, index) => [...(index === 0 ? [] : [{ text: index === items.length - 1 ? ' and ' : ', ' }]), ...item])
 
+// The name of each rank in a basket, from the best performing asset to the worst: "best", "2nd best", "worst".
+export const rankNames = (count: number): string[] => Array.from({ length: count }, (_, index) => {
+  const rank = index + 1
+  if (rank === 1) return 'best'
+  if (rank === count) return 'worst'
+  const teen = rank % 100 >= 11 && rank % 100 <= 13
+  return `${rank}${teen ? 'th' : ['th', 'st', 'nd', 'rd'][rank % 10] ?? 'th'} best`
+})
+
 // A single asset is named. A weighted basket names its assets, with their weights unless the weights are equal. A worst-of or
-// best-of basket names the assets and which one sets the return; nothing is weighted.
+// best-of basket names the assets and which one sets the return; nothing is weighted. A rank-weighted basket names the weight of each rank
+// after its assets, because no weight belongs to an asset.
 function underlierPhrase(note: Product): SummarySegment[] {
   const { underlier } = note
   if (underlier.kind === 'rate') return [{ text: underlier.name.trim() || 'the rate', concept: 'underlier' }]
   if (underlier.kind === 'single') return [{ text: underlier.components[0].asset.name.trim() || 'the underlier', concept: 'asset' }]
   const { components } = underlier
-  const rule = underlier.determination.basketReturn.kind
+  const { basketReturn } = underlier.determination
+  const rule = basketReturn.kind
   const plain = components.map(({ asset }): SummarySegment[] => [{ text: asset.name.trim() || 'an unnamed asset', concept: 'asset' }])
+  if (basketReturn.kind === 'rank-weighted') {
+    const ranks = rankNames(basketReturn.weights.length)
+    return [{ text: 'a ' }, { text: 'rank-weighted basket', concept: 'basket-return' }, { text: ' of ' }, ...listed(plain), { text: ' ' }, { text: `(${basketReturn.weights.map((weight, rank) => `${weightPercent(weight)} ${ranks[rank]}`).join(', ')})`, concept: 'basket-return' }]
+  }
   if (rule !== 'weighted') return [{ text: 'the ' }, { text: rule === 'worst-of' ? 'worst performing' : 'best performing', concept: 'basket-return' }, { text: ' of ' }, ...listed(plain)]
   const equal = components.every(({ weight }) => weight === components[0].weight)
   // Each weight belongs to its asset, so it is part of the asset's phrase.

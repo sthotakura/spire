@@ -24,6 +24,7 @@ const rulesInValidator = [
   'A digital return is for notes only, is less than any cap, and cannot be combined with an upside barrier, barrier absolute return or a minimum return.',
   'A basket needs unique asset names and one initial level for each asset and no other.',
   'A weighted basket needs a weight on each asset, adding up to 1. A worst-of or best-of basket has no weights.',
+  'A rank-weighted basket needs one rank weight for each asset, adding up to 1, and no weight on an asset. It is read on the final date only: it cannot be combined with an averaged final level, an autocall or a contingent coupon.',
   'Each early redemption mechanism appears at most once.',
   'The term must hold a whole number of periods of each schedule: at least two for an autocall, an issuer call, a holder put or amortization, and at least one for a coupon.',
   'Stated months, for an autocall only, rise, appear once each and come before the end of the term, and an autocall on stated months has no first review month.',
@@ -39,7 +40,7 @@ const rulesInValidator = [
   'A rate underlier needs a tiered range return, the only payoff that reads a level and not a return from an initial level. It cannot take an autocall or a contingent coupon, which read a share of an initial level.',
   'A cliquet has from 2 to 24 periods. It needs a note or a certificate, a fixed initial level, bullet redemption with no adjustment factor other than 1, and cash settlement. Beside it the payoff can have participation, a buffer, principal protection and a fixed payment, and the only coupon is a non-contingent one at a fixed rate.',
   'A fixed payment needs upside or downside participation, a note or a certificate, bullet redemption with no adjustment factor other than 1, and cash settlement, with no coupon. Beside it the payoff can have a buffer and no other feature. A rate underlier cannot have one.',
-  'A holder put needs a tracker: upside and downside participation at 100% each and no other payoff feature. It cannot be combined with a worst-of or best-of basket, an averaged final level or delivery.',
+  'A holder put needs a tracker: upside and downside participation at 100% each and no other payoff feature. It cannot be combined with a worst-of, best-of or rank-weighted basket, an averaged final level or delivery.',
 ]
 
 // Names for the variants a union spells out inline, keyed by the value of the key that tells them apart. A variant that is a named
@@ -52,6 +53,7 @@ const variantTitles: Record<string, string> = {
   weighted: 'Weighted basket return',
   'worst-of': 'Worst-of basket return',
   'best-of': 'Best-of basket return',
+  'rank-weighted': 'Rank-weighted basket return',
   bullet: 'Bullet redemption',
 }
 const variantOf = (member: Json): string | undefined => member.properties?.kind?.const ?? member.properties?.direction?.const ?? member.const

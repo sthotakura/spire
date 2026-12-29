@@ -44,7 +44,7 @@ A rate, added on 7 December 2026 for the wedding cake ([wedding-cake.md](wedding
 }
 ```
 
-A basket adds components and a rule that combines them. The weighted basket is proposed in [basket.md](basket.md), where each initial level and each weight refers to its component. Worst-of and best-of are two more rules, and have no weights ([worst-of.md](worst-of.md)).
+A basket adds components and a rule that combines them. The weighted basket is proposed in [basket.md](basket.md), where each initial level and each weight refers to its component. Worst-of and best-of are two more rules, and have no weights ([worst-of.md](worst-of.md)). Rank-weighted is a fourth, whose weights belong to ranks and sit on the rule ([rank-weighted.md](rank-weighted.md)).
 
 The outline nests the same parts. A JSON list is shown as repeated rows without a heading row of its own, as the payoff features already are:
 

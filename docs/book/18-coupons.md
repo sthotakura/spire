@@ -236,7 +236,7 @@ The figure also has limits:
 
 ## Underliers and other features
 
-- **A basket** is read as its basket level, as the call is. For a worst-of basket, a contingent coupon is paid only if every asset is at or above the barrier, which is the worst asset at or above it. The note in [Reviews and early redemption](17-reviews-and-early-redemption.md) on two funds pays its coupon this way. A fixed coupon reads no level, on a basket or otherwise.
+- **A basket** is read as its basket level, as the call is. For a worst-of basket, a contingent coupon is paid only if every asset is at or above the barrier, which is the worst asset at or above it. The note in [Reviews and early redemption](17-reviews-and-early-redemption.md) on two funds pays its coupon this way. A rank-weighted basket is read on the final date only, so it takes no contingent coupon. A fixed coupon reads no level, on a basket or otherwise.
 - **Averaging** is allowed. The last review reads the averaged final level, as the maturity payment does.
 - **A trigger that steps down** below the coupon barrier can call the product on a review that misses its coupon. The reference then pays principal and any call amount, with no coupon on that review, and remembered coupons are lost. No public note read states this case.
 - **A bullet note** with a contingent coupon reads a level on each coupon review and nothing else, and pays the last coupon with its maturity payment. With a fixed coupon it reads no level before the final date.

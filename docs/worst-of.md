@@ -11,7 +11,7 @@ This increment adds two more rules for a basket's return, beside the weighted su
   - The note linked to the worst performing of two indices in [absolute-return.md](absolute-return.md) and chapter 13 of the book ([Morgan Stanley, Dual Directional Trigger PLUS, No. 18,961](https://www.morganstanley.com/structuredinvestments/docs/prospectus/prelim/ProspectusRed61781LUU2.pdf)).
 - **Each asset is measured from its own initial level.** The assets have different units, so their returns, not their levels, are compared. Nothing is weighted: the asset that sets the return is the only one the payment reads.
 - **The holder bears the worst case.** A fall in any one asset reduces the return even when the others rise. A worst-of note does not give the diversification a weighted basket does.
-- A **best-of** basket is the mirror: it reads the return of the asset that performs best. **No public note linked to the single best performing asset was verified.** The rule is unambiguous, so it is modelled, and every statement about it in this repository is a consequence of the rule, not a description of a public product. A different public product is not this one: a note that ranks assets by performance and weights the best 60%, the second 30% and the worst 10% is a weighted basket with weights decided by rank, and is not modelled.
+- A **best-of** basket is the mirror: it reads the return of the asset that performs best. **No public note linked to the single best performing asset was verified.** The rule is unambiguous, so it is modelled, and every statement about it in this repository is a consequence of the rule, not a description of a public product. A different public product is not this one: a note that ranks assets by performance and weights the best 60%, the second 30% and the worst 10% is a weighted basket with weights decided by rank, which is a rule of its own ([rank-weighted.md](rank-weighted.md)).
 
 ## What changes
 
@@ -105,4 +105,4 @@ Worst-of reads the worse of the averaged returns, +10%. Averaging the worst asse
 2. **A barrier observed daily on a basket.** It reads each asset's lowest close. Needs a path of levels per asset (see [observation-dates.md](observation-dates.md) and [daily-observation.md](daily-observation.md)).
 3. **Best-of in public notes.** A verified public note that pays on the best performing asset would settle whether the rule matters as a product or only as the mirror of worst-of.
 4. **Averaging order for a worst-of basket.** A public note that averages a worst-of basket would confirm or change the order above.
-5. **Rank-weighted baskets.** Weights decided by rank are neither of these rules.
+5. **Rank-weighted baskets.** Weights decided by rank are neither of these rules. They are now a rule of their own ([rank-weighted.md](rank-weighted.md)).
