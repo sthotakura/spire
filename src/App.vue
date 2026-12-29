@@ -1817,7 +1817,7 @@ watch(selected, endPath)
 
 // A sample product is opened from the menu or from its address, ?example=slug. Opening one sets every term from it and returns every
 // scenario input and term it leaves out to where a first visit starts, so the menu and the address open it the same way.
-function loadProduct(product: Product) {
+function loadProduct(product: Product, finalLevels?: number[]) {
   // A percent from a fraction, without floating-point noise: 1.39 × 100 is 138.99999999999997.
   const percent = (fraction: number) => Math.round(fraction * 1e8) / 1e6
   // Weights keep two more places, all that fractionFrom keeps, so that twelve weights of 1/12 still add up to 100%.
@@ -1960,11 +1960,11 @@ function loadProduct(product: Product) {
   tierRows.value = loadedTiers && loaded.kind !== 'rate' ? loadedTiers : startingTiers.map((row) => ({ ...row }))
   rateTierRows.value = loadedTiers && loaded.kind === 'rate' ? loadedTiers : startingRateTiers.map((row) => ({ ...row }))
   finalRatePercent.value = startingFinalRatePercent
-  // The scenario starts where a first visit does: the starting final level, a basket's assets each up by the same share, and no
-  // review levels, closes, issuer choice or holder choice set by hand.
+  // The scenario starts where a first visit does: the starting final level, a basket's assets each up by the same share unless the
+  // sample states their final levels, and no review levels, closes, issuer choice or holder choice set by hand.
   observedLevels.value = [startingFinalLevel]
   lookbackLevels.value = initialKind.value === 'lookback' ? firstLookbackMoves.map((move) => Math.round(initialLevel.value * (1 + move))) : []
-  basketLevels.value = basketAssets.value.map(({ initialLevel: level }) => [Math.round(level * startingFinalLevel / startingInitialLevel * 100) / 100])
+  basketLevels.value = basketAssets.value.map(({ initialLevel: level }, i) => [finalLevels?.[i] ?? Math.round(level * startingFinalLevel / startingInitialLevel * 100) / 100])
   reviewLevelInputs.value = {}
   reviewAssetInputs.value = {}
   referenceRateInputs.value = {}
@@ -1989,7 +1989,7 @@ const atStart = computed(() => builderState() === freshState)
 const openSample = computed(() => sampleBySlug(route.query.example))
 // The address opens the sample it names. An address naming no sample is dropped, and the builder keeps what it shows.
 watch(() => route.query.example, (slug) => {
-  if (openSample.value) loadProduct(openSample.value.product)
+  if (openSample.value) loadProduct(openSample.value.product, openSample.value.finalLevels)
   else if (slug !== undefined) router.replace({ query: { ...route.query, example: undefined } })
 }, { immediate: true })
 // Once the terms differ from the sample, the address no longer names it, so it never claims a product the builder does not show.

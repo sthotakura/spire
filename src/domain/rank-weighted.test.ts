@@ -65,8 +65,9 @@ describe('the rank-weighted note of December 2026, from the final levels of its 
   })
 
   it('is the sample the builder opens', () => {
-    const { product } = sampleBySlug('rank-weighted-basket-return-note')!
-    expect(pays(product, [105, 110, 115])).toBeCloseTo(1143, 6)
+    const { product, finalLevels } = sampleBySlug('rank-weighted-basket-return-note')!
+    expect(finalLevels).toEqual([105, 110, 115])
+    expect(pays(product, finalLevels!)).toBeCloseTo(1143, 6)
     expect(pays(product, [70, 60, 50])).toBeCloseTo(686, 6)
     expect(pays(product, [101, 10, 20])).toBeCloseTo(896.6, 6)
   })

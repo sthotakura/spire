@@ -153,7 +153,7 @@ The second row swaps A's and B's returns and pays the same. A weighted basket wi
 - `docs/book-outline.md`, [basket.md](basket.md), [worst-of.md](worst-of.md), [underlier-model.md](underlier-model.md), [holder-put.md](holder-put.md), [settlement.md](settlement.md), [digital-return.md](digital-return.md), [wedding-cake.md](wedding-cake.md), [sample-products.md](sample-products.md), `README.md` and `PLAN.md`.
 - Chapter 5 gives the issuers' names for the rule. The marketing names and their document do not change (decision 4).
 
-**Sample.** "Rank-weighted basket return note", from the December 2026 JPMorgan note: 60 months, one synthetic strategy index and two synthetic equity indices, each from 100, 86% / 14% / 0%, one for one up and down. Its note says that the issuer's right to accelerate after a change in law is not modelled, as for the [2011 return note](fixed-payment.md).
+**Sample.** "Rank-weighted basket return note", from the December 2026 JPMorgan note: 60 months, one synthetic strategy index and two synthetic equity indices, each from 100, 86% / 14% / 0%, one for one up and down. It opens on the filing's first example, final levels of 105, 110 and 115, because three equal returns would hide the ranking. Its note says that the issuer's right to accelerate after a change in law is not modelled, as for the [2011 return note](fixed-payment.md).
 
 No existing product, sample or JSON changes.
 

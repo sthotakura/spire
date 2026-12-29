@@ -4,7 +4,8 @@ import type { Product, SingleUnderlier, Underlier } from '../domain/note'
 // recorded in docs/sample-products.md, with synthetic names and levels, and uses only concepts the reference already explains.
 // The public product a sample is modelled on, and how the sample differs from it beyond its synthetic underliers.
 export interface SampleSource { title: string; url: string; note?: string }
-export interface SampleProduct { slug: string; name: string; source: SampleSource; product: Product }
+// The final level of each basket asset the scenario opens with, where every asset up 10% would hide what the product does.
+export interface SampleProduct { slug: string; name: string; source: SampleSource; product: Product; finalLevels?: number[] }
 export interface SampleGroup { label: string; samples: SampleProduct[] }
 
 const index = (name: string) => ({ kind: 'equity-index' as const, name })
@@ -90,6 +91,8 @@ export const sampleGroups: SampleGroup[] = [
             determination: { initial: { kind: 'given', levels: ['Strategy Index A', 'Index B', 'Index C'].map((asset) => ({ asset, level: 100 })) }, final: { kind: 'final-date' }, basketReturn: { kind: 'rank-weighted', weights: [0.86, 0.14, 0] } },
           },
         }),
+        // The filing's first example: +5%, +10% and +15% take weights of 0%, 14% and 86%, a basket return of +14.3%.
+        finalLevels: [105, 110, 115],
       },
       {
         slug: 'capped-principal-protected-note',

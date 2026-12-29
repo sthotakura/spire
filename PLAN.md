@@ -819,7 +819,7 @@ Agreed and built on 29 December 2026. A JPMorgan return note of December 2026 we
 - **Numerical stability.** Weights are accepted within 0.000000001 of 100%, so a total slightly above it put a basket whose every asset fell to zero just below zero, and the payment threw. The weighted basket had this flaw too. Both now stop at a return of −100%.
 - **Names.** Tracker and Delta One are shown on a one for one note as on any basket. A change to the names is left to a separate review.
 - **Verification.** The 26 payments set by an independent reading of the filing before the design are tests, from the final levels of the three indices to the payment. So are the three examples in each of the Barclays and Morgan Stanley filings.
-- **Sample.** Rank-weighted basket return note.
+- **Sample.** Rank-weighted basket return note. It opens with its indices at +5%, +10% and +15%, the filing's first example, rather than all at +10%.
 - **Book.** Chapter 5 gains a section; chapters 6, 12, 14, 16, 17, 18 and 23 state its limits.
 
 ## Later direction: a composable form
