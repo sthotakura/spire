@@ -147,8 +147,11 @@ function redemptionPhrase(note: Product, underlier: SummarySegment[]): SummarySe
   return [...called, ...issuer, ...putting, ...otherwise]
 }
 
+// The length of an initial fixed period, after "the first": "month" or "12 months".
+export const firstMonthsPhrase = (months: number) => (months === 1 ? 'month' : `${months} months`)
+
 // A fixed rate is stated a year and a review. A floating rate states its reference, its spread and its bounds: its level on each review
-// is the scenario's, not a term.
+// is the scenario's, not a term. An initial fixed period comes before it.
 const couponPhrase = (coupon: Coupon, months: number | undefined) => {
   const floating = floatingRateOf(coupon)
   if (floating === undefined) {
@@ -157,7 +160,9 @@ const couponPhrase = (coupon: Coupon, months: number | undefined) => {
   }
   const spread = floating.spread < 0 ? ` minus ${weightPercent(-floating.spread)}` : floating.spread > 0 ? ` plus ${weightPercent(floating.spread)}` : ''
   const bounds = `at least ${weightPercent(floating.floor)}${floating.cap === undefined ? '' : ` and at most ${weightPercent(floating.cap)}`}`
-  return `a floating coupon at ${floating.reference.trim() || 'the reference rate'}${spread} a year, ${bounds},`
+  const { initialFixedPeriod: initial } = coupon
+  const fixedFirst = initial === undefined ? '' : `a fixed coupon of ${weightPercent(initial.rate)} a year for the first ${firstMonthsPhrase(initial.months)}, then `
+  return `${fixedFirst}a floating coupon at ${floating.reference.trim() || 'the reference rate'}${spread} a year, ${bounds},`
 }
 
 // A coupon has its own reviews, whatever the redemption, so it is a sentence of its own: its rate a year and on each review, its

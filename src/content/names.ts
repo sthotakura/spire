@@ -1,6 +1,6 @@
 import { amortizationOf, autocallOf, cliquetOf, downsideOf, fixedRateOf, holderPutOf, issuerCallOf, upsideOf, type Product } from '../domain/note'
 import type { ConceptId } from './concepts'
-import { rangePhrase } from './summary'
+import { firstMonthsPhrase, rangePhrase } from './summary'
 
 export interface MarketingName {
   name: string
@@ -56,7 +56,7 @@ function maturityOnlyNote(note: Product, name: string): string {
   }
   if (note.coupon !== undefined) {
     parts.push(note.coupon.accrual !== undefined ? 'The name does not cover the range accrual coupon, paid on every coupon review in proportion to the days in range.'
-      : note.coupon.barrier === undefined ? `The name does not cover the ${fixedRateOf(note.coupon) === undefined ? 'floating coupon, paid on every coupon review at its reference rate' : 'fixed coupon, paid on every coupon review'}.` : 'The name does not cover the contingent coupon, paid on the reviews that meet its barrier.')
+      : note.coupon.barrier === undefined ? `The name does not cover the ${note.coupon.initialFixedPeriod !== undefined ? `coupon, paid on every coupon review at a fixed rate for the first ${firstMonthsPhrase(note.coupon.initialFixedPeriod.months)} and at its reference rate after that` : fixedRateOf(note.coupon) === undefined ? 'floating coupon, paid on every coupon review at its reference rate' : 'fixed coupon, paid on every coupon review'}.` : 'The name does not cover the contingent coupon, paid on the reviews that meet its barrier.')
   }
   if (note.payoff.fixedPayment !== undefined) parts.push('The name does not cover the fixed payment, added at maturity whatever the underlier does.')
   if (note.payoff.digitalReturn !== undefined && name !== 'Digital return note') parts.push('The name does not cover the digital return, a fixed return paid as a minimum at or above its barrier.')

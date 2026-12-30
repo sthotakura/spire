@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { paymentAtEnd, redemptionOutcome } from '../domain/autocall'
-import { cliquetPeriodsOf, amortizationOf, issuerCallOf, basketBreakdown, basketStartingLevel, floatingRateOf, initialObservationCountOf, observationCountOf, paymentBreakdown, reviewDates, scheduleReviews, type DeterminedLevels, type Product } from '../domain/note'
+import { cliquetPeriodsOf, amortizationOf, issuerCallOf, basketBreakdown, basketStartingLevel, floatingRateOf, initialObservationCountOf, observationCountOf, paymentBreakdown, reviewDates, inInitialFixedPeriod, scheduleReviews, type DeterminedLevels, type Product } from '../domain/note'
 import { couponClosingSteps, redemptionSteps } from './autocall'
 import { calculationSteps } from './calculation'
 import { sampleProducts } from './examples'
@@ -20,9 +20,9 @@ function scenario(note: Product, final: number, review: number, issuerCallsOnRev
   const observed: number[] = end.kind === 'cliquet' ? Array.from({ length: periods }, (_, i) => initial * (1 + (final / 100 - 1) / periods) ** (i + 1)) : Array(observationCountOf(end)).fill(finalLevel)
   const initialObservations = note.underlier.kind === 'single' ? Array(initialObservationCountOf(note.underlier.determination.initial)).fill(initial) : []
   const basket = note.underlier.kind === 'basket' ? basketBreakdown(note.underlier, note.underlier.components.map(() => observed)) : undefined
-  // A floating coupon reads a reference rate on each of its reviews: 4% a year on each here.
+  // A floating coupon reads a reference rate on each of its reviews after any initial fixed period: 4% a year on each here.
   const floats = note.coupon !== undefined && floatingRateOf(note.coupon) !== undefined
-  const rates = floats ? Array<number>(scheduleReviews(note.term, note.coupon!.schedule)!.length - 1).fill(0.04) : undefined
+  const rates = floats ? Array<number>(scheduleReviews(note.term, note.coupon!.schedule)!.filter(({ month }) => !inInitialFixedPeriod(note.coupon!, month)).length - 1).fill(0.04) : undefined
   // A range accrual reads a share of days in range on each of its reviews: 80% on each here.
   const accrues = note.coupon?.accrual !== undefined
   const shares = accrues ? Array<number>(scheduleReviews(note.term, note.coupon!.schedule)!.length - 1).fill(0.8) : undefined
@@ -162,7 +162,7 @@ describe('the aside at maturity', () => {
   })
 
   it.each(reads.map(({ slug, product }) => [slug, product] as const))('explains %s held to maturity', (_, note) => {
-    const before = note.coupon === undefined ? 0 : scheduleReviews(note.term, note.coupon.schedule)!.length - 1
+    const before = note.coupon === undefined ? 0 : scheduleReviews(note.term, note.coupon.schedule)!.filter(({ month }) => !inInitialFixedPeriod(note.coupon!, month)).length - 1
     const levels: DeterminedLevels = {
       initial: 100, final: 100,
       ...(floats(note) ? { lastReferenceRate: 0.061 } : {}),

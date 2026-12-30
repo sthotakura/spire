@@ -50,7 +50,7 @@ The fixed coupon, always paid, is proposed in [coupon.md](coupon.md).
 
 "Switch" is a working label here, not a verified public product name. Two public cases change features during a note's life, and they differ:
 
-- **On a stated date:** fixed-to-floating rate notes pay a fixed rate for an initial period, then a floating rate ([RBC floating rate notes fact sheet](https://www.rbccm.com/assets/rbccm/docs/expertise/fixed-income/us/rbc-floating-rate-notes-fact-sheet.pdf)). Nothing is observed; the coupon's rate changes by date.
+- **On a stated date:** fixed-to-floating rate notes pay a fixed rate for an initial period, then a floating rate ([RBC floating rate notes fact sheet](https://www.rbccm.com/assets/rbccm/docs/expertise/fixed-income/us/rbc-floating-rate-notes-fact-sheet.pdf)). Nothing is observed; the coupon's rate changes by date. Modelled on a non-contingent coupon ([floating-coupon.md](floating-coupon.md)).
 - **On a trigger:** a barrier event that cancels upside participation and changes the downside rate ([barrier.md](barrier.md)). Like a barrier, it does no arithmetic of its own.
 
 Whether a trigger-based change of coupon type exists in public notes has not been checked. Whether a trigger is one concept that points at several features, or a barrier with several targets, is open.

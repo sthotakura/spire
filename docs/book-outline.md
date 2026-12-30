@@ -45,7 +45,7 @@ their own chapters because each needs an explanation beyond the overview of
 underliers and wrappers. The Wrapper chapter covers the note, the certificate and the
 deposit; a certificate is paid by the same rules as a note, and its worked
 example is a worst-of autocall certificate. The Coupons chapter covers when a coupon is paid and its rate, the fixed,
-contingent, floating and range accrual coupons, and how a return a year reads payments on
+contingent, floating and range accrual coupons, a fixed rate before a floating one, and how a return a year reads payments on
 several dates.
 
 ## Chapter standard

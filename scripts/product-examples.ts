@@ -287,6 +287,14 @@ export const productExamples: ReadonlyArray<readonly [string, Product]> = [
     }),
   ],
   [
+    'an issuer call on any quarterly review from month 24, with a coupon of 4.1% a year for the first 12 months, then floating at a reference rate plus 0.75% a year, at least 0%, and principal at maturity',
+    note({ participations: [], principalProtection: 1 }, {
+      term: { months: 36 },
+      redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { frequency: 'quarterly' }, firstReviewMonth: 24, callAmount: 0 }] },
+      coupon: { schedule: { frequency: 'quarterly' }, initialFixedPeriod: { rate: 0.041, months: 12 }, rate: { reference: 'Synthetic overnight rate', spread: 0.0075, floor: 0 } },
+    }),
+  ],
+  [
     'an autocall at 100% on any semiannual review from month 12, with a contingent coupon at a 65% barrier, floating at a reference rate plus 2.75% a year, at least 0%, and a 65% downside barrier at the end of the term',
     note({ participations: [{ direction: 'downside', barrier: { level: 0.65, observation: 'final' }, rate: 1 }] }, {
       term: { months: 60 },

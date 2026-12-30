@@ -518,6 +518,16 @@ export const sampleGroups: SampleGroup[] = [
           underlier: worstOf('Index A', 'Index B'),
         }),
       },
+      // A fixed first year, then SOFR compounded daily plus a spread. The note reads no underlier, so the synthetic index changes nothing.
+      {
+        slug: 'callable-fixed-to-floating-rate-note',
+        name: 'Callable fixed to floating rate note',
+        source: { title: 'JPMorgan Chase callable fixed to floating rate notes, due 2029', url: 'https://www.sec.gov/Archives/edgar/data/19617/000121390026045560/ea0286836-01_424b2.htm', note: 'The note pays a fixed 4.10% a year for its first year, then SOFR compounded daily over each quarter plus 0.75%, at least 0.00%. The compounded rate for each quarter is a scenario input here. The note repays principal in full at maturity or on a call, whatever rates do, and reads no index: the synthetic index changes no payment.' },
+        product: product(36, { participations: [], principalProtection: 1 }, {
+          redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { frequency: 'quarterly' }, firstReviewMonth: 24, callAmount: 0, callAmountBasis: 'flat' }] },
+          coupon: { schedule: { frequency: 'quarterly' }, initialFixedPeriod: { rate: 0.041, months: 12 }, rate: { reference: 'Synthetic overnight rate', spread: 0.0075, floor: 0 } },
+        }),
+      },
     ],
   },
   {

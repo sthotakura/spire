@@ -1,8 +1,8 @@
 import { annualisedReturnOfPayments, type CouponTest, type RedemptionOutcome, type ReviewTest } from '../domain/autocall'
-import { amortizationOf, annualisedReturn, autocallOf, barrierLevelAt, callAmountAtReview, callReviewCount, couponPerReview, firstReviewMonthOf, floatingRateOf, hasNonCallPeriod, holderPutOf, isExplicitSchedule, issuerCallOf, mechanismReviewCount, callsOf, monthsPerReview, reviewCount, reviewDates, scheduleReviews, triggerAtReview, type Autocall, type CallMechanism, type HolderPut, type IssuerCall, type Product, type ReviewDate } from '../domain/note'
+import { amortizationOf, annualisedReturn, autocallOf, barrierLevelAt, callAmountAtReview, callReviewCount, couponAtRate, firstReviewMonthOf, floatingRateOf, hasNonCallPeriod, holderPutOf, isExplicitSchedule, issuerCallOf, mechanismReviewCount, callsOf, monthsPerReview, reviewCount, reviewDates, scheduleReviews, triggerAtReview, type Autocall, type CallMechanism, type HolderPut, type IssuerCall, type Product, type ReviewDate } from '../domain/note'
 import type { CalculationStep } from './calculation'
 import type { FormulaLine } from './formula'
-import { rangePhrase, statedReviewsPhrase } from './summary'
+import { firstMonthsPhrase, rangePhrase, statedReviewsPhrase } from './summary'
 
 const units = (value: number) => Math.abs(value).toLocaleString('en-US', { maximumFractionDigits: 2 })
 const percent = (fraction: number) => `${(fraction * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`
@@ -131,8 +131,9 @@ export function couponFormula(note: Product): FormulaLine[] {
   if (note.coupon === undefined) return []
   const floating = floatingRateOf(note.coupon)
   if (floating !== undefined) {
+    const { initialFixedPeriod: initial } = note.coupon
     const bounds = `at least ${floating.floor === 0 ? '0%' : 'Floor'}${floating.cap === undefined ? '' : ' and at most Cap'}`
-    const rate: FormulaLine['segments'][number] = { text: `Rate = Reference rate on the review + Spread, ${bounds}`, concept: 'coupon' }
+    const rate: FormulaLine['segments'][number] = { text: `Rate = ${initial === undefined ? '' : `Fixed rate in the first ${firstMonthsPhrase(initial.months)}, then `}Reference rate on the review + Spread, ${bounds}`, concept: 'coupon' }
     const pay: FormulaLine['segments'][number] = { text: 'Principal × Rate × Months between coupon reviews ÷ 12', concept: 'coupon' }
     // Floating takes no memory, so a missed coupon is never paid later.
     const segments: FormulaLine['segments'] = note.coupon.barrier === undefined
@@ -392,7 +393,7 @@ export function floatingRateWorking(note: Product, test: CouponTest): string {
 function couponWorking(note: Product, test: Pick<CouponTest, 'rate' | 'referenceRate' | 'accrualShare'>, count: number): string {
   if (note.coupon === undefined) return ''
   const share = test.accrualShare === undefined ? '' : ` × ${ratePercent(test.accrualShare)}`
-  return `${count > 1 ? `${count} × ` : ''}${units(note.principalAmount)} × ${ratePercent(test.rate)}${share} × ${monthsPerReview[note.coupon.schedule.frequency]}/12 = ${units(count * couponPerReview(note, test.referenceRate, test.accrualShare))}`
+  return `${count > 1 ? `${count} × ` : ''}${units(note.principalAmount)} × ${ratePercent(test.rate)}${share} × ${monthsPerReview[note.coupon.schedule.frequency]}/12 = ${units(count * couponAtRate(note, test.rate, test.accrualShare))}`
 }
 
 // Everything paid over the product's life: the coupons on the reviews before it ended, and the payment on the review it ended on.
@@ -456,12 +457,20 @@ export function explainCoupons(note: Product, outcome: RedemptionOutcome): strin
   const floating = floatingRateOf(coupon)
   // A floating coupon is paid at each paying review's own rate; the floor or the cap held only those that paid.
   let rates = ''
+  const paying = floating === undefined ? [] : outcome.coupons.filter((test) => test.met && test.referenceRate !== undefined)
   if (floating !== undefined) {
-    const paying = outcome.coupons.filter((test) => test.met && test.referenceRate !== undefined)
     const floored = paying.filter((test) => test.rate === floating.floor && test.referenceRate! + floating.spread < floating.floor).length
     const capped = paying.filter((test) => floating.cap !== undefined && test.rate === floating.cap && test.referenceRate! + floating.spread > floating.cap).length
     const bounds = [floored ? `the floor held ${floored === 1 ? 'one' : floored} at ${ratePercent(floating.floor)}` : '', capped ? `the cap held ${capped === 1 ? 'one' : capped} at ${ratePercent(floating.cap!)}` : ''].filter(Boolean).join(' and ')
-    rates = `${met === 1 ? '' : ' each'} at its own reference rate${bounds ? `; ${bounds}` : ''}`
+    rates = `${paying.length === 1 ? '' : ' each'} at its own reference rate${bounds ? `; ${bounds}` : ''}`
+  }
+  // An initial fixed period's coupons are counted apart from the floating ones, which there may be none of when it is called early.
+  if (coupon.initialFixedPeriod !== undefined) {
+    const fixed = tested - paying.length
+    const reviews = (count: number) => `${count} coupon ${count === 1 ? 'review' : 'reviews'}`
+    return paying.length === 0
+      ? `It ended ${outcome.months <= coupon.initialFixedPeriod.months ? 'in its initial fixed period' : 'before its first floating coupon review'}, so it paid a fixed coupon on ${tested === 1 ? 'the one coupon review' : `each of the ${tested} coupon reviews`} it lasted for, whatever the underlier did: ${units(paid)} in coupons.${total}`
+      : `It paid a fixed coupon on its first ${reviews(fixed)}, then a floating coupon on ${reviews(paying.length)}, whatever the underlier did, ${paying.length === 1 ? 'the' : 'each'} floating one${rates.replace(/^ each/, '')}: ${units(paid)} in coupons.${total}`
   }
   if (floating !== undefined && coupon.barrier === undefined) {
     return `It paid its floating coupon on ${tested === 1 ? 'the one coupon review' : `each of the ${tested} coupon reviews`} it lasted for, whatever the underlier did,${rates}: ${units(paid)} in coupons.${total}`

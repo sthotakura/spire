@@ -1,6 +1,6 @@
 # Floating coupon
 
-Proposed on 26 November 2026, revised on 27 November 2026 after a review, agreed on 27 November 2026, and built on 27 November 2026 as below. A floating coupon is a coupon whose rate is reset each period from a reference rate, plus or minus a spread, often within a floor and a cap. It is the Floating rate type in the builder (PLAN.md, sections 51 and 52). This document covers a floating rate on a non-contingent coupon. It does not cover a fixed rate for an initial period, range accrual, or a coupon on the spread between two rates. A floating rate on a contingent coupon was added on 10 December 2026, under [A floating rate on a contingent coupon](#a-floating-rate-on-a-contingent-coupon) (PLAN.md, section 63).
+Proposed on 26 November 2026, revised on 27 November 2026 after a review, agreed on 27 November 2026, and built on 27 November 2026 as below. A floating coupon is a coupon whose rate is reset each period from a reference rate, plus or minus a spread, often within a floor and a cap. It is the Floating rate type in the builder (PLAN.md, sections 51 and 52). This document covers a floating rate on a non-contingent coupon. It does not cover range accrual, or a coupon on the spread between two rates. A floating rate on a contingent coupon was added on 10 December 2026, under [A floating rate on a contingent coupon](#a-floating-rate-on-a-contingent-coupon) (PLAN.md, section 63). A fixed rate for an initial period was added on 30 December 2026, under [A fixed rate for an initial period](#a-fixed-rate-for-an-initial-period) (PLAN.md, section 72).
 
 ## What it means
 
@@ -55,7 +55,7 @@ Each row is 10 × max(0%, reference rate + 2.75%) ÷ 4, rounded half up to four 
 | Note | Maps to | Sample |
 | :--- | :--- | :--- |
 | Citi | 24 months; a worst-of basket of two; an issuer call quarterly from month 3, no call amount; a non-contingent coupon, quarterly, floating at the reference rate + 2.75% with a 0% floor and no cap; downside participation 100% with a 60% barrier on the final date | Yes, as Worst-of callable floating coupon note. Preliminary, as the GS contingent coupon sample is; its table is the test of the coupon rate. Everything but the floating rate is in the model today. |
-| MS 6,751 | 60 months; principal protection 100% and no participation, so principal at maturity; quarterly; 6.00% for 12 months, then the reference rate + 0.25% within 0% and 7% | Not now. It needs a fixed rate for an initial period (open question 1), and its underlier would be required but read by nothing, as the amortizing note's is. |
+| MS 6,751 | 60 months; principal protection 100% and no participation, so principal at maturity; quarterly; 6.00% for 12 months, then the reference rate + 0.25% within 0% and 7% | Not then. It needed a fixed rate for an initial period (open question 1), built later, [below](#a-fixed-rate-for-an-initial-period), where it is a source of tests; and its underlier would be required but read by nothing, as the amortizing note's is. |
 | MS 1,703 | 13 months; principal at maturity; the reference rate + 0.17% with a 0.10% floor | No. Its first period is one month and the others quarters (a broken period, not modelled), and it counts Actual/360. A source for a floor with no cap. |
 
 ## Smallest model
@@ -236,9 +236,170 @@ All five were agreed on 10 December 2026, as recommended.
 4. **When the rate is set stays a scenario convention,** with no product field. Recommended, as for SOFR compounding.
 5. **No Phoenix name in this change.** This note is an issuer's "Phoenix" title without memory, which is evidence that memory is not part of the name ([call-and-coupon-names.md](call-and-coupon-names.md)). Adding the name is a separate change to the naming rules.
 
+## A fixed rate for an initial period
+
+**Proposed on 30 December 2026, revised the same day after a review, agreed the same day with all six decisions as recommended, and built as below (PLAN.md, section 72).** Open question 1 below asked how a fixed rate could come before a floating one. A second public note has it, with an issuer call.
+
+### What it means
+
+A **fixed to floating** coupon pays a stated rate for an initial period, then a floating rate to the end. The switch is by date: it is known when the product is issued, nothing is observed and nobody chooses it. In the fixed period the reference rate does not matter. After it, the coupon is the floating coupon above: the reference rate plus the spread, within the floor and any cap.
+
+The holder knows the first coupons and takes on the movement of rates only after them. The switch changes the coupon and nothing else: principal, the redemption and the coupon's reviews are the same before and after it.
+
+### The sources
+
+Both filings were read directly on 30 December 2026, not through a summarising tool. The earlier reading of the Morgan Stanley note, above, agrees.
+
+- **JPM:** JPMorgan Chase & Co., Callable Fixed to Floating Rate Notes due April 20, 2029. Pricing supplement dated 16 April 2026 ([424B2](https://www.sec.gov/Archives/edgar/data/19617/000121390026045560/ea0286836-01_424b2.htm)). Its compounding formula is an image and was not read. Its product supplement was not read either.
+- **MS 6,751:** as above.
+
+| Finding | JPM | MS 6,751 |
+| :--- | :--- | :--- |
+| **Term and reviews** | Three years, quarterly | Five years, quarterly |
+| **Fixed period:** a whole number of coupon periods from the start | 4.10% a year for periods ending before 20 April 2027: "applicable for only the first year of the term" | 6.00% a year to 14 March 2026, the "fixed interest rate period": four periods |
+| **Then floating** | Compounded SOFR + 0.75% | Compounded SOFR + 0.25% |
+| **The floor and the cap bound only the floating rate** | Floor of 0.00%, stated for "each Interest Period thereafter"; no cap | 0.00% and 7.00%, each "during the floating interest rate period" |
+| **Issuer call** | Quarterly from month 24 to month 33, at principal plus accrued interest | None |
+| **At maturity** | Principal plus that period's interest | The same |
+| **Day count** | 30/360 | 30/360 |
+
+Neither note is contingent, and in both the last coupon floats.
+
+### Why the model could not state it
+
+The coupon had one rate for the whole term. The payments can be reproduced by floating from the start and setting the first year's reference rates to 3.35%, since 3.35% + 0.75% = 4.10%. That is the same money and a different contract: a term of the note would sit in the scenario, where the reader can change it, and the summary and the structure would say the first year floats.
+
+### Smallest model
+
+The coupon gains one optional term beside its rate.
+
+```ts
+coupon: {
+  schedule: { frequency: 'quarterly' },
+  initialFixedPeriod: { rate: 0.041, months: 12 },
+  rate: { reference: 'Synthetic overnight rate', spread: 0.0075, floor: 0 },
+}
+```
+
+- **`rate`** (inside `initialFixedPeriod`): the fixed rate a year, as a fraction, above zero, as a fixed coupon's is.
+- **`months`**: how long the fixed period lasts, from the start of the term. A coupon is paid at the end of its period, so a review in or before this month pays the fixed rate and every later review floats. At 12 months on quarterly reviews, months 3, 6, 9 and 12 are fixed and month 15 is the first to float.
+
+Absent, the coupon is as it is today, so no existing product changes.
+
+**Alternatives considered**
+
+| Alternative | Why not |
+| :--- | :--- |
+| The period as a field of the floating rate | One rule fewer, since a period with no floating rate after it could not be stated. But both notes apply the floor and the cap to the floating period only, so the fixed rate is not a term of the floating rate: inside it, a reader would expect the bounds to hold it. The coupon has two periods, and the floating rate is the second. |
+| A list of rates, each with its period | It states any sequence of rates, such as a step-up. No note read here needs more than one switch, and every reader of the rate would have to handle a list. |
+| Two coupons on one product, one ending where the other starts | It needs coupons that start and stop, and the product has one coupon. |
+| A number of reviews instead of months, as open question 1 suggested | Changing the reviews from quarterly to semiannual would turn four reviews from one year into two without saying so. Months keep the contractual length, and match how a call's first review is stated. |
+
+### Proposed rules
+
+1. **An initial fixed period needs a floating rate.** With a fixed rate after it, it would be a coupon that steps, which is not proposed.
+2. **Its rate is above zero**, and the floor and the cap do not apply to it.
+3. **It is a whole number of coupon periods**, at least one, and shorter than the term, so at least the last review floats.
+4. **It is refused on a contingent coupon.** No note read has one. The rule can be lifted when a source shows it.
+5. **Existing rules already refuse the rest.** Memory, a range accrual, amortization and a cliquet each refuse a floating coupon, so with rule 1 they refuse this one, with no new rule. A range accrual after a fixed year, which a JPMorgan note has ([range-accrual.md](range-accrual.md)), is a step of its own.
+6. **Everything else is allowed as it is for a floating coupon**, including an autocall, delivery and any payoff feature. The period changes only the coupon's rate, so the existing redemption and payoff rules apply, although neither note shows these combinations.
+7. **The scenario gives a reference rate for each floating review, and none for a fixed one.** A rate for a fixed review would be a number the reader sets and nothing reads. Only the set of reviews changes: as in rule 4 above, every floating review needs a rate, including those after a call, which are not read.
+8. **A call may fall in the fixed period.** It pays principal, any call amount and that review's fixed coupon, as a call on a fixed coupon does today. Neither note shows it: JPM's first call is a year after the switch. It follows from the existing call rule and adds none.
+
+### Synthetic worked example
+
+A two-year note, principal 1,000, repaid in full at maturity. Quarterly coupons at 5.00% a year for 12 months, then the reference rate + 1.00% with a 0% floor. The issuer may call on any quarterly review from month 15.
+
+| Review | Month | Reference rate | Coupon rate | Coupon |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 to 4 | 3 to 12 | not read | 5.00% fixed | 12.50 each |
+| 5 | 15 | 3.00% | 4.00% | 10.00 |
+| 6 | 18 | 1.00% | 2.00% | 5.00 |
+| 7 | 21 | −1.50% | 0.00% (floor) | 0 |
+| 8 | 24 | 2.00% | 3.00% | 7.50 |
+
+Not called, it pays 1,007.50 at the end and 72.50 in coupons in all, so 1,072.50 in total. Called in month 18, it pays 1,005.00 then, after 60.00 in earlier coupons: 1,065.00 in total.
+
+### Calculation
+
+- **One place decides the rate.** `couponTests` works out each review's rate. It takes the fixed rate for a review in the fixed period and calls `couponRateOn` for any other.
+- **The amount comes from that rate.** `couponPerReview` works out the rate again from the reference rate, which would be wrong on a fixed review. The multiplication moves into a small function that takes a rate, and `couponTests` and the working in `src/content/autocall.ts` use it. `couponPerReview` keeps its meaning for its other callers, which all read the last review, and that always floats.
+- **Reference rates.** `referenceRatesOf` counts the floating reviews only, and leaves a fixed review without a rate.
+
+### Proposed interface
+
+- **Rate row.** Under a floating rate on a non-contingent coupon, a row Initial fixed period: None, or a rate a year and a number of months. A length that is not a whole number of coupon periods, or not shorter than the term, shows its message on the coupon. The row has a hint of its own, and the hint for the rate says a coupon can be fixed first and float later.
+- **Changing the rate type or loading a product.** Choosing Fixed removes the row, so the structure leaves the period out; the builder keeps its values for a return to Floating. The structure states the period only while the coupon is both floating and non-contingent, so a kept period never reaches a contingent coupon, where its row is not shown. Loading a product sets the period, or clears it when the product has none.
+- **Contingent.** Contingent is unavailable while the period is in effect ("not with an initial fixed period"), and the period while Contingent is chosen.
+- **Review table.** A fixed review shows its rate in place of the reference rate field. "Same rate for every review" sets the floating reviews. The heading asks for a reference rate on each floating coupon review, not on each coupon review.
+- **Calculation.** No new step: fixed reviews already read "Fixed" and group apart from floating ones. The coupon rule states both periods, and so does the payment rule in words (`formulaWords` in `src/App.vue`), which today says every coupon review pays at its reference rate.
+- **Path text.** The sentence on the coupons paid counts the fixed and the floating ones separately; today it says every coupon was paid at its own reference rate. When the product ends in or before the last month of the fixed period, it names the fixed coupons only.
+- **Summary.** "It pays a fixed coupon of 4.1% a year for the first 12 months, then a floating coupon at Synthetic overnight rate plus 0.75% a year, at least 0%, on each quarterly review, whatever the underlier does."
+- **Coupon rate chart.** The line is the floating rate, so it has dots for the floating reviews only, and the caption says the first months are fixed. When a call ends the product before any floating review, the line stays, since it is a term, with no dots and the words "No floating review was reached" in place of the count.
+- **Payoff chart.** The line does not change: it adds the last coupon, which floats. Its text description (`chartDescription` in `src/App.vue`) calls the last coupon of any non-contingent coupon "fixed", which was already wrong for a floating one and for a range accrual; it is corrected with this change.
+
+### Names and category
+
+- **No new name.** "Fixed to Floating Rate Notes" is in both titles, but a floating coupon has no name of its own here. The sample shows two existing names: Callable note, and Principal-protected note, which its 100% protection brings. The reason shown with a name mentions both periods.
+- **Category: no rule changes.** With no payoff feature at all, a note with a floating coupon is placed in Yield Enhancement today, because it has a coupon and no upside. That does not suit a note that repays principal in full. Stating 100% principal protection places it in Capital Protection by the existing rule, and changes no payment, since the note has no downside participation. The sample does so, as the fit of MS 6,751 above does. The three range accrual samples, which also repay principal in full, state no protection and have no category; this sample differs from them. Whether a note with only a coupon and principal belongs in any category is the same question for a fixed coupon, and is left for a review of the names.
+
+### Proposed sample
+
+**Callable fixed to floating rate note**, from the JPM note: 36 months; quarterly; 4.10% for 12 months, then a synthetic overnight rate + 0.75% with a 0% floor and no cap; an issuer call quarterly from month 24 with no call amount; 100% principal protection and no participation, so principal at maturity. The filing calls this "preservation of capital at maturity or upon redemption", subject to the issuer's ability to pay. The synthetic index is required and changes no payment, as in the range accrual samples. The Morgan Stanley note is a source of tests, not a second sample: it adds a cap and has no call.
+
+### Proposed tests
+
+- **The switch.** Months 3 to 12 pay 10.25 on the JPM terms and month 15 floats. Changing any floating rate leaves the fixed coupons as they are.
+- **An independent reading of the JPM note**, made before this design. It is entered in the tests as amounts from the filing's terms, on 1,000:
+
+  | Reference rates, months 15 to 36 | Ending | Final payment | Total received |
+  | :--- | :--- | ---: | ---: |
+  | 3.60%, 3.40%, 3.20%, 3.00%, 2.80%, 2.60%, 2.40%, 2.20% | Not called | 1,007.375 | 1,114.00 |
+  | The same | Called in month 24 | 1,009.375 | 1,081.50 |
+  | The same | Called in month 27 | 1,008.875 | 1,090.375 |
+  | The same | Called in month 30 | 1,008.375 | 1,098.75 |
+  | The same | Called in month 33 | 1,007.875 | 1,106.625 |
+  | −0.76%, −0.75%, −0.74%, −0.01%, 0.00%, 0.01%, −3.00%, 3.00% | Not called | 1,009.375 | 1,056.025 |
+  | −2.00% throughout | Not called | 1,000.00 | 1,041.00 |
+  | −2.00% throughout | Called in month 24 | 1,000.00 | 1,041.00 |
+  | 9.00% throughout | Not called | 1,024.375 | 1,236.00 |
+
+- **The filing's figures.** Its table of 17 rates, and its two examples: 1.00% pays 4.375 and −2.00% pays 0.
+- **The Morgan Stanley terms.** 15.00 a quarter for a year; then a reference rate of 7.00% is held at the cap and pays 17.50.
+- **The synthetic example** above: 1,072.50 not called, and 1,065.00 called in month 18.
+- **Bounds do not reach the fixed rate.** A fixed rate above the cap, and one below the floor, are paid as stated.
+- **Validation.** Refused: a rate that is zero, negative or not finite; months that are 0, 4.5 or not finite; 10 months on quarterly reviews; a period equal to or longer than the term; a fixed rate after it; a contingent coupon; a range accrual. Accepted: one period, and all periods but the last. With no valid coupon schedule or term, the whole-period check is skipped, so one slip is reported once.
+- **Scenario.** One rate too many or too few is refused; so is a rate for each of the 12 reviews. With only the last review floating, the list of earlier rates is empty. Changing a rate after a call changes nothing.
+- **A call before, on and after the switch.** The payments, and the path text for each: fixed coupons only for the first two, both kinds for the third.
+- **The words.** The coupon rule and the summary state both periods.
+- **The category and names** of the sample are Capital Protection, Principal-protected note and Callable note, and no other sample's change.
+- **No change** to the payments of any existing sample, and to floating coupons with no fixed period.
+
+### Schema and book
+
+- **Schema.** `initialFixedPeriod` as a named type with descriptions and limits (`rate` above 0; `months` an integer of at least 1), regenerated; an example in `scripts/product-examples.ts`; the new limits in the boundary table of `scripts/product-schema.test.ts`; rules 1, 3 and 4 in the list only the validator checks. The descriptions of the coupon's `rate` and of the rate types say that it applies after any initial fixed period. The initial rate is a number with its own description, not `FixedRate`, whose description says it is the same on every review.
+- **Book.** Chapter 18 gains a section with the worked example, its sample and its sources, and its not-modelled list keeps only the range accrual case. Chapter 22 gains the JSON and chapter 23 the combination. The outline follows.
+- **Working documents.** PLAN.md gains a section, and its earlier "Not done" entry, [range-accrual.md](range-accrual.md), [feature-map.md](feature-map.md) and [sample-products.md](sample-products.md) are brought up to date.
+
+### Assumptions and limits
+
+- The scenario's reference rate is already compounded, as for every floating coupon here. How JPM compounds SOFR, rounds a rate or replaces the benchmark is in documents not read, and belongs to that scenario input.
+- Dates, 30/360, postponement and call notice are issuance. Over whole quarters 30/360 gives the months ÷ 12 used here.
+
+### Decisions agreed
+
+All six were agreed on 30 December 2026, as recommended.
+
+1. **The period on the coupon, not on the floating rate.** Recommended: the floor and the cap do not apply to it, so it is not a term of the floating rate. The cost is one more rule.
+2. **Its length in months, not reviews.** Recommended.
+3. **Fixed to floating only, on a non-contingent coupon.** Recommended. Fixed to range accrual would be a separate step.
+4. **Reference rates for floating reviews only.** Recommended.
+5. **100% principal protection on the sample, with no change to the category rules.** Recommended. It also shows the name Principal-protected note, and makes the sample differ from the range accrual samples, which state no protection. Without it the sample would read Yield Enhancement.
+6. **The JPM note as the sample, with no new name.** Recommended.
+
 ## Open questions
 
-1. **A fixed rate for an initial period, then a floating one** (MS 6,751). It could be an initial fixed rate for a whole number of coupon reviews on the floating rate.
+1. **A fixed rate for an initial period, then a floating one** (MS 6,751). It could be an initial fixed rate for a whole number of coupon reviews on the floating rate. *Built* on 30 December 2026, above, with its length in months.
 2. **A floating rate on a contingent coupon**, such as a rate coupon paid only when an equity index is at or above a barrier, and what memory would pay for a missed floating coupon. *Source found* on 10 December 2026, without memory, and proposed above. What memory would pay remains open.
 3. **A coupon without a floor.** All three notes have a floor at or above zero, so what a coupon without one pays, and whether a holder could ever owe interest, is not shown. The floor is required until a source shows otherwise.
 4. **A broken first period** (MS 1,703), a first period shorter than the others, needs calendar dates, which the reference does not model. *Day count settled* on 12 December 2026: Actual/360, which MS 1,703 states, is how the issuer calculates the coupon, an issuance concern and not part of the product model, as for range accrual's day counting.

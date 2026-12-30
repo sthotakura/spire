@@ -618,7 +618,7 @@ A coupon whose rate is reset on each review from a reference rate, plus a spread
 - **Interface.** Rate offers Fixed and Floating; Floating shows Reference rate, Spread, Floor and Cap (None or At most). Contingent and Floating each say why the other is unavailable. The review table appears for a floating coupon even where no level is read, with a Reference rate column on each coupon review, starting at 4%, and a Same rate for every review action. The calculation shows each review's rate, raised to the floor or lowered to the cap; the chart and its labels add the last coupon at the last review's rate.
 - **Sample.** Worst-of callable floating coupon note, from the preliminary Citi note. Its coupon table is a test, checked against the filing's text.
 - **Book.** A floating rate section and a worked example in chapter 20; notes in chapters 18 and 21.
-- **Not done:** a floating rate on a contingent coupon, a fixed rate for an initial period then a floating one (Morgan Stanley No. 6,751), a broken first period, and a coupon without a floor. The day count, such as Actual/360, is an issuance concern, not part of the product model (decided 12 December 2026). The chart of the coupon rate against the reference rate is section 53.
+- **Not done:** a floating rate on a contingent coupon (built later, section 63), a fixed rate for an initial period then a floating one (Morgan Stanley No. 6,751; built later, section 72), a broken first period, and a coupon without a floor. The day count, such as Actual/360, is an issuance concern, not part of the product model (decided 12 December 2026). The chart of the coupon rate against the reference rate is section 53.
 
 ## 53. Draw the coupon rate of a floating coupon
 
@@ -821,6 +821,19 @@ Agreed and built on 29 December 2026. A JPMorgan return note of December 2026 we
 - **Verification.** The 26 payments set by an independent reading of the filing before the design are tests, from the final levels of the three indices to the payment. So are the three examples in each of the Barclays and Morgan Stanley filings.
 - **Sample.** Rank-weighted basket return note. It opens with its indices at +5%, +10% and +15%, the filing's first example, rather than all at +10%.
 - **Book.** Chapter 5 gains a section; chapters 6, 12, 14, 16, 17, 18 and 23 state its limits.
+
+## 72. Add a fixed rate before a floating one
+
+Agreed and built on 30 December 2026. A JPMorgan note due 2029 pays 4.10% a year for its first year, then compounded SOFR + 0.75%, at least 0%. A Morgan Stanley note has the same switch. A coupon had one rate for the whole term. The sources, the design and the six decisions are in [docs/floating-coupon.md](docs/floating-coupon.md), under A fixed rate for an initial period.
+
+- **Model.** `initialFixedPeriod` on the coupon: a rate a year and a number of months from the start of the term. A review in or before that month pays the fixed rate, and later reviews float. The floor and the cap do not apply to it.
+- **Where it is allowed.** Before a floating rate, on a non-contingent coupon. It is a whole number of coupon periods and shorter than the term, so the last coupon always floats.
+- **Scenario.** A reference rate for each floating review only.
+- **Correction.** The payoff chart's description called the last coupon of a floating or a range accrual coupon fixed. It now names the kind.
+- **Verification.** Nine payment paths set by an independent reading of the JPMorgan filing before the design are tests, with its table of 17 rates, its two examples and the Morgan Stanley terms.
+- **Sample.** Callable fixed to floating rate note, with 100% principal protection stated.
+- **Book.** Chapter 18 gains a section and a worked example; chapters 22 and 23 follow.
+- **Not done:** a fixed period before a range accrual, or on a contingent coupon; a coupon that steps between fixed rates.
 
 ## Later direction: a composable form
 

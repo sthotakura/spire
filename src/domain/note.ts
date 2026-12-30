@@ -714,13 +714,36 @@ export interface FloatingRate {
 }
 
 /**
- * A coupon rate a year that stays the same on every review, as a fraction of principal.
+ * A coupon rate a year that stays the same on every review it applies to, as a fraction of principal.
  * @exclusiveMinimum 0
  */
 export type FixedRate = number
 
-/** The coupon's rate a year: fixed, the same on every review, or floating, reset on each review from a reference rate. */
+/**
+ * The coupon's rate a year: fixed, the same on every review, or floating, reset on each review from a reference rate. After an initial
+ * fixed period it applies to the later reviews only.
+ */
 export type CouponRate = FixedRate | FloatingRate
+
+// See docs/floating-coupon.md, A fixed rate for an initial period.
+/**
+ * A first part of the term in which a coupon that floats later pays a stated rate, as on a fixed to floating rate note. The change is
+ * by date, set when the product is issued. The floating rate's floor and cap do not apply in it, and it reads no reference rate.
+ */
+export interface InitialFixedPeriod {
+  /**
+   * The coupon rate a year in the period, as a fraction of principal.
+   * @exclusiveMinimum 0
+   */
+  rate: number
+  /**
+   * The length of the period in months, from the start of the term. A coupon is paid at the end of its period, so a review in or before
+   * this month pays the fixed rate and every later review floats. It is a whole number of coupon periods and shorter than the term.
+   * @minimum 1
+   * @asType integer
+   */
+  months: number
+}
 
 // See docs/range-accrual.md.
 /**
@@ -767,7 +790,13 @@ export interface Coupon {
    */
   schedule: Schedule
   /**
-   * The coupon as a rate a year, as a fraction of principal: fixed, or floating from a reference rate. Each review that pays a coupon
+   * A fixed rate for the first part of the term, before the floating rate starts. It needs a floating rate, and this reference allows it
+   * only on a coupon with no barrier. Absent, the coupon's rate applies from the first review.
+   */
+  initialFixedPeriod?: InitialFixedPeriod
+  /**
+   * The coupon as a rate a year, as a fraction of principal: fixed, or floating from a reference rate, and after any initial fixed
+   * period. Each review that pays a coupon
    * pays principal × that review's rate × the months between reviews ÷ 12: 12% a year on monthly reviews is 1% of principal a review.
    * With amortization the principal is what is outstanding before the review, so the coupon falls as principal is repaid.
    */
@@ -1309,6 +1338,7 @@ function couponIssues(note: Product): ProductIssue[] {
     // (docs/floating-coupon.md).
     if (coupon.memory) issues.push({ field: 'coupon', message: 'Memory is available only at a fixed rate in this reference: what a missed floating coupon pays later is not defined.' })
   }
+  if (coupon.initialFixedPeriod !== undefined) issues.push(...initialFixedPeriodIssues(note, coupon, coupon.initialFixedPeriod))
   if (coupon.accrual !== undefined) issues.push(...rangeAccrualIssues(coupon, coupon.accrual))
   if (coupon.barrier === undefined) {
     // A fixed coupon is paid on every review, so none is missed and there is nothing to remember.
@@ -1320,6 +1350,23 @@ function couponIssues(note: Product): ProductIssue[] {
   // Lookback is allowed on the assumption that the lookback period ends before the first coupon review, as for an autocall.
   const observations = [downsideOf(note)?.barrier, upsideOf(note)?.barrier, payoff.barrierAbsoluteReturn?.lowerBarrier, payoff.barrierAbsoluteReturn?.upperBarrier, payoff.digitalReturn?.barrier]
   if (observations.some((barrier) => barrier?.observation === 'daily-close')) issues.push({ field: 'couponSchedule', message: 'A barrier observed on every close cannot be combined with a coupon: the levels on the coupon reviews are closes that the lowest and highest close would have to agree with.' })
+  return issues
+}
+
+// The terms of an initial fixed period. It ends before the last review, so the last coupon always floats, which every reader of the
+// payment at the end of the term relies on. No note read has one on a contingent coupon (docs/floating-coupon.md).
+function initialFixedPeriodIssues(note: Product, coupon: Coupon, { rate, months }: InitialFixedPeriod): ProductIssue[] {
+  const issues: ProductIssue[] = []
+  const issue = (message: string) => issues.push({ field: 'coupon', message })
+  if (!Number.isFinite(rate) || rate <= 0) issue('The rate of an initial fixed period must be greater than zero.')
+  if (!Number.isInteger(months) || months < 1) issue('An initial fixed period must be a whole number of months, at least one.')
+  // Checked only against a valid schedule, so that a term that does not hold whole coupon periods is reported once.
+  else if (coupon.schedule !== undefined && reviewCount({ term: note.term, schedule: coupon.schedule }) !== undefined) {
+    if (months % monthsPerReview[coupon.schedule.frequency] !== 0) issue('An initial fixed period must be a whole number of coupon periods.')
+    else if (months >= note.term.months) issue('An initial fixed period must be shorter than the term, so that the coupon floats after it.')
+  }
+  if (floatingRateOf(coupon) === undefined) issue('An initial fixed period needs a floating rate after it.')
+  if (coupon.barrier !== undefined) issue('An initial fixed period is available only on a non-contingent coupon in this reference.')
   return issues
 }
 
@@ -1469,11 +1516,19 @@ export function accrualShareOn(coupon: Coupon, accrualShare?: number): number {
   return accrualShare
 }
 
-// The coupon a review pays, when it meets the barrier or for a non-contingent coupon always, as an amount: principal × the review's rate
-// × the months between coupon reviews ÷ 12, and for a range accrual × the share of the period's days in range. A floating rate needs the
-// review's reference rate, and a range accrual the review's share.
+// Whether a review of the coupon, by its month, is in the initial fixed period: in or before its last month.
+export const inInitialFixedPeriod = (coupon: Coupon, month: number): boolean =>
+  coupon.initialFixedPeriod !== undefined && month <= coupon.initialFixedPeriod.months
+
+// The coupon a review pays at a rate a year, when it meets the barrier or for a non-contingent coupon always, as an amount: principal ×
+// the rate × the months between coupon reviews ÷ 12, and for a range accrual × the share of the period's days in range.
+export const couponAtRate = (note: Product, rate: number, accrualShare?: number): number =>
+  note.coupon?.schedule === undefined ? 0 : (note.principalAmount * rate * accrualShareOn(note.coupon, accrualShare) * monthsPerReview[note.coupon.schedule.frequency]) / 12
+
+// The coupon of a review after any initial fixed period, such as the last. A floating rate needs the review's reference rate, and a
+// range accrual the review's share.
 export const couponPerReview = (note: Product, referenceRate?: number, accrualShare?: number): number =>
-  note.coupon?.schedule === undefined ? 0 : (note.principalAmount * couponRateOn(note.coupon.rate, referenceRate) * accrualShareOn(note.coupon, accrualShare) * monthsPerReview[note.coupon.schedule.frequency]) / 12
+  note.coupon === undefined ? 0 : couponAtRate(note, couponRateOn(note.coupon.rate, referenceRate), accrualShare)
 
 // Scenario limits of this reference on a reference rate: −5% to 20% a year.
 export const referenceRateLimits = { min: -0.05, max: 0.2 }

@@ -66,6 +66,7 @@ const callable = (terms: Partial<Autocall>): Product => ({ ...base, term: { mont
 const withCoupon = (terms: { rate?: number; barrier?: number }): Product => ({ ...base, term: { months: 12 }, coupon: { schedule: { frequency: 'quarterly' }, rate: 0.1, barrier: 0.7, ...terms } })
 const withAccrual = (terms: Partial<RangeAccrual>, coupon: { barrier?: number } = {}): Product => ({ ...base, term: { months: 12 }, coupon: { schedule: { frequency: 'quarterly' }, rate: 0.08, accrual: { reference: 'Synthetic 10-year rate', upperBound: 0.05, ...terms }, ...coupon } })
 const withFloating = (terms: Partial<FloatingRate>, coupon: { barrier?: number; memory?: boolean } = {}): Product => ({ ...base, term: { months: 12 }, coupon: { schedule: { frequency: 'quarterly' }, rate: { reference: 'Synthetic overnight rate', spread: 0.0275, floor: 0, ...terms }, ...coupon } })
+const withInitialFixed = (terms: { rate?: number; months?: number }, coupon: { barrier?: number } = {}): Product => ({ ...withFloating({}, coupon), coupon: { ...withFloating({}, coupon).coupon!, initialFixedPeriod: { rate: 0.05, months: 6, ...terms } } })
 const determined = (determination: Extract<Product['underlier'], { kind: 'single' }>['determination']) => ({ ...base, underlier: { ...(base.underlier as object), determination } }) as Product
 const basket = (levels: number[], names = ['Index A', 'Index B'], weights?: number[]): Product => ({
   ...base,
@@ -190,6 +191,8 @@ describe('product schema', () => {
       ...[[-0.11, false], [-0.1, true], [0.1, true], [0.11, false]].map(([value, ok]): [string, Product, boolean] => [`floating spread ${value}`, withFloating({ spread: value as number }), ok as boolean]),
       ...[[-0.01, false], [0, true], [0.2, true], [0.21, false]].map(([value, ok]): [string, Product, boolean] => [`floating floor ${value}`, withFloating({ floor: value as number }), ok as boolean]),
       ...[[0, true], [0.2, true], [0.21, false]].map(([value, ok]): [string, Product, boolean] => [`floating cap ${value}`, withFloating({ cap: value as number }), ok as boolean]),
+      ...[[0, false], [0.0001, true]].map(([value, ok]): [string, Product, boolean] => [`initial fixed rate ${value}`, withInitialFixed({ rate: value as number }), ok as boolean]),
+      ...[[0, false], [4.5, false], [3, true]].map(([value, ok]): [string, Product, boolean] => [`initial fixed period of ${value} months`, withInitialFixed({ months: value as number }), ok as boolean]),
       ['a blank reference rate name', withFloating({ reference: ' ' }), false],
       ...[[-0.051, false], [-0.05, true], [0.2, true], [0.201, false]].map(([value, ok]): [string, Product, boolean] => [`range accrual upper bound ${value}`, withAccrual({ upperBound: value as number }), ok as boolean]),
       ...[[0, false], [0.0001, true]].map(([value, ok]): [string, Product, boolean] => [`cliquet periodic cap ${value}`, determined({ initial: { kind: 'given', level: 100 }, final: { kind: 'cliquet', resets: { frequency: 'quarterly' }, periodicCap: value as number } }), ok as boolean]),
@@ -232,6 +235,10 @@ describe('product schema', () => {
       ['an annual coupon schedule over a term of 18 months', { ...withCoupon({}), term: { months: 18 }, coupon: { schedule: { frequency: 'annual' }, rate: 0.1, barrier: 0.7 } } as Product],
       ['a floating rate with its cap below its floor', withFloating({ floor: 0.03, cap: 0.02 })],
       ['memory on a floating rate', withFloating({}, { barrier: 0.7, memory: true })],
+      ['an initial fixed period before a fixed rate', { ...withInitialFixed({}), coupon: { ...withInitialFixed({}).coupon!, rate: 0.05 } } as Product],
+      ['an initial fixed period on a contingent coupon', withInitialFixed({}, { barrier: 0.7 })],
+      ['an initial fixed period of 4 months on a quarterly coupon', withInitialFixed({ months: 4 })],
+      ['an initial fixed period as long as the term', withInitialFixed({ months: 12 })],
       ['a range accrual on a contingent coupon', withAccrual({}, { barrier: 0.7 })],
       ['a range accrual with its lower bound at its upper bound', withAccrual({ lowerBound: 0.05 })],
       ['a range accrual at a floating rate', { ...withAccrual({}), coupon: { ...withAccrual({}).coupon!, rate: { reference: 'Synthetic overnight rate', spread: 0, floor: 0 } } } as Product],

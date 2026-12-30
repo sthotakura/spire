@@ -3,7 +3,8 @@ import { redemptionOutcome } from '../domain/autocall'
 import { type FloatingRate, type Product } from '../domain/note'
 import { startingProduct } from '../domain/starting-note'
 import { couponCell, couponFormula, explainCoupons, redemptionSteps, reviewTableRows } from './autocall'
-import { marketingNames } from './names'
+import { sampleBySlug } from './examples'
+import { marketingNames, productCategory } from './names'
 import { summarize } from './summary'
 
 // The worked example in docs/floating-coupon.md: two years, a quarterly floating coupon at the reference rate + 2.75% with a 0% floor,
@@ -102,5 +103,58 @@ describe('the words for a contingent floating coupon', () => {
     expect(explainCoupons(contingent, outcome)).toMatch(/^7 of the 8 coupon reviews it lasted for were at or above the 70 coupon barrier, paying a floating coupon each at its own reference rate; the floor held one at 0%: 65 in coupons\. 1 coupon missed below the barrier was not paid, since it has no memory\./)
     const floorMissed = redemptionOutcome(contingent, [80, 80, 80, 80, 60, 80, 80], { initial: 100, final: 75, lastReferenceRate: 0.03 }, { referenceRates: rates })
     expect(explainCoupons(contingent, floorMissed)).toMatch(/paying a floating coupon each at its own reference rate: /)
+  })
+})
+
+describe('a coupon with an initial fixed period', () => {
+  // The synthetic example in docs/floating-coupon.md: 5% a year for 12 months, then the reference rate + 1%, callable from month 3 here.
+  const switching = note({
+    redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { frequency: 'quarterly' }, callAmount: 0 }] },
+    coupon: { schedule: { frequency: 'quarterly' }, initialFixedPeriod: { rate: 0.05, months: 12 }, rate: rate({ spread: 0.01 }) },
+    payoff: { participations: [], principalProtection: 1 },
+  })
+  const outcome = (issuerCallsOnReview?: number) => redemptionOutcome(switching, [], { initial: 100, final: 100, lastReferenceRate: 0.02 }, { referenceRates: [0.03, 0.01, -0.015], issuerCallsOnReview })
+  const text = (segments: Array<{ text: string }>) => segments.map((segment) => segment.text).join('')
+
+  it('states both periods in the summary and the coupon rule', () => {
+    expect(text(summarize(switching))).toContain('It pays a fixed coupon of 5% a year for the first 12 months, then a floating coupon at Synthetic overnight rate plus 1% a year, at least 0%, on each quarterly review, whatever the underlier does.')
+    expect(text(couponFormula(switching)[0].segments)).toContain('Rate = Fixed rate in the first 12 months, then Reference rate on the review + Spread, at least 0%')
+  })
+
+  it('works a fixed review out at the fixed rate, apart from the floating ones', () => {
+    expect(couponCell(switching, outcome().coupons[0])).toBe('1,000 × 5% × 3/12 = 12.5')
+    expect(couponCell(switching, outcome().coupons[4])).toBe('1,000 × 4% × 3/12 = 10')
+  })
+
+  it('counts the fixed and the floating coupons apart, for a call before, on and after the switch', () => {
+    expect(explainCoupons(switching, outcome())).toContain('It paid a fixed coupon on its first 4 coupon reviews, then a floating coupon on 4 coupon reviews, whatever the underlier did, each floating one at its own reference rate; the floor held one at 0%: 72.5 in coupons.')
+    for (const [review, count, coupons] of [[2, 2, '25'], [4, 4, '50']] as const) expect(explainCoupons(switching, outcome(review))).toContain(`It ended in its initial fixed period, so it paid a fixed coupon on each of the ${count} coupon reviews it lasted for, whatever the underlier did: ${coupons} in coupons.`)
+    expect(explainCoupons(switching, outcome(5))).toContain('It paid a fixed coupon on its first 4 coupon reviews, then a floating coupon on 1 coupon review, whatever the underlier did, the floating one at its own reference rate: 60 in coupons.')
+  })
+
+  it('mentions both rates in a name\'s reason, and is a principal-protected, callable note', () => {
+    const names = marketingNames(switching)
+    expect(names.map(({ name }) => name)).toEqual(['Principal-protected note', 'Callable note'])
+    expect(productCategory(switching)).toBe('Capital Protection')
+    expect(names[0].reason).toContain('a fixed rate for the first 12 months and at its reference rate after that')
+  })
+
+  it('says a call between the switch and the first floating review came before that review, not in the fixed period', () => {
+    const monthly = { ...switching, redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { frequency: 'monthly' }, callAmount: 0 }] } } as Product
+    const ended = redemptionOutcome(monthly, [], { initial: 100, final: 100, lastReferenceRate: 0.02 }, { referenceRates: [0.03, 0.01, -0.015], issuerCallsOnReview: 14 })
+    expect(ended.months).toBe(14)
+    expect(explainCoupons(monthly, ended)).toContain('It ended before its first floating coupon review, so it paid a fixed coupon on each of the 4 coupon reviews it lasted for')
+  })
+
+  it('writes a period of one month in the singular', () => {
+    const oneMonth: Product = { ...switching, coupon: { ...switching.coupon!, schedule: { frequency: 'monthly' }, initialFixedPeriod: { rate: 0.05, months: 1 } } }
+    expect(text(summarize(oneMonth))).toContain('a year for the first month, then a floating coupon')
+    expect(marketingNames(oneMonth)[0].reason).toContain('for the first month and at its reference rate after that')
+  })
+
+  it('places the sample in Capital Protection, as a principal-protected, callable note', () => {
+    const { product } = sampleBySlug('callable-fixed-to-floating-rate-note')!
+    expect(productCategory(product)).toBe('Capital Protection')
+    expect(marketingNames(product).map(({ name }) => name)).toEqual(['Principal-protected note', 'Callable note'])
   })
 })

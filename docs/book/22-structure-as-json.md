@@ -112,6 +112,13 @@ term, so it is not in the structure:
 "coupon": { "schedule": { "frequency": "quarterly" }, "rate": { "reference": "Synthetic overnight rate", "spread": 0.0275, "floor": 0 } }
 ```
 
+A fixed rate before the floating one is an `initialFixedPeriod` beside it: its
+rate a year and its length in months from the start of the term:
+
+```json
+"coupon": { "schedule": { "frequency": "quarterly" }, "initialFixedPeriod": { "rate": 0.041, "months": 12 }, "rate": { "reference": "Synthetic overnight rate", "spread": 0.0075, "floor": 0 } }
+```
+
 A range accrual adds an `accrual` beside a fixed rate: the name of its reference
 and the upper bound of its range, as a rate a year, with any lower bound beside it. The share of each period's
 days in range is not a term, so it is not in the structure either:

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { annualisedReturnOfPayments, redemptionOutcome, type Payment } from './autocall'
-import { annualisedReturn, floatingRateOf, reviewDates, scheduleReviews, type Autocall, type Coupon, type Product } from './note'
+import { annualisedReturn, floatingRateOf, reviewDates, inInitialFixedPeriod, scheduleReviews, type Autocall, type Coupon, type Product } from './note'
 import { startingProduct } from './starting-note'
 import { sampleProducts } from '../content/examples'
 
@@ -91,8 +91,8 @@ describe('the payments of a scenario', () => {
     for (const { product: note } of sampleProducts) {
       for (const level of [40, 75, 100, 130]) {
         const reviewLevels = Array<number>(Math.max(reviewDates(note).length - 1, 0)).fill(level)
-        // A floating coupon reads a reference rate on each of its reviews: 2%, 2.5%, 3%, … a year here, different on each so a misplaced review shows.
-        const rates = note.coupon !== undefined && floatingRateOf(note.coupon) !== undefined ? Array.from(scheduleReviews(note.term, note.coupon.schedule)!, (_, i) => 0.02 + 0.005 * i) : undefined
+        // A floating coupon reads a reference rate on each of its reviews after any initial fixed period: 2%, 2.5%, 3%, … a year here, different on each so a misplaced review shows.
+        const rates = note.coupon !== undefined && floatingRateOf(note.coupon) !== undefined ? Array.from(scheduleReviews(note.term, note.coupon.schedule)!.filter(({ month }) => !inInitialFixedPeriod(note.coupon!, month)), (_, i) => 0.02 + 0.005 * i) : undefined
         // A range accrual reads a share of days in range on each of its reviews: 100%, 90%, 80%, 70%, 60%, then again, here.
         const shares = note.coupon?.accrual !== undefined ? Array.from(scheduleReviews(note.term, note.coupon.schedule)!, (_, i) => 1 - 0.1 * (i % 5)) : undefined
         // A rate underlier is read as a rate a year on the final date: 2%, 3.75%, 5% and 6.5% here, the third inside the sample's widest range.
