@@ -191,8 +191,8 @@ The conditional return is optional; without it, reaching a barrier leaves only
 principal.
 
 A digital return is a feature of the payoff too, beside the participations, and
-its barrier belongs to it. It has no `"daily-close"` form: its barrier reads the
-final level, so the observation is always `"final"`:
+its barrier belongs to it. The `observation` is `"final"` when the barrier reads
+the final level, or `"daily-close"` when one close below it loses the digital return:
 
 ```json
 "digitalReturn": { "amount": 0.26, "barrier": { "level": 0.7, "observation": "final" } }
@@ -216,8 +216,8 @@ terms. The payment is a derived result.
 ## The schema
 
 The structure has a [JSON Schema](https://sthotakura.github.io/spire/product.schema.json)
-that lists every variant and feature this reference supports: the two kinds of
-underlier, the ways of measuring each end, the participations and the features
+that lists every variant and feature this reference supports: the three kinds of
+underlier (single, basket and rate), the ways of measuring each end, the participations and the features
 that belong to each, and barrier absolute return. It also gives each term's
 description and its numeric limits, such as a lower barrier between 0% and 100%
 of the initial level and a term of 1 to 120 whole months. It is generated from

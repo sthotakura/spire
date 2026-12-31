@@ -73,13 +73,32 @@ buffer, a cap or absolute return on a fall, nor with a minimum return, lookback,
 a basket or averaging. A protection floor may be added and changes nothing,
 because that payoff never pays less than principal.
 
+A tiered range return is a payoff of its own too. It repays principal in full, so
+it cannot be combined with participation, principal protection, a digital return,
+absolute return in both directions, a minimum return or delivery, nor with an
+adjustment factor other than 100%. A coupon, an autocall or an issuer call can sit
+beside it. On a rate underlier an autocall and a contingent coupon cannot, because
+each tests a share of an initial level, which a rate does not have.
+
+Two features are combined only with a short list of others.
+
+- A [cliquet](06-determination.md#cliquet-a-sum-of-capped-periodic-returns) can have
+  participation in either direction, a buffer, principal protection, a fixed payment
+  and a fixed coupon. It needs bullet redemption, and has no barrier, cap on the whole
+  return, absolute return, digital return or delivery.
+- A [fixed payment](07-payoff-and-payment.md) needs participation, and can sit beside a
+  buffer and a cliquet. It needs bullet redemption, and is not combined with a coupon,
+  principal protection, a barrier, a cap, absolute return, a digital return or delivery.
+
+Neither is available on a deposit, or with an adjustment factor other than 100%.
+
 A deposit has its own repayment rule.
 
 - It cannot have downside participation or a separate principal-protection
   term.
 - It alone can have a minimum return, which must be greater than zero and
   below the cap if there is one.
-- It cannot have a digital return, which only a note has.
+- It cannot have a digital return, which a note or a certificate can have.
 
 These are the supported model's boundaries, not statements that all contracts
 use these restrictions.

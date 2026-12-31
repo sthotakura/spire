@@ -896,11 +896,12 @@ export interface Product {
      * @maximum 1
      */
     principalProtection?: number
-    /** A fixed return on principal, paid as a floor while the final level is at or above its barrier. Available on notes only. */
+    /** A fixed return on principal, paid as a floor while the final level is at or above its barrier. Not available on a deposit. */
     digitalReturn?: DigitalReturn
     /**
      * A payoff of its own: a fixed return that depends on which of several nested ranges the final level is in. It cannot be combined
-     * with another payoff feature, and principal is repaid in full. Available on notes only, redeemed at maturity, with no coupon.
+     * with another payoff feature, and principal is repaid in full. A coupon, an autocall or an issuer call can
+     * sit beside it; on a rate underlier, an autocall and a contingent coupon cannot. Not available on a deposit.
      */
     tieredRange?: TieredRange
     /**

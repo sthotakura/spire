@@ -2,8 +2,8 @@
 
 A structured product is a financial product whose payment is defined by a
 combination of contractual terms and the behaviour of one or more underliers. An
-underlier might be an equity, an equity index, or a basket of them; SPIRe covers
-equity and equity-index references. The product does not simply pass through the
+underlier might be an equity, an equity index, a strategy index, an
+exchange-traded fund, a basket of these, or an interest rate. The product does not simply pass through the
 underlier's performance: its rules decide how that performance affects the
 payment.
 

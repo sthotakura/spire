@@ -30,14 +30,15 @@ right to redeem under stated terms. These are distinct from bullet redemption.
 Their payment amounts and observation conditions must be read from the contract.
 In SPIRe a call pays principal plus the call amount, and the reviews that can
 call come from the product's review schedule. If no review calls, the note
-reaches its end and pays the maturity payoff. SPIRe models the autocall and the issuer call: [Reviews and early redemption](17-reviews-and-early-redemption.md)
-explains the reviews, the trigger, the call amount, a trigger that steps, a call on the final review, and an issuer call, which is the issuer's choice in a scenario.
+reaches its end and pays the maturity payoff. SPIRe models the autocall, the issuer call and the holder put: [Reviews and early redemption](17-reviews-and-early-redemption.md)
+explains the reviews, the trigger, the call amount, a trigger that steps, a call on the final review, an issuer call, which is the issuer's choice in a scenario, and a holder put,
+which is the holder's choice and pays the payment at maturity worked out early, at the put review's level.
 It also models amortization, which repays part of the principal on each review
 and ends nothing early, and the same chapter explains it.
 
 ![A note that can redeem early: if the stated condition is met on an observation date the note ends and pays then, otherwise it continues to scheduled maturity](diagrams/early-redemption.svg)
 
-Apart from an autocall, an issuer call or amortization, SPIRe's examples calculate only the scheduled maturity
+Apart from an autocall, an issuer call, a holder put or amortization, SPIRe's examples calculate only the scheduled maturity
 payoff. They do not assume that an early sale or withdrawal would receive the
 same amount.
 
