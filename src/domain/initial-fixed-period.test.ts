@@ -45,6 +45,11 @@ describe('the payments of the JPMorgan note, from a reading of the filing made b
     expect(outcome.months).toBe(month)
     expect(outcome.payment).toBeCloseTo(final, 8)
     expect(outcome.totalPaid).toBeCloseTo(total, 8)
+    // The note reads no underlier, so it pays the same with none.
+    const { underlier: _underlier, ...none } = jpm()
+    const { maturity: _maturity, ...rest } = outcome
+    const rates = percents.map((percent) => percent / 100)
+    expect(redemptionOutcome(none, [], { lastReferenceRate: rates.at(-1) }, { referenceRates: rates.slice(0, -1), issuerCallsOnReview: call })).toEqual(rest)
   })
 
   it('matches the filing\'s table of rates and its two examples', () => {

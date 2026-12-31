@@ -20,6 +20,8 @@ export type ProductCategory = 'Capital Protection' | 'Yield Enhancement' | 'Part
 // Protection decides first: any protection above 0% is Capital Protection, so a buffer or a cap does not change it.
 // A deposit repays principal in full, which is what places it there. The rules are recorded in docs/marketing-names.md.
 export function productCategory(note: Product): ProductCategory | undefined {
+  // Every category describes how a payment follows an underlier, so a product with none has no category (docs/no-underlier.md).
+  if (note.underlier === undefined) return undefined
   const protection = note.payoff.principalProtection
   const upside = upsideOf(note)?.rate
   const downside = downsideOf(note)?.rate
@@ -207,7 +209,7 @@ export function marketingNames(note: Product): MarketingName[] {
   // The Swiss Bonus, Bonus Outperformance and Twin Win types: a barrier below the initial level that, until it is reached, leaves at least principal,
   // and once reached makes the note follow the underlier one for one. They describe a note that only follows the underlier to maturity.
   const absoluteReturn = downsideOf(note)?.absoluteReturn
-  const initialLookback = note.underlier.kind !== 'rate' && note.underlier.determination.initial.kind === 'lookback'
+  const initialLookback = note.underlier !== undefined && note.underlier.kind !== 'rate' && note.underlier.determination.initial.kind === 'lookback'
   if (note.wrapper !== 'deposit' && note.redemption.kind === 'bullet' && note.coupon === undefined && note.payoff.digitalReturn === undefined && note.payoff.fixedPayment === undefined && unprotected && buffer === undefined && barrier !== undefined && cap === undefined && upsideBarrier === undefined && downside === 1 && isRate(upside)) {
     const observed = barrier.observation === 'daily-close'
       ? 'The Swiss barrier is observed during the product’s life, as this one is, on every close.'
@@ -421,7 +423,7 @@ function callAndCouponNames(note: Product): MarketingName[] {
     names.push({
       name: 'Callable note',
       vocabulary: 'US descriptive',
-      reason: 'The issuer may end the product early on a review that can call, and need not. Whether it does is the issuer’s choice, not a test of the underlier, so the scenario chooses the review.',
+      reason: `The issuer may end the product early on a review that can call, and need not. Whether it does is the issuer’s choice, not a test of ${note.underlier === undefined ? 'a level' : 'the underlier'}, so the scenario chooses the review.`,
       concepts: ['redemption'],
     })
   }
@@ -510,7 +512,7 @@ function callAndCouponNames(note: Product): MarketingName[] {
     names.push({
       name: 'Amortizing note',
       vocabulary: 'Market usage',
-      reason: 'Principal is repaid in instalments through the term, not at maturity, and each coupon is interest on the principal still outstanding. Here every instalment is the same amount, which issuers call level-pay. The name is in the titles of public notes, such as level-pay amortizing notes and senior amortizing notes, not a regulator’s or the Swiss taxonomy’s. No payment reads the underlier, so the note is fixed-rate debt and has no Swiss category.',
+      reason: `Principal is repaid in instalments through the term, not at maturity, and each coupon is interest on the principal still outstanding. Here every instalment is the same amount, which issuers call level-pay. The name is in the titles of public notes, such as level-pay amortizing notes and senior amortizing notes, not a regulator’s or the Swiss taxonomy’s. ${note.underlier === undefined ? 'Its payments follow a fixed schedule' : 'No payment reads the underlier'}, so the note is fixed-rate debt and has no Swiss category.`,
       concepts: ['amortization'],
     })
   }

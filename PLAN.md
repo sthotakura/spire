@@ -188,7 +188,7 @@ Open questions:
 
 A market-linked deposit is a deposit that repays principal in full at the end of its term, plus a return linked to an underlier. Public market-linked CDs use upside participation, sometimes with a cap, averaging, a basket, or a minimum return. The proposal, the three public examples it rests on and worked examples are in [docs/deposit.md](docs/deposit.md).
 
-A fixed deposit is not modelled. It has no underlier and no embedded option, so it is not a structured product, and it would have made the underlier optional for that one case. The fixed coupon proposed for it ([docs/coupon.md](docs/coupon.md)) waits for a structured product that pays one, such as a reverse convertible.
+A fixed deposit is not modelled (changed by section 73). It has no underlier and no embedded option, so it is not a structured product, and it would have made the underlier optional for that one case. The fixed coupon proposed for it ([docs/coupon.md](docs/coupon.md)) waits for a structured product that pays one, such as a reverse convertible.
 
 - **Rename `Note` to `Product`** first, since a deposit is not a note. No payment changes.
 - **Deposit wrapper.** `wrapper: 'note' | 'deposit'`. A deposit is repaid in full (the MiFID II definition of a structured deposit), so it may not have downside participation, and with it a buffer or barrier, or a principal protection term. The underlier stays required.
@@ -834,6 +834,20 @@ Agreed and built on 30 December 2026. A JPMorgan note due 2029 pays 4.10% a year
 - **Sample.** Callable fixed to floating rate note, with 100% principal protection stated.
 - **Book.** Chapter 18 gains a section and a worked example; chapters 22 and 23 follow.
 - **Not done:** a fixed period before a range accrual, or on a contingent coupon; a coupon that steps between fixed rates.
+
+## 73. Make the underlier required only when a term reads it
+
+Agreed and built on 31 December 2026. Five of the 55 samples read no underlier: the fixed to floating rate note, the three range accrual notes and the amortizing note. Each had to state a synthetic index that changed no payment, and the words and the inputs described it. The rules, the alternatives, the seven filings read and the six decisions are in [docs/no-underlier.md](docs/no-underlier.md).
+
+- **Model.** `underlier` is optional. `underlierReaders` lists the terms that read one, and a product with any of them and no underlier has one issue that names them. An underlier that nothing reads stays valid, as on the starting note.
+- **Payments.** With none, the end of the term pays principal, or principal and a deposit's minimum return, plus the last coupon. A scenario states only what a coupon reads, and any level is refused.
+- **Interface.** Underlier gains None, unavailable while a term reads one, with the reason. The panel then has no levels and no payoff chart. A floating coupon keeps its coupon rate chart.
+- **Names.** No Swiss category without an underlier. The fixed to floating sample dropped its 100% principal protection, which had been there only for the category.
+- **Schema.** A fourth rule is written into it as a condition, and a callable fixed-rate deposit is a new example.
+- **Scope.** Plain fixed-rate and floating-rate notes and deposits can now be stated. This reverses section 21, and the book calls them ordinary debt.
+- **Verification.** For the 55 samples and 45 schema examples as they were before the change, every issue, payment, sentence, step, name and category is identical before and after, in eight scenarios each. This was a one-time comparison and is not a test in the repository. The tests hold the five samples with and without an index to the same payments, and check the words that say an underlier is not read.
+- **Book.** Chapter 5 gains a section; chapters 1, 2, 18, 22 and 23 follow.
+- **Not done:** an issuer call on stated months, which one of the filings needs.
 
 ## Later direction: a composable form
 

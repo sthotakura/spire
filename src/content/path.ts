@@ -17,14 +17,14 @@ export interface LineStage {
 
 const formatAmount = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 2 })
 const formatPercent = (value: number) => `${(value * 100).toFixed(2).replace(/\.?0+$/, '')}%`
-const ofInitial = (note: Product, level: number) => `${formatPercent(level)} of the ${note.underlier.kind === 'basket' ? 'starting' : 'initial'} level`
+const ofInitial = (note: Product, level: number) => `${formatPercent(level)} of the ${note.underlier?.kind === 'basket' ? 'starting' : 'initial'} level`
 
 // The stages at one final level, from its payment breakdown, in the order the calculation applies the rules. The amount is principal ×
 // (1 + the return still moving 1:1 + the terms the rules have settled so far); each rule turns part of the first into the second. A
 // product has the same stages at every final level, and the last is the payment the payoff chart draws there.
 export function lineStages(note: Product, b: PaymentBreakdown, levels: DeterminedLevels): LineStage[] {
-  // A rate is read as a level, not as a change from an initial level, so no line is built from a 1:1 move.
-  if (note.underlier.kind === 'rate') return []
+  // A rate is read as a level, not as a change from an initial level, so no line is built from a 1:1 move. With no underlier there is no line.
+  if (note.underlier === undefined || note.underlier.kind === 'rate') return []
   const principal = note.principalAmount
   const r = b.underlierReturn
   let pending = b.unadjustedReturn

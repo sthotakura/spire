@@ -19,7 +19,7 @@ remain working research and design records. Reader-facing chapters belong in
 | 2. Wrapper | Draft | [Read chapter](book/02-wrapper.md) | [Term](term.md), [Deposit](deposit.md), [Certificate](certificate.md) |
 | 3. Redemption behaviour | Draft | [Read chapter](book/03-redemption.md) | [Feature map](feature-map.md), [Adjustment factor](adjustment-factor.md) |
 | 4. Term | Draft | [Read chapter](book/04-term.md) | [Term](term.md) |
-| 5. Underliers | Draft | [Read chapter](book/05-underliers.md) | [Underlier model](underlier-model.md), [Basket](basket.md), [Worst-of](worst-of.md), [Rank-weighted](rank-weighted.md), [Settlement](settlement.md) |
+| 5. Underliers | Draft | [Read chapter](book/05-underliers.md) | [Underlier model](underlier-model.md), [Basket](basket.md), [Worst-of](worst-of.md), [Rank-weighted](rank-weighted.md), [A product with no underlier](no-underlier.md), [Settlement](settlement.md) |
 | 6. Determination methods | Draft | [Read chapter](book/06-determination.md) | [Averaging](averaging.md), [Lookback](lookback.md), [Cliquet](cliquet.md) |
 | 7. Payoff and payment | Draft | [Read chapter](book/07-payoff-and-payment.md) | [Participation and protection](participation-and-protection.md), [Fixed payment](fixed-payment.md) |
 | 8. Participation | Draft | [Read chapter](book/08-participation.md) | [Participation and protection](participation-and-protection.md) |
@@ -42,7 +42,7 @@ remain working research and design records. Reader-facing chapters belong in
 Draft means reader-facing text exists and is available in the book view; it
 does not mean editorial review is complete. Determination and deposits have
 their own chapters because each needs an explanation beyond the overview of
-underliers and wrappers. The Wrapper chapter covers the note, the certificate and the
+underliers and wrappers. The Underliers chapter also covers a product with no underlier. The Wrapper chapter covers the note, the certificate and the
 deposit; a certificate is paid by the same rules as a note, and its worked
 example is a worst-of autocall certificate. The Coupons chapter covers when a coupon is paid and its rate, the fixed,
 contingent, floating and range accrual coupons, a fixed rate before a floating one, and how a return a year reads payments on

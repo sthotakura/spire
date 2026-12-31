@@ -2,7 +2,7 @@
 
 This increment adds a deposit as a second wrapper and a minimum return as a payoff feature, so that a market-linked deposit can be built: a deposit that repays principal in full at the end of its term, plus a return linked to an underlier. The work is section 21 of [PLAN.md](../PLAN.md).
 
-A fixed deposit, which pays a fixed rate and observes nothing, is not modelled. It has no underlier and no embedded option, so it is not a structured product, and modelling it would have made the underlier optional for that one case. The fixed coupon proposed for it waits for a structured product that pays one ([coupon.md](coupon.md)).
+A fixed deposit, which pays a fixed rate and observes nothing, is not modelled. It has no underlier and no embedded option, so it is not a structured product, and modelling it would have made the underlier optional for that one case. The fixed coupon proposed for it waits for a structured product that pays one ([coupon.md](coupon.md)). *Changed on 31 December 2026:* five samples read no underlier either, so it is now required only when a term reads it ([no-underlier.md](no-underlier.md)). A fixed deposit can be stated, and is still ordinary debt and not a structured product.
 
 ## Established concepts
 
@@ -106,7 +106,7 @@ The domain type `Note` describes a deposit as well, so it is renamed `Product`, 
 ## Decisions
 
 1. **Deposit is a wrapper**, beside note, and full repayment comes from the wrapper rather than a principal protection term.
-2. **The underlier stays required.** A fixed deposit is not modelled.
+2. **The underlier stays required.** A fixed deposit is not modelled. Changed on 31 December 2026, as above.
 3. **The minimum return is its own feature**, not principal protection above 100%. The two calculate the same payment, but public documents state a minimum return on the deposit, not protection of more than its principal.
 4. **Averaging stays at 2 to 12 observations.** The basket CD averages 28 quarterly levels; twelve keep each level settable by hand, so the example above averages 12.
 5. **The annualised return is shown, derived from the term.** It is the first payment figure the term changes.

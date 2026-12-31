@@ -152,9 +152,9 @@ describe('a coupon with an initial fixed period', () => {
     expect(marketingNames(oneMonth)[0].reason).toContain('for the first month and at its reference rate after that')
   })
 
-  it('places the sample in Capital Protection, as a principal-protected, callable note', () => {
+  it('gives the sample, which has no underlier, no category and one name', () => {
     const { product } = sampleBySlug('callable-fixed-to-floating-rate-note')!
-    expect(productCategory(product)).toBe('Capital Protection')
-    expect(marketingNames(product).map(({ name }) => name)).toEqual(['Principal-protected note', 'Callable note'])
+    expect(productCategory(product)).toBeUndefined()
+    expect(marketingNames(product).map(({ name }) => name)).toEqual(['Callable note'])
   })
 })

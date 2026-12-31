@@ -53,6 +53,11 @@ const product = (months: number, payoff: Product['payoff'], terms: Partial<Produ
   payoff,
   ...terms,
 })
+// A product none of whose terms reads an underlier, so it has none.
+const withoutUnderlier = (months: number, terms: Partial<Product>): Product => {
+  const { underlier: _underlier, ...rest } = product(months, { participations: [] }, terms)
+  return rest
+}
 
 export const sampleGroups: SampleGroup[] = [
   {
@@ -518,12 +523,12 @@ export const sampleGroups: SampleGroup[] = [
           underlier: worstOf('Index A', 'Index B'),
         }),
       },
-      // A fixed first year, then SOFR compounded daily plus a spread. The note reads no underlier, so the synthetic index changes nothing.
+      // A fixed first year, then SOFR compounded daily plus a spread.
       {
         slug: 'callable-fixed-to-floating-rate-note',
         name: 'Callable fixed to floating rate note',
-        source: { title: 'JPMorgan Chase callable fixed to floating rate notes, due 2029', url: 'https://www.sec.gov/Archives/edgar/data/19617/000121390026045560/ea0286836-01_424b2.htm', note: 'The note pays a fixed 4.10% a year for its first year, then SOFR compounded daily over each quarter plus 0.75%, at least 0.00%. The compounded rate for each quarter is a scenario input here. The note repays principal in full at maturity or on a call, whatever rates do, and reads no index: the synthetic index changes no payment.' },
-        product: product(36, { participations: [], principalProtection: 1 }, {
+        source: { title: 'JPMorgan Chase callable fixed to floating rate notes, due 2029', url: 'https://www.sec.gov/Archives/edgar/data/19617/000121390026045560/ea0286836-01_424b2.htm', note: 'The note pays a fixed 4.10% a year for its first year, then SOFR compounded daily over each quarter plus 0.75%, at least 0.00%. The compounded rate for each quarter is a scenario input here. The note repays principal in full at maturity or on a call, whatever rates do.' },
+        product: withoutUnderlier(36, {
           redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { frequency: 'quarterly' }, firstReviewMonth: 24, callAmount: 0, callAmountBasis: 'flat' }] },
           coupon: { schedule: { frequency: 'quarterly' }, initialFixedPeriod: { rate: 0.041, months: 12 }, rate: { reference: 'Synthetic overnight rate', spread: 0.0075, floor: 0 } },
         }),
@@ -534,12 +539,12 @@ export const sampleGroups: SampleGroup[] = [
     label: 'Range accrual notes',
     samples: [
       // The coupon accrues on each day the 10-Year CMT Rate is at or below 5.00%; the share of days in range is a scenario input here,
-      // under a synthetic name. The note reads no underlier, so the synthetic index changes nothing.
+      // under a synthetic name.
       {
         slug: 'callable-range-accrual-note',
         name: 'Callable range accrual note',
-        source: { title: 'JPMorgan Chase Financial callable range accrual notes linked to the 10-Year CMT Rate, due 2046', url: 'https://www.sec.gov/Archives/edgar/data/1665650/000121390026006269/ea0273634-01_424b2.htm', note: 'The note runs 20 years; the reference accepts terms up to 120 months, so this sample runs ten, with the same quarterly coupon and issuer call. Its first year pays a fixed 10.25% a year, and the range accrual starts after it; this accrues from the first quarter. A day is in range when the 10-Year CMT Rate is at or below 5.00%, read on business days, carried over other days and frozen five business days before each payment: the share of each quarter’s days in range is set in the review table. Maturity pays principal. The note reads no underlier, so the synthetic index here changes nothing.' },
-        product: product(120, { participations: [] }, {
+        source: { title: 'JPMorgan Chase Financial callable range accrual notes linked to the 10-Year CMT Rate, due 2046', url: 'https://www.sec.gov/Archives/edgar/data/1665650/000121390026006269/ea0273634-01_424b2.htm', note: 'The note runs 20 years; the reference accepts terms up to 120 months, so this sample runs ten, with the same quarterly coupon and issuer call. Its first year pays a fixed 10.25% a year, and the range accrual starts after it; this accrues from the first quarter. A day is in range when the 10-Year CMT Rate is at or below 5.00%, read on business days, carried over other days and frozen five business days before each payment: the share of each quarter’s days in range is set in the review table. Maturity pays principal.' },
+        product: withoutUnderlier(120, {
           redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { frequency: 'quarterly' }, firstReviewMonth: 12, callAmount: 0, callAmountBasis: 'flat' }] },
           coupon: { schedule: { frequency: 'quarterly' }, rate: 0.1025, accrual: { reference: 'Synthetic 10-year rate', upperBound: 0.05 } },
         }),
@@ -548,8 +553,8 @@ export const sampleGroups: SampleGroup[] = [
       {
         slug: 'callable-range-accrual-note-from-year-three',
         name: 'Callable range accrual note from year three',
-        source: { title: 'BofA Finance callable range accrual notes linked to the 10-Year CMT Rate, due 2036', url: 'https://www.sec.gov/Archives/edgar/data/70858/000191870426013583/form424b2.htm', note: 'A day is in range when the 10-Year CMT Rate is at or above 0.00% and at or below 5.20%; the share of each quarter’s days in range is set in the review table. The note counts U.S. Government Securities Business Days, not calendar days, and fixes the rate from the third such day before each payment. One passage of the filing gives the upper bound as 5.00%; every other gives 5.20%, which this takes. Maturity pays principal. The note reads no underlier, so the synthetic index here changes nothing.' },
-        product: product(120, { participations: [] }, {
+        source: { title: 'BofA Finance callable range accrual notes linked to the 10-Year CMT Rate, due 2036', url: 'https://www.sec.gov/Archives/edgar/data/70858/000191870426013583/form424b2.htm', note: 'A day is in range when the 10-Year CMT Rate is at or above 0.00% and at or below 5.20%; the share of each quarter’s days in range is set in the review table. The note counts U.S. Government Securities Business Days, not calendar days, and fixes the rate from the third such day before each payment. One passage of the filing gives the upper bound as 5.00%; every other gives 5.20%, which this takes. Maturity pays principal.' },
+        product: withoutUnderlier(120, {
           redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { frequency: 'quarterly' }, firstReviewMonth: 36, callAmount: 0, callAmountBasis: 'flat' }] },
           coupon: { schedule: { frequency: 'quarterly' }, rate: 0.088, accrual: { reference: 'Synthetic 10-year rate', upperBound: 0.052, lowerBound: 0 } },
         }),
@@ -558,8 +563,8 @@ export const sampleGroups: SampleGroup[] = [
       {
         slug: 'range-accrual-note-on-an-overnight-rate',
         name: 'Range accrual note on an overnight rate',
-        source: { title: 'The Bank of Nova Scotia CORRA linked range accrual deposit notes (CAD), due 2027', url: 'https://www.scotiabank.com/content/dam/scotiabank/canada/en/documents/about/investors-shareholders/funding-programs/CA06418Y6F08.pdf', note: 'Final terms of 18 June 2025, at $100 a note; this takes 1,000. A day is in range when CORRA is at or above 2.00% and at or below 3.30%; the share of each quarter’s days in range is set in the review table. Every calendar day counts, a day that is not a business day takes the rate of the business day before, and each day reads CORRA from two business days earlier. The notes are not insured deposits, so they are a note here. No call; principal is repaid at maturity. The note reads no underlier, so the synthetic index here changes nothing.' },
-        product: product(24, { participations: [] }, {
+        source: { title: 'The Bank of Nova Scotia CORRA linked range accrual deposit notes (CAD), due 2027', url: 'https://www.scotiabank.com/content/dam/scotiabank/canada/en/documents/about/investors-shareholders/funding-programs/CA06418Y6F08.pdf', note: 'Final terms of 18 June 2025, at $100 a note; this takes 1,000. A day is in range when CORRA is at or above 2.00% and at or below 3.30%; the share of each quarter’s days in range is set in the review table. Every calendar day counts, a day that is not a business day takes the rate of the business day before, and each day reads CORRA from two business days earlier. The notes are not insured deposits, so they are a note here. No call; principal is repaid at maturity.' },
+        product: withoutUnderlier(24, {
           coupon: { schedule: { frequency: 'quarterly' }, rate: 0.039, accrual: { reference: 'Synthetic overnight rate', upperBound: 0.033, lowerBound: 0.02 } },
         }),
       },
@@ -611,9 +616,9 @@ export const sampleGroups: SampleGroup[] = [
       {
         slug: 'level-pay-amortizing-note',
         name: 'Level-pay amortizing note',
-        source: { title: 'Barclays level-pay amortizing notes, due 2025', url: 'https://www.sec.gov/Archives/edgar/data/0000312070/000119312510201959/d424b2.htm', note: 'The note repays $13,900 in 180 monthly payments of $100.00. Its pricing supplement refers to redemption at the company\u2019s option but states no call terms, and the documents it points to give only a template for one and a redemption for tax reasons, so no call is modelled. The reference accepts terms up to 120 months, so this sample is its last 120 payments, from the 10,068.58 outstanding after the 60th: they pay 100.00 a month, as the filing does, and end on its last rows. The note reads no underlier, so the synthetic index here changes nothing.' },
+        source: { title: 'Barclays level-pay amortizing notes, due 2025', url: 'https://www.sec.gov/Archives/edgar/data/0000312070/000119312510201959/d424b2.htm', note: 'The note repays $13,900 in 180 monthly payments of $100.00. Its pricing supplement refers to redemption at the company\u2019s option but states no call terms, and the documents it points to give only a template for one and a redemption for tax reasons, so no call is modelled. The reference accepts terms up to 120 months, so this sample is its last 120 payments, from the 10,068.58 outstanding after the 60th: they pay 100.00 a month, as the filing does, and end on its last rows.' },
         // Principal is what the note has outstanding after 60 payments, not 1,000, so that the payments are the filing's own.
-        product: product(120, { participations: [] }, {
+        product: withoutUnderlier(120, {
           principalAmount: 10068.58,
           redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'amortization', schedule: { frequency: 'monthly' }, method: 'level-payment' }] },
           coupon: { schedule: { frequency: 'monthly' }, rate: 0.0359231 },

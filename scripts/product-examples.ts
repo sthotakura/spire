@@ -19,6 +19,12 @@ const note = (payoff: Product['payoff'], overrides: Partial<Product> = {}): Prod
   ...overrides,
 })
 
+// A product none of whose terms reads an underlier, so it has none.
+const withoutUnderlier = (overrides: Partial<Product>): Product => {
+  const { underlier: _underlier, ...rest } = note({ participations: [] }, overrides)
+  return rest
+}
+
 const stocks = (...names: string[]): Product['underlier'] => ({
   kind: 'basket',
   components: names.map((name) => ({ asset: { kind: 'equity' as const, name } })),
@@ -267,7 +273,7 @@ export const productExamples: ReadonlyArray<readonly [string, Product]> = [
   ],
   [
     'a note that repays its principal in level quarterly instalments over a year, with a fixed coupon of 6% a year on what is outstanding',
-    note({ participations: [] }, {
+    withoutUnderlier({
       term: { months: 12 },
       redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'amortization', schedule: { frequency: 'quarterly' }, method: 'level-payment' }] },
       coupon: { schedule: { frequency: 'quarterly' }, rate: 0.06 },
@@ -288,10 +294,18 @@ export const productExamples: ReadonlyArray<readonly [string, Product]> = [
   ],
   [
     'an issuer call on any quarterly review from month 24, with a coupon of 4.1% a year for the first 12 months, then floating at a reference rate plus 0.75% a year, at least 0%, and principal at maturity',
-    note({ participations: [], principalProtection: 1 }, {
+    withoutUnderlier({
       term: { months: 36 },
       redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { frequency: 'quarterly' }, firstReviewMonth: 24, callAmount: 0 }] },
       coupon: { schedule: { frequency: 'quarterly' }, initialFixedPeriod: { rate: 0.041, months: 12 }, rate: { reference: 'Synthetic overnight rate', spread: 0.0075, floor: 0 } },
+    }),
+  ],
+  [
+    'a three-year deposit with a fixed coupon of 4.5% a year paid quarterly, which the issuer may call at principal on any quarterly review from month 12',
+    withoutUnderlier({
+      wrapper: 'deposit',
+      redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { frequency: 'quarterly' }, firstReviewMonth: 12, callAmount: 0 }] },
+      coupon: { schedule: { frequency: 'quarterly' }, rate: 0.045 },
     }),
   ],
   [
@@ -304,7 +318,7 @@ export const productExamples: ReadonlyArray<readonly [string, Product]> = [
   ],
   [
     'an issuer call on any quarterly review from month 12, with a range accrual coupon of 8% a year that accrues on each day a reference rate is at or below 5%, and principal at maturity',
-    note({ participations: [] }, {
+    withoutUnderlier({
       term: { months: 120 },
       redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { frequency: 'quarterly' }, firstReviewMonth: 12, callAmount: 0 }] },
       coupon: { schedule: { frequency: 'quarterly' }, rate: 0.08, accrual: { reference: 'Synthetic 10-year rate', upperBound: 0.05 } },
@@ -312,7 +326,7 @@ export const productExamples: ReadonlyArray<readonly [string, Product]> = [
   ],
   [
     'a range accrual coupon of 3.9% a year that accrues on each day a reference rate is from 2% to 3.3%, on a two-year note that repays principal',
-    note({ participations: [] }, {
+    withoutUnderlier({
       term: { months: 24 },
       coupon: { schedule: { frequency: 'quarterly' }, rate: 0.039, accrual: { reference: 'Synthetic overnight rate', upperBound: 0.033, lowerBound: 0.02 } },
     }),

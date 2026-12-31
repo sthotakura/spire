@@ -30,7 +30,7 @@ export default defineConfig({
       provider: 'v8',
       // The TypeScript modules the tests exercise. The Vue components and the app's wiring (entry, router, start-over) have no tests, so they are left out rather than counted at zero.
       include: ['src/**/*.ts'],
-      exclude: ['src/**/*.test.ts', 'src/**/*.d.ts', 'src/main.ts', 'src/router.ts', 'src/start-over.ts'],
+      exclude: ['src/**/*.test.ts', 'src/**/*.fixtures.ts', 'src/**/*.d.ts', 'src/main.ts', 'src/router.ts', 'src/start-over.ts'],
       reporter: ['text-summary', 'text', 'html'],
       // Floors a little below the coverage measured when they were set, so a change that drops coverage fails.
       thresholds: { statements: 97, branches: 93, functions: 98, lines: 98 },

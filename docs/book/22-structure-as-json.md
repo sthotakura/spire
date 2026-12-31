@@ -2,7 +2,7 @@
 
 JSON expresses the terms as data. The structure shown by SPIRe mirrors the
 conceptual outline: wrapper, principal and term, redemption, underlier, and
-payoff.
+payoff. A product none of whose terms reads an underlier can leave `underlier` out.
 
 ## A complete synthetic structure
 
@@ -220,8 +220,9 @@ the same types the calculation uses, so it changes whenever a feature is added.
 It also carries an example product for each family of features, and each one
 passes both the schema and the validation.
 
-A schema describes shape and ranges. It states three rules that tie fields
-together: barrier absolute return replaces participation, a deposit has no
+A schema describes shape and ranges. It states four rules that tie fields
+together: a product with a term that reads an underlier has one, barrier
+absolute return replaces participation, a deposit has no
 downside participation or principal protection, and the ranges of a tiered
 range return are rates on a rate underlier and fractions of the initial level
 on any other. It leaves the others to the

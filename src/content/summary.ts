@@ -42,6 +42,7 @@ export const rankNames = (count: number): string[] => Array.from({ length: count
 // after its assets, because no weight belongs to an asset.
 function underlierPhrase(note: Product): SummarySegment[] {
   const { underlier } = note
+  if (underlier === undefined) return []
   if (underlier.kind === 'rate') return [{ text: underlier.name.trim() || 'the rate', concept: 'underlier' }]
   if (underlier.kind === 'single') return [{ text: underlier.components[0].asset.name.trim() || 'the underlier', concept: 'asset' }]
   const { components } = underlier
@@ -97,6 +98,23 @@ function rateSummary(note: Product & { underlier: RateUnderlier }, tiered: Tiere
     { text: 'read on the final date', concept: 'final-level' },
     { text: ', with ' },
     { text: `${one ? 'a fixed return' : 'fixed returns'} of ${rangesPhrase(tiered).replace(' from ', ' for a rate from ')}, and principal alone outside ${one ? 'it' : 'them'}`, concept: 'tiered-range' },
+    { text: '.' },
+    ...couponSentence(note),
+  ]
+}
+
+// With no underlier the product repays principal, so its sentence names nothing it is linked to and no level.
+function repaymentSummary(note: Product): SummarySegment[] {
+  const term = termPhrase(note.term.months)
+  const { principalProtection: protection, minimumReturn: minimum } = note.payoff
+  return [
+    { text: term.article },
+    { text: `${term.text} ${note.wrapper}`, concept: 'wrapper' },
+    ...redemptionPhrase(note, []),
+    { text: ' and ' },
+    { text: 'repays its principal', concept: 'payoff' },
+    ...(protection === undefined ? [] : [{ text: ', with ' }, { text: `${percent(protection)} principal protection`, concept: 'protection' as const }]),
+    ...(minimum === undefined ? [] : [{ text: ', with ' }, { text: `a minimum return of ${weightPercent(minimum)}`, concept: 'minimum-return' as const }]),
     { text: '.' },
     ...couponSentence(note),
   ]
@@ -178,7 +196,7 @@ function couponSentence(note: Product): SummarySegment[] {
     ...(coupon.accrual !== undefined
       ? [{ text: ` review, in proportion to the days ${coupon.accrual.reference.trim() || 'the reference'} is ${rangePhrase(coupon.accrual, weightPercent)}.` }]
       : coupon.barrier === undefined
-      ? [{ text: ' review, whatever the underlier does.' }]
+      ? [{ text: note.underlier === undefined ? ' review.' : ' review, whatever the underlier does.' }]
       : [
           { text: ' review ' },
           { text: `at or above ${percent(coupon.barrier)} of the initial level`, concept: 'coupon-barrier' as const },
@@ -193,12 +211,13 @@ export function summarize(note: Product): SummarySegment[] {
   // An amortizing note's payments read no level, so its sentence names no underlier or payoff.
   if (amortizationOf(note.redemption) !== undefined) return amortizationSummary(note, termPhrase(note.term.months))
   const { underlier: read } = note
+  if (read === undefined) return repaymentSummary(note)
   if (read.kind === 'rate' && note.payoff.tieredRange !== undefined) return rateSummary({ ...note, underlier: read }, note.payoff.tieredRange)
   if (read.kind === 'rate') return [{ text: 'A note on ' }, ...underlierPhrase(note), { text: ', which needs a tiered range return.' }]
   const upside = note.payoff.participations.find(({ direction }) => direction === 'upside')
   const downside = note.payoff.participations.find(({ direction }) => direction === 'downside')
   const underlier = underlierPhrase(note)
-  const basket = note.underlier.kind === 'basket'
+  const basket = read.kind === 'basket'
   const protection = note.payoff.principalProtection
   const cap = upsideOf(note)?.cap
   const buffer = downsideOf(note)?.buffer
@@ -240,7 +259,7 @@ export function summarize(note: Product): SummarySegment[] {
   const barrierFrom = initial.kind === 'lookback' ? 'lookback level' : basket ? 'initial basket level' : 'initial level'
   // A worst-of basket is below the downside barrier exactly when some asset is below it, so that barrier is stated for each asset.
   // An upside barrier is above it only when every asset is, so it keeps the basket's level.
-  const worstOf = note.underlier.kind === 'basket' && note.underlier.determination.basketReturn.kind === 'worst-of'
+  const worstOf = read.kind === 'basket' && read.determination.basketReturn.kind === 'worst-of'
   const downsideBarrierFrom = worstOf && initial.kind !== 'lookback' ? 'initial level of each asset' : barrierFrom
   // A barrier is read on the final observation date unless it says it is observed on every close.
   const everyClose = (observation: 'final' | 'daily-close') => observation === 'daily-close' ? ', observed on every close,' : ''

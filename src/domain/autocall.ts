@@ -1,5 +1,5 @@
 import { amortizationSchedule, type Instalment } from './amortization'
-import { autocallOf, holderPutOf, barrierLevelAt, callAmountAtReview, callReviewCount, callReviewMonth, couponAtRate, couponPerReview, couponRateOn, floatingRateOf, inInitialFixedPeriod, issuerCallOf, referenceRateLimits, lastCallReview, maturityPayment, mechanismReviewCount, reviewDates, scheduleReviews, triggerAtReview, paymentBreakdown, validateProduct, type DeterminedLevels, type PaymentBreakdown, type Product } from './note'
+import { autocallOf, holderPutOf, barrierLevelAt, callAmountAtReview, callReviewCount, callReviewMonth, couponAtRate, couponPerReview, couponRateOn, floatingRateOf, inInitialFixedPeriod, issuerCallOf, referenceRateLimits, lastCallReview, maturityPayment, mechanismReviewCount, reviewDates, scheduleReviews, triggerAtReview, paymentBreakdown, refuseLevels, repaymentOf, validateProduct, type DeterminedLevels, type NoLevels, type PaymentBreakdown, type Product } from './note'
 
 // The level at or above which the final review calls the product, from the determined initial level. Undefined when the final review
 // is not a call.
@@ -22,15 +22,20 @@ export const couponBarrierLevel = (note: Product, initialLevel: number): number 
 // `levels.lastReferenceRate`, and a range accrual at the last period's share of days in range, `levels.lastAccrualShare`. This is the
 // payment the payoff chart draws against the final
 // level. It equals the maturity payment when the final review is not a call and there is no coupon.
-export function paymentAtEnd(note: Product, levels: DeterminedLevels): number {
+//
+// With no underlier there is no level to state: the product repays principal, with the last coupon.
+export function paymentAtEnd(note: Product, levels: DeterminedLevels | NoLevels): number {
+  if (note.underlier === undefined) refuseLevels(levels)
   // An amortizing product's last instalment does not depend on the final level.
   const last = amortizationSchedule(note).at(-1)
   if (last !== undefined) return last.amount
   const autocall = autocallOf(note.redemption)
-  const call = finalCallLevel(note, levels.initial)
-  const couponBarrier = couponBarrierLevel(note, levels.initial)
-  const coupon = note.coupon !== undefined && (couponBarrier === undefined || levels.final >= couponBarrier) ? couponPerReview(note, levels.lastReferenceRate, levels.lastAccrualShare) : 0
-  if (autocall !== undefined && call !== undefined && levels.final >= call) {
+  // Only a level of the underlier is compared below, so with none these are undefined and unread.
+  const { initial, final } = levels as DeterminedLevels
+  const call = finalCallLevel(note, initial)
+  const couponBarrier = couponBarrierLevel(note, initial)
+  const coupon = note.coupon !== undefined && (couponBarrier === undefined || final >= couponBarrier) ? couponPerReview(note, levels.lastReferenceRate, levels.lastAccrualShare) : 0
+  if (autocall !== undefined && call !== undefined && final >= call) {
     return note.principalAmount * (1 + callAmountAtReview(autocall, note.term.months)) + coupon
   }
   return maturityPayment(note, levels) + coupon
@@ -111,7 +116,8 @@ export interface RedemptionOutcome {
   // What the product paid when it ended, on the review that called it or at maturity, including the coupon of a coupon review on that date.
   payment: number
   // What the payoff pays at the end of the term from the final levels, whether or not the product got there: the payment if it is
-  // held to maturity. Undefined for an amortizing product, which has no payoff and reads no level: nothing is outstanding at maturity.
+  // held to maturity. Undefined for an amortizing product, which has no payoff and reads no level, since nothing is outstanding at maturity,
+  // and for a product with no underlier, whose payment at maturity is in `payments`.
   maturity?: PaymentBreakdown
   // The coupon tests, from the first coupon review to the last one on or before the date the product ended. Empty without a coupon.
   coupons: CouponTest[]
@@ -163,16 +169,19 @@ export interface ScenarioChoices {
 // maturity payment; the ones before pay on their own. A non-contingent coupon reads no level, so its reviews are not among reviewDates:
 // each pays.
 //
+// A product with no underlier states no level: `reviewLevels` is empty, and `levels` holds only what its coupon reads.
+//
 // A floating coupon's rate on each review comes from its reference rate. `referenceRates` are the reference rates a year for each coupon
 // review before the last, in order, and `levels.lastReferenceRate` the last one's, as the review levels and the final level are. The
 // scenario gives every review's rate, but only those up to the date the product ends are read: a rate after a call changes nothing.
 //
 // A range accrual coupon pays each review in proportion to the share of its period's days in range: `choices.accrualShares` for the
 // reviews before the last and `levels.lastAccrualShare` for the last, read in the same way as the reference rates.
-export function redemptionOutcome(note: Product, reviewLevels: number[], levels: DeterminedLevels, choices: ScenarioChoices = {}): RedemptionOutcome {
+export function redemptionOutcome(note: Product, reviewLevels: number[], levels: DeterminedLevels | NoLevels, choices: ScenarioChoices = {}): RedemptionOutcome {
   const { issuerCallsOnReview, holderPut: putChoice, referenceRates, accrualShares } = choices
   const errors = validateProduct(note)
   if (errors.length) throw new Error(errors.join(' '))
+  if (note.underlier === undefined) refuseLevels(levels)
   const reviews = callReviewCount(note)!
   const dates = reviewDates(note)
   const before = Math.max(dates.length - 1, 0)
@@ -196,8 +205,10 @@ export function redemptionOutcome(note: Product, reviewLevels: number[], levels:
     const payments = instalments.map(({ month, coupon, principal, amount }): Payment => ({ month, coupon, redemption: principal, amount }))
     return { reviews, tests: [], months: note.term.months, payment: payments.at(-1)!.amount, coupons, totalPaid: payments.reduce((sum, { amount }) => sum + amount, 0), payments, instalments }
   }
-  const maturity = paymentBreakdown(note, levels)
-  const levelOn = (index: number) => (index < before ? reviewLevels[index] : levels.final)
+  const maturity = note.underlier === undefined ? undefined : paymentBreakdown(note, levels as DeterminedLevels)
+  // Only a call, a put or a coupon that reads the underlier uses these, so with none they are undefined and unread.
+  const { initial, final } = levels as DeterminedLevels
+  const levelOn = (index: number) => (index < before ? reviewLevels[index] : final)
 
   const tests: ReviewTest[] = []
   let called: { review: number; month: number; callAmount: number } | undefined
@@ -218,7 +229,7 @@ export function redemptionOutcome(note: Product, reviewLevels: number[], levels:
     if (read !== -1 && putChoice.level !== undefined) throw new Error('A put review that is also an autocall or coupon review reads that review’s level.')
     const level = read === -1 ? putChoice.level : reviewLevels[read]
     if (level === undefined || !Number.isFinite(level) || level < 0) throw new Error('The level on the put review must be zero or greater.')
-    holderChoice = { review, month, callAmount: 0, level, breakdown: paymentBreakdown(note, { initial: levels.initial, final: level }) }
+    holderChoice = { review, month, callAmount: 0, level, breakdown: paymentBreakdown(note, { initial, final: level }) }
   }
   // The issuer's call comes before the holder's put on the same month.
   const chosen = holderChoice !== undefined && (issuerChoice === undefined || holderChoice.month < issuerChoice.month) ? holderChoice : issuerChoice
@@ -229,7 +240,7 @@ export function redemptionOutcome(note: Product, reviewLevels: number[], levels:
       // The last review is the end of the term and is not tested, unless the final review is a call too.
       if (review === undefined || (review === reviews && !autocall.callOnFinalReview)) continue
       const level = levelOn(index)
-      const triggerLevel = barrierLevelAt(triggerAtReview(autocall, review), levels.initial)
+      const triggerLevel = barrierLevelAt(triggerAtReview(autocall, review), initial)
       const test = { review, month, level, triggerLevel, called: level >= triggerLevel, callAmount: callAmountAtReview(autocall, month) }
       tests.push(test)
       if (test.called) {
@@ -243,11 +254,11 @@ export function redemptionOutcome(note: Product, reviewLevels: number[], levels:
   const couponReviews = note.coupon?.barrier === undefined
     ? (note.coupon === undefined ? [] : scheduleReviews(note.term, note.coupon.schedule) ?? []).filter(({ month }) => month <= months)
     : dates.flatMap((date, index) => (date.coupon !== undefined && date.month <= months ? [{ review: date.coupon, month: date.month, level: levelOn(index) }] : []))
-  const coupons = couponTests(note, couponReviews, levels.initial, allRates, allShares)
+  const coupons = couponTests(note, couponReviews, initial, allRates, allShares)
   const ending = coupons.find((test) => test.month === months)?.paid ?? 0
   const earlier = coupons.filter((test) => test.month < months && test.paid > 0).map(({ month, paid }): Payment => ({ month, coupon: paid, redemption: 0, amount: paid }))
   const endedBy = called === undefined ? undefined : called === issuerChoice ? 'issuer-call' as const : called === holderChoice ? 'holder-put' as const : 'autocall' as const
-  const paidAtEnd = holderChoice !== undefined && endedBy === 'holder-put' ? holderChoice.breakdown.payment : called ? note.principalAmount * (1 + called.callAmount) : maturity.payment
+  const paidAtEnd = holderChoice !== undefined && endedBy === 'holder-put' ? holderChoice.breakdown.payment : called ? note.principalAmount * (1 + called.callAmount) : maturity?.payment ?? repaymentOf(note)
   const payment = paidAtEnd + ending
   const payments = [...earlier, { month: months, coupon: ending, redemption: paidAtEnd, amount: payment }]
   return {

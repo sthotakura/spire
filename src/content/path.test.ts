@@ -6,20 +6,26 @@ import { calculationSteps } from './calculation'
 import { sampleProducts } from './examples'
 import { lineStages, scenarioAside } from './path'
 
+// The line is drawn against an underlier, so a sample with none is given an index that nothing reads: such a product stays valid, and its
+// line still draws its last coupon.
+const index = sampleProducts.find(({ product }) => product.underlier?.kind === 'single')!.product.underlier!
+const lined = sampleProducts.map((sample) => ({ ...sample, product: { ...sample.product, underlier: sample.product.underlier ?? index } }))
+
 type Closes = { lowestClose?: number; highestClose?: number }
 
 // Every level a product reads in a scenario: the initial level, set to 100 or a basket's starting level, the final level, and a level
 // on each review before the last. The calculation list is built as the app builds it, so stages can be checked against its titles.
 function scenario(note: Product, final: number, review: number, issuerCallsOnReview?: number, closes: Closes = {}) {
-  if (note.underlier.kind === 'rate') throw new Error('A rate is read as a level, so it has no payoff line drawn against a change.')
-  const initial = note.underlier.kind === 'basket' ? basketStartingLevel : note.underlier.determination.initial.kind === 'given' ? note.underlier.determination.initial.level : 100
+  const { underlier } = note
+  if (underlier === undefined || underlier.kind === 'rate') throw new Error('Only a payoff read as a change of an underlier has a line drawn against one.')
+  const initial = underlier.kind === 'basket' ? basketStartingLevel : underlier.determination.initial.kind === 'given' ? underlier.determination.initial.level : 100
   const finalLevel = final * initial / 100
   // A cliquet's levels are a path whose periods share the return equally.
-  const { final: end } = note.underlier.determination
+  const { final: end } = underlier.determination
   const periods = end.kind === 'cliquet' ? cliquetPeriodsOf(note.term, end)! : 0
   const observed: number[] = end.kind === 'cliquet' ? Array.from({ length: periods }, (_, i) => initial * (1 + (final / 100 - 1) / periods) ** (i + 1)) : Array(observationCountOf(end)).fill(finalLevel)
-  const initialObservations = note.underlier.kind === 'single' ? Array(initialObservationCountOf(note.underlier.determination.initial)).fill(initial) : []
-  const basket = note.underlier.kind === 'basket' ? basketBreakdown(note.underlier, note.underlier.components.map(() => observed)) : undefined
+  const initialObservations = underlier.kind === 'single' ? Array(initialObservationCountOf(underlier.determination.initial)).fill(initial) : []
+  const basket = underlier.kind === 'basket' ? basketBreakdown(underlier, underlier.components.map(() => observed)) : undefined
   // A floating coupon reads a reference rate on each of its reviews after any initial fixed period: 4% a year on each here.
   const floats = note.coupon !== undefined && floatingRateOf(note.coupon) !== undefined
   const rates = floats ? Array<number>(scheduleReviews(note.term, note.coupon!.schedule)!.filter(({ month }) => !inInitialFixedPeriod(note.coupon!, month)).length - 1).fill(0.04) : undefined
@@ -62,7 +68,7 @@ function checkLines(note: Product, closes: (final: number) => Closes = () => ({}
 describe('the calculation path', () => {
   // An amortizing note has no payoff line: its payments read no level, so the panel draws no chart. A rate is read as a level, so its
   // chart is drawn against the rate, with no line built from a change.
-  for (const { name, product } of sampleProducts.filter(({ product }) => amortizationOf(product.redemption) === undefined && product.underlier.kind !== 'rate')) {
+  for (const { name, product } of lined.filter(({ product }) => amortizationOf(product.redemption) === undefined && product.underlier.kind !== 'rate')) {
     it(`builds the payoff line of ${name}`, () => checkLines(product))
   }
 
@@ -121,7 +127,7 @@ describe('the calculation path', () => {
   })
 
   // Synthetic features no sample has: barriers observed on every close, with a rebate and protection, and a deposit's minimum return.
-  const single = sampleProducts.find(({ product }) => product.underlier.kind === 'single')!.product.underlier
+  const single = index
   const daily: Product = {
     wrapper: 'note', principalAmount: 1000, term: { months: 12 }, redemption: { kind: 'bullet' }, underlier: single,
     payoff: {
@@ -153,7 +159,7 @@ describe('the calculation path', () => {
 describe('the aside at maturity', () => {
   const floats = (note: Product) => note.coupon !== undefined && floatingRateOf(note.coupon) !== undefined
   const accrues = (note: Product) => note.coupon?.accrual !== undefined
-  const reads = sampleProducts.filter(({ product }) => product.underlier.kind === 'rate' || floats(product) || accrues(product))
+  const reads = lined.filter(({ product }) => product.underlier.kind === 'rate' || floats(product) || accrues(product))
 
   it('covers a floating coupon, a range accrual and a rate underlier', () => {
     expect(reads.some(({ product }) => floats(product))).toBe(true)
@@ -167,7 +173,7 @@ describe('the aside at maturity', () => {
       initial: 100, final: 100,
       ...(floats(note) ? { lastReferenceRate: 0.061 } : {}),
       ...(accrues(note) ? { lastAccrualShare: 0.9 } : {}),
-      ...(note.underlier.kind === 'rate' ? { finalRate: 0.042 } : {}),
+      ...(note.underlier?.kind === 'rate' ? { finalRate: 0.042 } : {}),
     }
     const options = {
       referenceRates: floats(note) ? Array.from({ length: before }, (_, i) => 0.03 + 0.001 * i) : undefined,

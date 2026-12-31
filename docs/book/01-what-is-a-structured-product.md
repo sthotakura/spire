@@ -7,6 +7,10 @@ equity and equity-index references. The product does not simply pass through the
 underlier's performance: its rules decide how that performance affects the
 payment.
 
+Some products sold beside these read no underlier: a callable note whose coupon
+changes from a fixed to a floating rate repays principal whatever any market does.
+SPIRe can state them too, and [Underliers](05-underliers.md#a-product-with-no-underlier) explains when a product needs none.
+
 ## The parts
 
 SPIRe describes a product as several separate concepts:
@@ -14,7 +18,7 @@ SPIRe describes a product as several separate concepts:
 - **Wrapper:** the contractual form, such as a note, certificate or deposit.
 - **Redemption:** when the product ends, and whether it pays the maturity payoff or a call amount, or repays principal in instalments.
 - **Term:** the scheduled length of the product, as a duration.
-- **Underlier:** what the product reads, and how its change is determined.
+- **Underlier:** what the product reads, and how its change is determined. A product none of whose terms reads one has none.
 - **Payoff:** the rules that turn that change into the contractual maturity payment.
 - **Coupon:** any payment made on reviews during the term, fixed or contingent.
 - **Settlement:** whether the product pays in cash or delivers shares of the underlier.
@@ -101,8 +105,8 @@ taxonomy calls a bonus certificate, or a bonus outperformance certificate when t
 rise is leveraged, and a twin-win certificate when a fall above the barrier is paid
 as a gain. A fixed return paid as a minimum from a level up is a digital return,
 which issuers put in the title as a digital return note. A note that repays its
-principal in instalments is an amortizing note; it reads no underlier, so it has no
-category.
+principal in instalments is an amortizing note. A product with no underlier, as that note can be,
+shows no category, because the Swiss categories describe how a payment follows one.
 
 Both are hints. The structure remains the authoritative description of what the
 product pays.

@@ -36,7 +36,7 @@ export function settlementFormula(note: Product): FormulaLine[] {
   const downside = downsideOf(note)
   if (note.settlement !== 'delivery' || downside === undefined) return []
   const { rate, buffer } = downside
-  const worstOf = note.underlier.kind === 'basket'
+  const worstOf = note.underlier?.kind === 'basket'
   const withCash = Math.abs(1 - rate * (1 - (buffer ?? 0))) > 1e-9
   return [{
     lead: 'Delivery',

@@ -55,7 +55,7 @@ One public note on the worst of two indices pays, on each quarterly coupon date,
 
 Each is 10 × max(0%, reference rate + 2.75%) ÷ 4, rounded to four decimals. Below −2.75% the floor holds the coupon at zero: the coupon can be nothing, but never negative. Two other public notes, without equity, show a cap: one floats at SOFR plus 0.25% between 0.00% and 7.00% ([Morgan Stanley, 424B2](https://www.sec.gov/Archives/edgar/data/895421/000183988225015645/ms6751_424b2-08126.htm)), another at SOFR plus 0.17% with a floor of 0.10% and no cap ([Morgan Stanley, 424B2](https://www.sec.gov/Archives/edgar/data/895421/000095010324004958/dp209499_424b2-ps1703.htm)).
 
-Drawn against the reference rate, the coupon rate is flat at the floor, rises one for one above floor − spread, and with a cap is flat again from cap − spread. The chart below is synthetic: the Citi terms with a 7% cap added, which the Citi note does not have, so that both corners show. Each dot is a review of a scenario with reference rates of −4%, 1%, 3% and 6%: the first is held at the floor and the last at the cap. The dashed line is the reference rate plus the spread with neither bound. The builder draws this chart under the payoff chart for any floating coupon.
+Drawn against the reference rate, the coupon rate is flat at the floor, rises one for one above floor − spread, and with a cap is flat again from cap − spread. The chart below is synthetic: the Citi terms with a 7% cap added, which the Citi note does not have, so that both corners show. Each dot is a review of a scenario with reference rates of −4%, 1%, 3% and 6%: the first is held at the floor and the last at the cap. The dashed line is the reference rate plus the spread with neither bound. The builder draws this chart under the payoff chart for any floating coupon, or on its own when the product has no underlier.
 
 ![Coupon rate of a floating coupon at the reference rate plus 2.75% a year, with a 0% floor and a 7% cap, and four quarterly reviews](charts/floating-coupon-rate.svg)
 
@@ -194,6 +194,8 @@ Each coupon is 1,000 × 8% × share × 3 ÷ 12. If the issuer calls in month 15,
 
 ## Seen against the final level
 
+A product with [no underlier](05-underliers.md#a-product-with-no-underlier) has no final level, so it has no payoff chart: its coupons are in the payments table, and a floating or range accrual coupon has the review table too. What follows is for a product with one.
+
 The payoff chart draws what the product pays at the end of its term, if no earlier review called it, against the final level. With a contingent coupon the line steps up at the coupon barrier by one coupon, the last review's own. The remembered coupons depend on the path, so they are not drawn; the review table and the calculation show them. The review table works out the coupon of each review, such as 1,000 × 10% × 3/12 = 25 for a quarterly review, or 2 × 1,000 × 10% × 3/12 = 50 when a remembered coupon is paid with it. Only the result is rounded, so the sum is the one paid. The last review is in the table too: it reads the final level, which is set with the payoff's levels, so its row shows that level and the coupon it pays, beside the maturity payment. The calculation works out every coupon the same way.
 
 When the coupon barrier equals the downside barrier, the two steps are at the same level and add up. With quarterly reviews over a year, an 11.50% coupon (28.75 a review) and both barriers at 70%, a final level just below 70 pays 699.90 and a final level of 70 pays 1,028.75, as the 70% note's table of payments shows.
@@ -323,7 +325,7 @@ modelled on, on synthetic indices:
   the JPMorgan note above. Three years, a coupon each quarter of 4.10% a year
   for the first 12 months, then the reference rate + 0.75% a year, at least 0%,
   an issuer call on any quarterly review from month 24, and principal at
-  maturity. The reference rate for each floating quarter is set in the review
+  maturity. It has no underlier, and nor do the range accrual notes below. The reference rate for each floating quarter is set in the review
   table.
 - [Worst-of autocallable floating contingent coupon note](https://sthotakura.github.io/spire/?example=worst-of-autocallable-floating-contingent-coupon-note):
   the Barclays note. Five years on the worst of two funds, a coupon each half

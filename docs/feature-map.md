@@ -66,7 +66,7 @@ Whether a trigger-based change of coupon type exists in public notes has not bee
 
 ## Open questions
 
-- **Floating rates need a rate underlier.** Today the underlier is an equity or equity index. A floating coupon, or a range accrual on a rate, needs a synthetic reference rate as a second kind of underlier.
+- **Floating rates need a rate underlier.** *Settled:* a reference rate is a term of the coupon, not an underlier ([floating-coupon.md](floating-coupon.md)), so a product that reads nothing else has no underlier ([no-underlier.md](no-underlier.md)).
 - **Coupons need dates.** Every coupon and early redemption is observed on a schedule, which depends on the observation-dates proposal ([observation-dates.md](observation-dates.md)).
 - **One trigger, several effects.** A switch, an autocall and a barrier all test the underlier against a level on some dates. Whether they share one trigger concept is open.
 - **Definitions still needed:** additional upside, the accrual rules of a dual range accrual, and whether a trigger can switch a coupon's type.

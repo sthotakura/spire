@@ -1,5 +1,5 @@
 import { annualisedReturnOfPayments, type CouponTest, type RedemptionOutcome, type ReviewTest } from '../domain/autocall'
-import { amortizationOf, annualisedReturn, autocallOf, barrierLevelAt, callAmountAtReview, callReviewCount, couponAtRate, firstReviewMonthOf, floatingRateOf, hasNonCallPeriod, holderPutOf, isExplicitSchedule, issuerCallOf, mechanismReviewCount, callsOf, monthsPerReview, reviewCount, reviewDates, scheduleReviews, triggerAtReview, type Autocall, type CallMechanism, type HolderPut, type IssuerCall, type Product, type ReviewDate } from '../domain/note'
+import { amortizationOf, annualisedReturn, autocallOf, barrierLevelAt, callAmountAtReview, callReviewCount, couponAtRate, firstReviewMonthOf, floatingRateOf, hasNonCallPeriod, holderPutOf, isExplicitSchedule, issuerCallOf, mechanismReviewCount, repaymentOf, callsOf, monthsPerReview, reviewCount, reviewDates, scheduleReviews, triggerAtReview, type Autocall, type CallMechanism, type HolderPut, type IssuerCall, type Product, type ReviewDate } from '../domain/note'
 import type { CalculationStep } from './calculation'
 import type { FormulaLine } from './formula'
 import { firstMonthsPhrase, rangePhrase, statedReviewsPhrase } from './summary'
@@ -8,6 +8,9 @@ const units = (value: number) => Math.abs(value).toLocaleString('en-US', { maxim
 const percent = (fraction: number) => `${(fraction * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`
 const monthsPhrase = (months: number) => `${months} ${months === 1 ? 'month' : 'months'}`
 const yearsPhrase = (months: number) => `${(months / 12).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${months === 12 ? 'year' : 'years'}`
+
+// Words that say a payment does not depend on the underlier, left out when the product has none.
+const unlessNone = (note: Product, text: string) => (note.underlier === undefined ? '' : text)
 
 // The sentence about how the product ended, from the reviews. A called product says which review, at what level, and what it
 // pays; one that ran to the end of its term says no review reached the trigger, and the maturity payment follows in the outcome.
@@ -137,7 +140,7 @@ export function couponFormula(note: Product): FormulaLine[] {
     const pay: FormulaLine['segments'][number] = { text: 'Principal × Rate × Months between coupon reviews ÷ 12', concept: 'coupon' }
     // Floating takes no memory, so a missed coupon is never paid later.
     const segments: FormulaLine['segments'] = note.coupon.barrier === undefined
-      ? [{ text: 'On each ' }, { text: 'coupon review', concept: 'coupon-schedule' }, { text: ' until it ends, pay ' }, pay, { text: ', whatever the level, where ' }, rate]
+      ? [{ text: 'On each ' }, { text: 'coupon review', concept: 'coupon-schedule' }, { text: ' until it ends, pay ' }, pay, { text: `${unlessNone(note, ', whatever the level')}, where ` }, rate]
       : [{ text: 'On each ' }, { text: 'coupon review', concept: 'coupon-schedule' }, { text: ' until it ends, if ' }, { text: 'Level ≥ Coupon barrier × Initial level', concept: 'coupon-barrier' }, { text: ', pay ' }, pay, { text: ', where ' }, rate, { text: '; a missed coupon is not paid later', concept: 'memory' }]
     return [{ lead: 'Coupon', segments: [...segments, { text: '. A coupon review on the date the product ends pays with it' }] }]
   }
@@ -150,7 +153,7 @@ export function couponFormula(note: Product): FormulaLine[] {
         { text: 'coupon review', concept: 'coupon-schedule' },
         { text: ' until it ends, pay ' },
         { text: 'Principal × Rate × Days in range ÷ Days in the period × Months between coupon reviews ÷ 12', concept: 'coupon' },
-        { text: ', whatever the level, where ' },
+        { text: `${unlessNone(note, ', whatever the level')}, where ` },
         { text: `a day is in range when ${accrual.lowerBound === undefined ? '' : `${ratePercent(accrual.lowerBound)} ≤ `}${accrual.reference.trim() || 'the reference'} ≤ ${ratePercent(accrual.upperBound)}`, concept: 'coupon' },
         { text: '. A coupon review on the date the product ends pays with it' },
       ],
@@ -164,7 +167,7 @@ export function couponFormula(note: Product): FormulaLine[] {
         { text: 'coupon review', concept: 'coupon-schedule' },
         { text: ' until it ends, pay ' },
         { text: 'Principal × Rate × Months between coupon reviews ÷ 12', concept: 'coupon' },
-        { text: ', whatever the level. A coupon review on the date the product ends pays with it' },
+        { text: `${unlessNone(note, ', whatever the level')}. A coupon review on the date the product ends pays with it` },
       ],
     }]
   }
@@ -251,7 +254,7 @@ const calledSteps = (note: Product, outcome: RedemptionOutcome): Array<Omit<Calc
     ? { title: 'Annualised return', how: `(${units(outcome.payment)} ÷ ${units(note.principalAmount)})^(12 ÷ ${monthsPhrase(outcome.months)}) − 1, over the time it lasted`, value: `${signedAnnual(annualisedReturn(outcome.payment, note.principalAmount, outcome.months))} a year`, concept: outcome.endedBy === 'issuer-call' ? 'issuer-call-amount' : outcome.endedBy === 'holder-put' ? 'holder-put' : 'call-amount' }
     : totalPaidStep(outcome),
   ...(note.coupon === undefined ? [] : [totalReturnStep(note, outcome), annualisedReturnStep(note, outcome)]),
-  { title: 'If it had run to maturity', how: `It was ${outcome.endedBy === 'holder-put' ? 'put' : 'called'}, so none of this is paid. The steps below are what the payoff would have paid at maturity.`, value: '', heading: true },
+  { title: 'If it had run to maturity', how: `It was ${outcome.endedBy === 'holder-put' ? 'put' : 'called'}, so none of this is paid. ${note.underlier === undefined ? 'The step below is what it would have repaid at maturity.' : 'The steps below are what the payoff would have paid at maturity.'}`, value: '', heading: true },
 ]
 
 // A return a year with a true minus when it is a loss, as a put below principal can be.
@@ -297,7 +300,7 @@ function couponEntries(note: Product, outcome: RedemptionOutcome): Array<{ month
     const [first, last] = [run[0], run.at(-1)!]
     const title = `Coupons on reviews ${first.review}–${last.review} of ${count}, months ${first.month}–${last.month}`
     const paid = units(run.reduce((sum, test) => sum + test.paid, 0))
-    if (couponBarrier === undefined || first.barrierLevel === undefined) return { title, how: `${unconditional(first)}, paid whatever the level: ${couponWorking(note, first, run.length)}`, value: paid, concept: 'coupon' }
+    if (couponBarrier === undefined || first.barrierLevel === undefined) return { title, how: `${unconditional(first)}${unlessNone(note, ', paid whatever the level')}: ${couponWorking(note, first, run.length)}`, value: paid, concept: 'coupon' }
     const barrier = `the coupon barrier, ${percent(couponBarrier)} × initial level = ${units(first.barrierLevel)}`
     if (!first.met) {
       const after = coupon.memory ? `, so their coupons are remembered: ${coupons(last.remembered)} unpaid` : ', so their coupons are missed and not paid later'
@@ -309,7 +312,7 @@ function couponEntries(note: Product, outcome: RedemptionOutcome): Array<{ month
     const title = `Coupon on review ${test.review} of ${count}, month ${test.month}`
     // A fixed coupon reads no level: every review pays. Its tests have no level, and a contingent coupon's always have one.
     if (couponBarrier === undefined || test.barrierLevel === undefined) {
-      return { title, how: `${unconditional(test)}, paid whatever the level: ${couponWorking(note, test, test.coupons)}`, value: units(test.paid), concept: 'coupon' as const }
+      return { title, how: `${unconditional(test)}${unlessNone(note, ', paid whatever the level')}: ${couponWorking(note, test, test.coupons)}`, value: units(test.paid), concept: 'coupon' as const }
     }
     const level = test.month === note.term.months ? `Final level ${units(test.level)}` : units(test.level)
     const barrier = `the coupon barrier, ${percent(couponBarrier)} × initial level = ${units(test.barrierLevel)}`
@@ -431,12 +434,13 @@ export const annualisedReturnStep = (note: Product, outcome: RedemptionOutcome):
 
 // The steps after the payoff for a product with a coupon that ran to the end of its term: the payoff payment plus the last review's
 // coupons, then the total paid, the total return and the return a year. A called product states them with the call, so it has none here,
-// and nor does an amortizing one, which has no payoff and states them with its instalments.
+// and nor does an amortizing one, which has no payoff and states them with its instalments. With no underlier the product repays principal
+// in place of a payoff.
 export function couponClosingSteps(note: Product, outcome: RedemptionOutcome): Array<Omit<CalculationStep, 'n'>> {
-  if (note.coupon === undefined || outcome.calledAtReview !== undefined || outcome.maturity === undefined) return []
+  if (note.coupon === undefined || outcome.calledAtReview !== undefined || outcome.instalments !== undefined) return []
   const last = outcome.coupons.at(-1)?.paid ?? 0
   return [
-    { title: 'Paid at maturity', how: `${units(outcome.maturity.payment)} from the payoff + coupon ${units(last)} on the last review`, value: units(outcome.payment), result: true, concept: 'coupon' },
+    { title: 'Paid at maturity', how: `${units(outcome.maturity?.payment ?? repaymentOf(note))} ${outcome.maturity === undefined ? 'repaid' : 'from the payoff'} + coupon ${units(last)} on the last review`, value: units(outcome.payment), result: true, concept: 'coupon' },
     totalPaidStep(outcome),
     totalReturnStep(note, outcome),
     annualisedReturnStep(note, outcome),
@@ -469,19 +473,19 @@ export function explainCoupons(note: Product, outcome: RedemptionOutcome): strin
     const fixed = tested - paying.length
     const reviews = (count: number) => `${count} coupon ${count === 1 ? 'review' : 'reviews'}`
     return paying.length === 0
-      ? `It ended ${outcome.months <= coupon.initialFixedPeriod.months ? 'in its initial fixed period' : 'before its first floating coupon review'}, so it paid a fixed coupon on ${tested === 1 ? 'the one coupon review' : `each of the ${tested} coupon reviews`} it lasted for, whatever the underlier did: ${units(paid)} in coupons.${total}`
-      : `It paid a fixed coupon on its first ${reviews(fixed)}, then a floating coupon on ${reviews(paying.length)}, whatever the underlier did, ${paying.length === 1 ? 'the' : 'each'} floating one${rates.replace(/^ each/, '')}: ${units(paid)} in coupons.${total}`
+      ? `It ended ${outcome.months <= coupon.initialFixedPeriod.months ? 'in its initial fixed period' : 'before its first floating coupon review'}, so it paid a fixed coupon on ${tested === 1 ? 'the one coupon review' : `each of the ${tested} coupon reviews`} it lasted for${unlessNone(note, ', whatever the underlier did')}: ${units(paid)} in coupons.${total}`
+      : `It paid a fixed coupon on its first ${reviews(fixed)}, then a floating coupon on ${reviews(paying.length)}${unlessNone(note, ', whatever the underlier did')}, ${paying.length === 1 ? 'the' : 'each'} floating one${rates.replace(/^ each/, '')}: ${units(paid)} in coupons.${total}`
   }
   if (floating !== undefined && coupon.barrier === undefined) {
-    return `It paid its floating coupon on ${tested === 1 ? 'the one coupon review' : `each of the ${tested} coupon reviews`} it lasted for, whatever the underlier did,${rates}: ${units(paid)} in coupons.${total}`
+    return `It paid its floating coupon on ${tested === 1 ? 'the one coupon review' : `each of the ${tested} coupon reviews`} it lasted for${unlessNone(note, ', whatever the underlier did')},${rates}: ${units(paid)} in coupons.${total}`
   }
   if (coupon.accrual !== undefined) {
     const full = outcome.coupons.filter((test) => test.accrualShare === 1).length
     const none = outcome.coupons.filter((test) => test.accrualShare === 0).length
     const counts = [full ? `${full === tested ? 'every one' : full} paid in full, every day in range` : '', none ? `${none === tested ? 'every one' : none} paid nothing, no day in range` : ''].filter(Boolean).join(', and ')
-    return `It paid its range accrual coupon on ${tested === 1 ? 'the one coupon review' : `each of the ${tested} coupon reviews`} it lasted for, whatever the underlier did, in proportion to the days ${coupon.accrual.reference.trim() || 'the reference'} was ${rangePhrase(coupon.accrual, ratePercent)}${counts ? `; ${counts}` : ''}: ${units(paid)} in coupons.${total}`
+    return `It paid its range accrual coupon on ${tested === 1 ? 'the one coupon review' : `each of the ${tested} coupon reviews`} it lasted for${unlessNone(note, ', whatever the underlier did')}, in proportion to the days ${coupon.accrual.reference.trim() || 'the reference'} was ${rangePhrase(coupon.accrual, ratePercent)}${counts ? `; ${counts}` : ''}: ${units(paid)} in coupons.${total}`
   }
-  if (coupon.barrier === undefined || first.barrierLevel === undefined) return `It paid its fixed coupon on ${tested === 1 ? 'the one coupon review' : `each of the ${tested} coupon reviews`} it lasted for, whatever the underlier did: ${units(paid)} in coupons.${total}`
+  if (coupon.barrier === undefined || first.barrierLevel === undefined) return `It paid its fixed coupon on ${tested === 1 ? 'the one coupon review' : `each of the ${tested} coupon reviews`} it lasted for${unlessNone(note, ', whatever the underlier did')}: ${units(paid)} in coupons.${total}`
   const barrier = units(first.barrierLevel)
   const opening = met === 0
     ? `None of the ${tested} coupon reviews it lasted for was at or above the ${barrier} coupon barrier, so it paid no coupon.`

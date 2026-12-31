@@ -1,4 +1,4 @@
-import { annualisedReturn, barrierLevelAt, type Barrier, deliveryFrom, downsideOf, type BarrierAbsoluteReturn, cliquetBreakdown, rankedReturns, singleFinalLevel, type TieredRange, initialLevelFrom, upsideOf, type BasketBreakdown, type ParticipationDirection, type PaymentBreakdown, type Product, type SingleProduct } from '../domain/note'
+import { annualisedReturn, barrierLevelAt, type Barrier, deliveryFrom, downsideOf, type BarrierAbsoluteReturn, cliquetBreakdown, rankedReturns, repaymentOf, singleFinalLevel, type TieredRange, initialLevelFrom, upsideOf, type BasketBreakdown, type ParticipationDirection, type PaymentBreakdown, type Product, type SingleProduct } from '../domain/note'
 import { inReturnWords } from './cliquet'
 import type { ConceptId } from './concepts'
 import { deliveryStep } from './settlement'
@@ -49,7 +49,7 @@ function participationStep(note: Product, breakdown: PaymentBreakdown, direction
   // The buffer and the barrier belong to downside participation, so only its step gives them as the reason.
   const reason = knockedOut ? 'the upside barrier is reached, so participation ends'
     : buffer !== undefined && breakdown.underlierReturn < 0 ? 'the buffer absorbs the whole fall'
-    : direction === 'downside' && breakdown.barrierReached === false && breakdown.underlierReturn < 0 ? `the ${downsideOf(note)?.barrier?.observation === 'daily-close' ? 'lowest close' : note.underlier.kind === 'basket' ? 'basket level' : 'final level'} is not below the downside barrier`
+    : direction === 'downside' && breakdown.barrierReached === false && breakdown.underlierReturn < 0 ? `the ${downsideOf(note)?.barrier?.observation === 'daily-close' ? 'lowest close' : note.underlier?.kind === 'basket' ? 'basket level' : 'final level'} is not below the downside barrier`
       : `applies only when the return is ${direction === 'upside' ? 'positive' : 'negative'}`
   return contribution === 0
     ? { title, how: `${how} · ${reason}`, value: '0%', muted: true, concept: direction }
@@ -195,7 +195,7 @@ const ratePercent = (fraction: number) => `${(fraction * 100).toLocaleString('en
 
 function tieredRangeSteps(note: Product, tiered: TieredRange, b: PaymentBreakdown, finalName: string, finalLevel: number): Array<Omit<CalculationStep, 'n'>> {
   const t = b.tieredRange!
-  const rate = note.underlier.kind === 'rate'
+  const rate = note.underlier?.kind === 'rate'
   const steps = tiered.tiers.map(({ lowerBound, upperBound, amount }, index): Omit<CalculationStep, 'n'> => {
     const reason = index === t.tier ? 'inside it, the narrowest range that holds it, so it pays'
       : t.tier !== undefined && index > t.tier ? `inside it, but range ${t.tier + 1} is narrower` : 'outside it'
@@ -208,22 +208,38 @@ function tieredRangeSteps(note: Product, tiered: TieredRange, b: PaymentBreakdow
   return steps
 }
 
+// The return over the whole term as a return a year, for one payment at maturity.
+const annualisedStep = (note: Product, payment: number): Omit<CalculationStep, 'n'> => {
+  const years = note.term.months / 12
+  return { title: 'Annualised return', how: `(${formatAmount(payment)} ÷ ${formatAmount(note.principalAmount)})^(1 ÷ ${formatAmount(years)} ${years === 1 ? 'year' : 'years'}) − 1`, value: `${formatPercent(annualisedReturn(payment, note.principalAmount, note.term.months))} a year` }
+}
+
+// With no underlier nothing is measured: the product repays principal, and on a deposit any minimum return.
+export function repaymentSteps(note: Product): CalculationStep[] {
+  const { minimumReturn } = note.payoff
+  const payment = repaymentOf(note)
+  return [
+    { title: 'Payment at maturity', how: minimumReturn === undefined ? 'Principal, repaid in full' : `${formatAmount(note.principalAmount)} × (1 + ${formatPercent(minimumReturn)})`, value: formatAmount(payment), result: true, concept: minimumReturn === undefined ? 'payoff' as const : 'minimum-return' as const },
+    annualisedStep(note, payment),
+  ].map((step, index) => ({ ...step, n: index + 1 }))
+}
+
 // The worked calculation of the maturity payment from the observed levels: those on the final dates and, for lookback, those
 // from the pricing date on. A basket's levels come measured, asset by asset, in its breakdown. Every number comes from the
 // payment breakdown.
 export function calculationSteps(note: Product, breakdown: PaymentBreakdown, observedLevels: number[], initialObservations: number[], basket?: BasketBreakdown): CalculationStep[] {
   const b = breakdown
   const principal = note.principalAmount
+  if (note.underlier === undefined) return repaymentSteps(note)
   // A rate is read as it is on the final date, by a tiered range return, the only payoff it takes.
   if (note.underlier.kind === 'rate') {
     const tiered = note.payoff.tieredRange
     if (tiered === undefined || b.tieredRange === undefined) return []
     const name = note.underlier.name.trim() || 'the rate'
-    const years = note.term.months / 12
     return [
       { title: `${name[0].toUpperCase()}${name.slice(1)} on the final date`, how: 'The rate the ranges read, as a rate a year', value: ratePercent(b.tieredRange.level), concept: 'final-level' as const },
       ...tieredRangeSteps(note, tiered, b, 'the rate', b.tieredRange.level),
-      { title: 'Annualised return', how: `(${formatAmount(b.payment)} ÷ ${formatAmount(principal)})^(1 ÷ ${formatAmount(years)} ${years === 1 ? 'year' : 'years'}) − 1`, value: `${formatPercent(annualisedReturn(b.payment, principal, note.term.months))} a year` },
+      annualisedStep(note, b.payment),
     ].map((step, index) => ({ ...step, n: index + 1 }))
   }
   const { principalProtection } = note.payoff
@@ -241,8 +257,7 @@ export function calculationSteps(note: Product, breakdown: PaymentBreakdown, obs
   const tiered = note.payoff.tieredRange
   if (tiered !== undefined) {
     steps.push(...tieredRangeSteps(note, tiered, b, basket ? 'basket level' : 'final level', finalLevel))
-    const years = note.term.months / 12
-    steps.push({ title: 'Annualised return', how: `(${formatAmount(b.payment)} ÷ ${formatAmount(principal)})^(1 ÷ ${formatAmount(years)} ${years === 1 ? 'year' : 'years'}) − 1`, value: `${formatPercent(annualisedReturn(b.payment, principal, note.term.months))} a year` })
+    steps.push(annualisedStep(note, b.payment))
     return steps.map((step, index) => ({ ...step, n: index + 1 }))
   }
   const factor = note.redemption.adjustmentFactor ?? 1
@@ -310,7 +325,6 @@ export function calculationSteps(note: Product, breakdown: PaymentBreakdown, obs
   }
   if (note.settlement === 'delivery') steps.push(deliveryStep(note, deliveryFrom(note, b, finalLevel, basket)))
   // Derived from the term, as issuers state an annual yield beside each payment. It is not a term of the product.
-  const years = note.term.months / 12
-  steps.push({ title: 'Annualised return', how: `(${formatAmount(b.payment)} ÷ ${formatAmount(principal)})^(1 ÷ ${formatAmount(years)} ${years === 1 ? 'year' : 'years'}) − 1`, value: `${formatPercent(annualisedReturn(b.payment, principal, note.term.months))} a year` })
+  steps.push(annualisedStep(note, b.payment))
   return steps.map((step, index) => ({ ...step, how: inReturnWords(note, step.how), n: index + 1 }))
 }

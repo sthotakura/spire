@@ -104,7 +104,7 @@ describe('the long-dated snowball autocallable buffered note', () => {
 // The Barclays level-pay amortizing note's pricing supplement: its last 120 payments of $100.00, which end on the rows it prints.
 describe('the level-pay amortizing note', () => {
   const { product } = sampleBySlug('level-pay-amortizing-note')!
-  const instalments = redemptionOutcome(product, [], { initial: 100, final: 100 }).instalments!
+  const instalments = redemptionOutcome(product, [], {}).instalments!
   const cents = (value: number) => Math.round(value * 100) / 100
 
   it('pays 100.00 a month for 120 months', () => {
@@ -243,7 +243,7 @@ describe('the tracker with a holder put', () => {
 // 10.25% and 0.00% a year, paid for a quarter on 1,000 under 30/360.
 describe('the callable range accrual note', () => {
   const { product } = sampleBySlug('callable-range-accrual-note')!
-  const coupons = (share: number) => redemptionOutcome(product, [], { initial: 100, final: 100, lastAccrualShare: share }, { accrualShares: Array<number>(39).fill(share) }).coupons
+  const coupons = (share: number) => redemptionOutcome(product, [], { lastAccrualShare: share }, { accrualShares: Array<number>(39).fill(share) }).coupons
 
   it('has 40 quarterly coupon reviews, and reads no level', () => {
     expect(coupons(1)).toHaveLength(40)
@@ -255,7 +255,7 @@ describe('the callable range accrual note', () => {
   })
 
   it('pays principal plus that quarter\'s coupon when the issuer calls, from month 12', () => {
-    const called = redemptionOutcome(product, [], { initial: 100, final: 100, lastAccrualShare: 1 }, { issuerCallsOnReview: 1, accrualShares: Array<number>(39).fill(1) })
+    const called = redemptionOutcome(product, [], { lastAccrualShare: 1 }, { issuerCallsOnReview: 1, accrualShares: Array<number>(39).fill(1) })
     expect(called).toMatchObject({ months: 12, endedBy: 'issuer-call' })
     expect(called.payment).toBeCloseTo(1025.625, 9)
   })
@@ -265,14 +265,14 @@ describe('the callable range accrual note', () => {
 // accrual days give 0%, 2%, 4%, 6%, 8% and 8.8% a year, here paid for a quarter on 1,000 under 30/360.
 describe('the callable range accrual note from year three', () => {
   const { product } = sampleBySlug('callable-range-accrual-note-from-year-three')!
-  const coupons = (share: number) => redemptionOutcome(product, [], { initial: 100, final: 100, lastAccrualShare: share }, { accrualShares: Array<number>(39).fill(share) }).coupons
+  const coupons = (share: number) => redemptionOutcome(product, [], { lastAccrualShare: share }, { accrualShares: Array<number>(39).fill(share) }).coupons
 
   it.each([[0, 0], [15, 0.02], [30, 0.04], [45, 0.06], [60, 0.08], [66, 0.088]])('%s of 66 accrual days pays %s a year', (days, annualRate) => {
     expect(coupons(days / 66).every(({ paid }) => Math.abs(paid - (1000 * annualRate) / 4) < 1e-9)).toBe(true)
   })
 
   it('can be called first in month 36, at principal plus that quarter\'s coupon', () => {
-    const called = redemptionOutcome(product, [], { initial: 100, final: 100, lastAccrualShare: 1 }, { issuerCallsOnReview: 1, accrualShares: Array<number>(39).fill(1) })
+    const called = redemptionOutcome(product, [], { lastAccrualShare: 1 }, { issuerCallsOnReview: 1, accrualShares: Array<number>(39).fill(1) })
     expect(called.months).toBe(36)
     expect(called.payment).toBeCloseTo(1022, 9)
   })
@@ -283,7 +283,7 @@ describe('the callable range accrual note from year three', () => {
 // to four decimals: 100 × 3.90% × 58/93 × 90/360 is 0.60806.
 describe('the range accrual note on an overnight rate', () => {
   const { product } = sampleBySlug('range-accrual-note-on-an-overnight-rate')!
-  const paid = (share: number) => redemptionOutcome(product, [], { initial: 100, final: 100, lastAccrualShare: share }, { accrualShares: Array<number>(7).fill(share) })
+  const paid = (share: number) => redemptionOutcome(product, [], { lastAccrualShare: share }, { accrualShares: Array<number>(7).fill(share) })
 
   it.each([[92, 92, 9.75], [58, 93, 6.080645], [0, 91, 0]])('%s of %s days in range pays %s a quarter on 1,000', (days, of, coupon) => {
     expect(paid(days / of).coupons.every(({ paid: amount }) => Math.abs(amount - coupon) < 1e-6)).toBe(true)

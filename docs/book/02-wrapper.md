@@ -75,8 +75,14 @@ rules. Any amount above an applicable protection or insurance limit remains
 subject to the bank's ability to pay.
 
 SPIRe treats a deposit as a distinct wrapper because its repayment behaviour is
-not the same as a note's. A fixed deposit is outside this model: it has no
-underlier-linked payoff to explain.
+not the same as a note's.
+
+A deposit that pays a fixed rate and reads no underlier is ordinary bank debt,
+not a structured product. SPIRe can state one, because the same parts describe
+it. What makes such a deposit worth showing is a term beside the interest: a
+deposit of 1,000 for three years at 4.5% a year, paid quarterly, that the bank
+may call at principal on any quarterly review from month 12 pays 1,135.00 in all
+if it is held to maturity, and 1,045.00 if it is called in month 12.
 
 ## What the wrapper does not decide
 
@@ -84,7 +90,7 @@ The wrapper should not be used as a shortcut for the rest of the structure.
 These are separate questions:
 
 - When does the product redeem?
-- What underlier is observed?
+- What underlier is observed, if any?
 - How are its initial and final levels determined?
 - How does the payoff treat a rise or fall?
 

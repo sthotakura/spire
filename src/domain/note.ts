@@ -339,6 +339,15 @@ export interface DeterminedLevels {
   finalRate?: number
 }
 
+// What a scenario states at the end of the term for a product with no underlier: what its coupon reads, and no level (docs/no-underlier.md).
+export interface NoLevels extends Pick<DeterminedLevels, 'lastReferenceRate' | 'lastAccrualShare'> {
+  initial?: undefined
+  final?: undefined
+  lowestClose?: undefined
+  highestClose?: undefined
+  finalRate?: undefined
+}
+
 /**
  * The underlier produces the one return the payoff reads: which assets, where each starts, and how its change is measured.
  * A single underlier has exactly one component.
@@ -865,7 +874,12 @@ export interface Product {
    * @default "cash"
    */
   settlement?: Settlement
-  underlier: Underlier
+  /**
+   * What the payoff, an autocall or a contingent coupon reads. It is required when a term of the product reads it, and can be left out when
+   * none does: the product then repays principal, and any coupon is paid at a stated rate or from its own reference rate. A coupon's
+   * reference rate is not an underlier.
+   */
+  underlier?: Underlier
   /** The rules that turn the underlier's change into the maturity payment. With no features the product repays principal. */
   payoff: {
     /** Features are listed in the order the payment applies them: participation with its buffer and cap, then the floor. */
@@ -901,6 +915,34 @@ export interface Product {
   }
 }
 
+// The terms of a product that read its underlier, in the words a message or an unavailable option uses. Empty when nothing reads one, so
+// the product can have none. A term added to Product that reads the underlier belongs here and in the schema's condition
+// (scripts/product-schema.ts). A holder put is here because it pays the maturity formula at a level (docs/no-underlier.md).
+export function underlierReaders(note: Omit<Product, 'underlier'>): string[] {
+  const { payoff, redemption } = note
+  const directions = payoff.participations.map(({ direction }) => direction)
+  const terms: Array<[boolean, string]> = [
+    [directions.includes('upside'), 'upside participation'],
+    [directions.includes('downside'), 'downside participation'],
+    [payoff.barrierAbsoluteReturn !== undefined, 'absolute return in both directions'],
+    [payoff.digitalReturn !== undefined, 'the digital return'],
+    [payoff.tieredRange !== undefined, 'the tiered range return'],
+    [autocallOf(redemption) !== undefined, 'the autocall'],
+    [holderPutOf(redemption) !== undefined, 'the holder put'],
+    [note.coupon?.barrier !== undefined, 'the contingent coupon'],
+    [note.settlement === 'delivery', 'delivery'],
+    [(redemption.adjustmentFactor ?? 1) !== 1, 'the adjustment factor'],
+  ]
+  return terms.flatMap(([present, name]) => (present ? [name] : []))
+}
+
+function missingUnderlierIssues(note: Product): ProductIssue[] {
+  const readers = underlierReaders(note)
+  if (!readers.length) return []
+  const list = readers.length === 1 ? readers[0] : `${readers.slice(0, -1).join(', ')} and ${readers.at(-1)}`
+  return [{ field: 'underlier', message: `${list[0].toUpperCase()}${list.slice(1)} ${readers.length === 1 ? 'reads' : 'read'} an underlier, so the product needs one.` }]
+}
+
 // A product on a single asset.
 export type SingleProduct = Product & { underlier: SingleUnderlier }
 
@@ -913,7 +955,7 @@ export const withSubFeatures = (participations: Participation[], { buffer, barri
     ? { direction: 'downside', buffer, barrier, absoluteReturn, rate: participation.rate }
     : { direction: 'upside', ...(measuredFrom === undefined ? {} : { measuredFrom }), barrier: upsideBarrier, rate: participation.rate, cap })
 
-export type ProductIssueField = 'mechanisms' | 'adjustmentFactor' | 'principalAmount' | 'term' | 'underlierName' | 'basketComponents' | 'basketReturn' | 'initialLevel' | 'weights' | 'lookbackObservationCount' | 'observationCount' | 'cliquet' | 'resets' | 'periodicCap' | 'buffer' | 'barrier' | 'upsideBarrier' | 'absoluteReturn' | 'participations' | 'principalProtection' | 'cap' | 'digitalReturn' | 'minimumReturn' | 'fixedPayment' | 'barrierAbsoluteReturn' | 'lowerBarrier' | 'upperBarrier' | 'conditionalReturn' | 'schedule' | 'trigger' | 'firstReviewMonth' | 'triggerStep' | 'callAmount' | 'coupon' | 'couponSchedule' | 'settlement' | 'tieredRange'
+export type ProductIssueField = 'underlier' | 'mechanisms' | 'adjustmentFactor' | 'principalAmount' | 'term' | 'underlierName' | 'basketComponents' | 'basketReturn' | 'initialLevel' | 'weights' | 'lookbackObservationCount' | 'observationCount' | 'cliquet' | 'resets' | 'periodicCap' | 'buffer' | 'barrier' | 'upsideBarrier' | 'absoluteReturn' | 'participations' | 'principalProtection' | 'cap' | 'digitalReturn' | 'minimumReturn' | 'fixedPayment' | 'barrierAbsoluteReturn' | 'lowerBarrier' | 'upperBarrier' | 'conditionalReturn' | 'schedule' | 'trigger' | 'firstReviewMonth' | 'triggerStep' | 'callAmount' | 'coupon' | 'couponSchedule' | 'settlement' | 'tieredRange'
 
 // A barrier as an underlier level: its fraction of the level the return is measured from. Rounded to nine decimals, because
 // 1.1 × 100 is 110.00000000000001 in floating point, which would put a final level of 110 on the wrong side of a barrier at 110%.
@@ -922,7 +964,7 @@ export const barrierLevelAt = (fraction: number, initialLevel: number) => Math.r
 // Real notes can average over many more dates, such as monthly over several years, and a lookback period often observes
 // every trading day for weeks. This reference keeps the count small enough for each observed level to be set by hand.
 export const observationCountRange = { min: 2, max: 12 }
-const isObservationCount = (count: number) => Number.isInteger(count) && count >= observationCountRange.min && count <= observationCountRange.max
+export const isObservationCount = (count: number) => Number.isInteger(count) && count >= observationCountRange.min && count <= observationCountRange.max
 
 // Terms in days need a day-count convention, so the term is whole months. The upper limit keeps a monthly coupon schedule
 // short enough to read; real terms can be longer.
@@ -1014,7 +1056,7 @@ function finalIssues(final: FinalDetermination): ProductIssue[] {
 
 // The cliquet a product's final level is measured by, if it is.
 export function cliquetOf({ underlier }: Pick<Product, 'underlier'>): Cliquet | undefined {
-  return underlier.kind === 'single' && underlier.determination.final.kind === 'cliquet' ? underlier.determination.final : undefined
+  return underlier?.kind === 'single' && underlier.determination.final.kind === 'cliquet' ? underlier.determination.final : undefined
 }
 
 // Each period's starting level is one the reader sets by hand, so the count is kept small. Real notes can have more.
@@ -1029,7 +1071,7 @@ function cliquetIssues(note: Product): ProductIssue[] {
   if (cliquet === undefined) {
     const { underlier } = note
     // The type does not allow it, but a saved product may state it, and it would be read as an average.
-    return underlier.kind === 'basket' && (underlier.determination.final as FinalDetermination).kind === 'cliquet' ? [{ field: 'cliquet', message: 'A cliquet needs a single underlier.' }] : []
+    return underlier?.kind === 'basket' && (underlier.determination.final as FinalDetermination).kind === 'cliquet' ? [{ field: 'cliquet', message: 'A cliquet needs a single underlier.' }] : []
   }
   const issues: ProductIssue[] = []
   if (!Number.isFinite(cliquet.periodicCap) || cliquet.periodicCap <= 0) issues.push({ field: 'periodicCap', message: 'Periodic cap must be greater than zero.' })
@@ -1040,7 +1082,7 @@ function cliquetIssues(note: Product): ProductIssue[] {
   const [downside, upside] = [downsideOf(note), upsideOf(note)]
   const beside: Array<[boolean, string]> = [
     [note.wrapper === 'deposit', 'a deposit'],
-    [note.underlier.kind === 'single' && note.underlier.determination.initial.kind === 'lookback', 'a lookback initial level'],
+    [note.underlier?.kind === 'single' && note.underlier.determination.initial.kind === 'lookback', 'a lookback initial level'],
     [redemption.kind !== 'bullet', 'early redemption'],
     [(redemption.adjustmentFactor ?? 1) !== 1, 'an adjustment factor other than 100%'],
     [note.settlement === 'delivery', 'delivery'],
@@ -1067,7 +1109,7 @@ function fixedPaymentIssues(note: Product): ProductIssue[] {
   const [downside, upside] = [downsideOf(note), upsideOf(note)]
   const beside: Array<[boolean, string]> = [
     [note.wrapper === 'deposit', 'a deposit'],
-    [note.underlier.kind === 'rate', 'a rate underlier'],
+    [note.underlier?.kind === 'rate', 'a rate underlier'],
     [redemption.kind !== 'bullet', 'early redemption'],
     [(redemption.adjustmentFactor ?? 1) !== 1, 'an adjustment factor other than 100%'],
     [note.settlement === 'delivery', 'delivery'],
@@ -1290,8 +1332,8 @@ function holderPutIssues(note: Product): ProductIssue[] {
     && upside.barrier === undefined && upside.cap === undefined && (upside.measuredFrom ?? 'initial-level') === 'initial-level'
     && payoff.principalProtection === undefined && payoff.digitalReturn === undefined && payoff.barrierAbsoluteReturn === undefined && payoff.minimumReturn === undefined
   if (!tracker) issues.push({ field: 'mechanisms', message: 'A holder put needs a tracker: upside and downside participation at 100% each and no other payoff feature, so that its payment, the maturity formula read early, is what the product is worth under its terms.' })
-  if (underlier.kind === 'basket' && underlier.determination.basketReturn.kind !== 'weighted') issues.push({ field: 'mechanisms', message: 'A holder put cannot be combined with a worst-of, best-of or rank-weighted basket, whose return bends.' })
-  if (underlier.kind !== 'rate' && underlier.determination.final.kind === 'averaging') issues.push({ field: 'mechanisms', message: 'A holder put cannot be combined with an averaged final level, which reads dates after the put.' })
+  if (underlier?.kind === 'basket' && underlier.determination.basketReturn.kind !== 'weighted') issues.push({ field: 'mechanisms', message: 'A holder put cannot be combined with a worst-of, best-of or rank-weighted basket, whose return bends.' })
+  if (underlier !== undefined && underlier.kind !== 'rate' && underlier.determination.final.kind === 'averaging') issues.push({ field: 'mechanisms', message: 'A holder put cannot be combined with an averaged final level, which reads dates after the put.' })
   if (note.settlement === 'delivery') issues.push({ field: 'mechanisms', message: 'A holder put pays in cash: delivery is defined at the final date.' })
   return issues
 }
@@ -1398,7 +1440,7 @@ function tieredRangeIssues(note: Product, tiered: TieredRange): ProductIssue[] {
   if (!Array.isArray(tiers) || !tiers.length) issue('A tiered range return needs at least one range.')
   else {
     // On a rate the bounds are rates a year, with the limits this reference sets on a reference rate; otherwise fractions of the initial level.
-    const rate = note.underlier.kind === 'rate'
+    const rate = note.underlier?.kind === 'rate'
     const inLimits = (bound: number) => Number.isFinite(bound) && (rate ? bound >= referenceRateLimits.min && bound <= referenceRateLimits.max : bound > tierBoundLimits.min && bound <= tierBoundLimits.max)
     const limits = rate ? 'between −5% and 20% a year' : 'greater than 0% and at most 200% of the initial level'
     tiers.forEach(({ lowerBound, upperBound, amount }, index) => {
@@ -1425,7 +1467,7 @@ function tieredRangeIssues(note: Product, tiered: TieredRange): ProductIssue[] {
   // A coupon and a call are allowed beside it: issuer programmes pair a wedding cake redemption with any coupon and early redemption
   // terms, and a called note pays its call amount and never reaches the ranges. On a rate, an autocall's trigger and a coupon's barrier
   // would be shares of an initial level the rate does not have (docs/wedding-cake.md).
-  if (note.underlier.kind === 'rate') {
+  if (note.underlier?.kind === 'rate') {
     if (autocallOf(note.redemption) !== undefined) issue('An autocall cannot be combined with a rate underlier: its trigger is a share of an initial level, and a rate has none.')
     if (note.coupon?.barrier !== undefined) issue('A contingent coupon cannot be combined with a rate underlier: its barrier is a share of an initial level, and a rate has none.')
   }
@@ -1466,9 +1508,9 @@ function settlementIssues(note: Product): ProductIssue[] {
   if (downside === undefined) issues.push({ field: 'settlement', message: 'Delivery needs downside participation: without it no fall is borne, so nothing would be delivered.' })
   // Any asset of a worst-of basket can end up the worst, so each must be deliverable.
   const { underlier } = note
-  if (underlier.kind === 'rate' || underlier.components.some(({ asset }) => !deliverable(asset.kind))) issues.push({ field: 'settlement', message: 'Delivery needs stocks or fund shares: an index cannot be delivered.' })
-  if (underlier.kind === 'basket' && underlier.determination.basketReturn.kind !== 'worst-of') issues.push({ field: 'settlement', message: 'Delivery needs one stock or a worst-of basket, so that one asset is delivered.' })
-  if (underlier.kind !== 'rate' && underlier.determination.final.kind === 'averaging') issues.push({ field: 'settlement', message: 'Delivery cannot read an averaged final level: shares are worth their close, not an average.' })
+  if (underlier !== undefined && (underlier.kind === 'rate' || underlier.components.some(({ asset }) => !deliverable(asset.kind)))) issues.push({ field: 'settlement', message: 'Delivery needs stocks or fund shares: an index cannot be delivered.' })
+  if (underlier?.kind === 'basket' && underlier.determination.basketReturn.kind !== 'worst-of') issues.push({ field: 'settlement', message: 'Delivery needs one stock or a worst-of basket, so that one asset is delivered.' })
+  if (underlier !== undefined && underlier.kind !== 'rate' && underlier.determination.final.kind === 'averaging') issues.push({ field: 'settlement', message: 'Delivery cannot read an averaged final level: shares are worth their close, not an average.' })
   // A floor is not a share count and fixed cash, and no public note read has both.
   if ((note.payoff.principalProtection ?? 0) > 0) issues.push({ field: 'settlement', message: 'Delivery cannot be combined with principal protection.' })
   if (downside !== undefined && downside.rate * (1 - (downside.buffer ?? 0)) > 1 + deliveryTolerance) issues.push({ field: 'settlement', message: 'Delivery needs downside rate × (1 − buffer) to be at most 100%: above it the holder would owe the issuer cash.' })
@@ -1536,7 +1578,7 @@ export const referenceRateLimits = { min: -0.05, max: 0.2 }
 // A rank-weighted basket is read once, on the final date, as every public note read does. An autocall or a contingent coupon would rank
 // the assets again on each review (docs/rank-weighted.md).
 function rankWeightedIssues(note: Product): ProductIssue[] {
-  if (note.underlier.kind !== 'basket' || note.underlier.determination.basketReturn.kind !== 'rank-weighted') return []
+  if (note.underlier?.kind !== 'basket' || note.underlier.determination.basketReturn.kind !== 'rank-weighted') return []
   const issues: ProductIssue[] = []
   if (autocallOf(note.redemption) !== undefined) issues.push({ field: 'basketReturn', message: 'A rank-weighted basket is read on the final date only: it cannot be combined with an autocall.' })
   if (note.coupon?.barrier !== undefined) issues.push({ field: 'coupon', message: 'A rank-weighted basket is read on the final date only: it cannot be combined with a contingent coupon.' })
@@ -1544,7 +1586,8 @@ function rankWeightedIssues(note: Product): ProductIssue[] {
 }
 
 export function productIssues(note: Product): ProductIssue[] {
-  const issues: ProductIssue[] = underlierIssues(note.underlier)
+  // Without an underlier, that it is missing is one issue: the rules below about its kind say nothing.
+  const issues: ProductIssue[] = note.underlier === undefined ? missingUnderlierIssues(note) : underlierIssues(note.underlier)
   if (!Number.isFinite(note.principalAmount) || note.principalAmount <= 0) issues.push({ field: 'principalAmount', message: 'Principal must be greater than zero.' })
   const { months } = note.term
   if (!Number.isInteger(months) || months < termRange.min || months > termRange.max) issues.push({ field: 'term', message: `Term must be a whole number of months from ${termRange.min} to ${termRange.max}.` })
@@ -1556,7 +1599,7 @@ export function productIssues(note: Product): ProductIssue[] {
   // No public note combining the two was verified, so they are not combined.
   if (barrier !== undefined && buffer !== undefined) issues.push({ field: 'barrier', message: 'A downside barrier and a buffer cannot both apply to downside participation.' })
   if (barrier?.observation === 'daily-close') {
-    if (!lowestCloseAllowedOn(note.underlier)) issues.push({ field: 'barrier', message: 'A downside barrier cannot be observed daily with lookback, or with a best-of or rank-weighted basket.' })
+    if (note.underlier !== undefined && !lowestCloseAllowedOn(note.underlier)) issues.push({ field: 'barrier', message: 'A downside barrier cannot be observed daily with lookback, or with a best-of or rank-weighted basket.' })
     if (downsideOf(note)?.absoluteReturn !== undefined) issues.push({ field: 'barrier', message: 'Absolute return reads a downside barrier on the final date only.' })
   }
   const absoluteReturn = downsideOf(note)?.absoluteReturn
@@ -1581,7 +1624,7 @@ export function productIssues(note: Product): ProductIssue[] {
     // No public note combining the two was verified, so they are not combined.
     if (cap !== undefined) issues.push({ field: 'upsideBarrier', message: 'An upside barrier and a cap cannot both apply to upside participation.' })
     if (upsideBarrier.observation === 'daily-close') {
-      if (!dailyCloseAllowedOn(note.underlier)) issues.push({ field: 'upsideBarrier', message: 'An upside barrier cannot be observed daily with lookback or a basket.' })
+      if (note.underlier !== undefined && !dailyCloseAllowedOn(note.underlier)) issues.push({ field: 'upsideBarrier', message: 'An upside barrier cannot be observed daily with lookback or a basket.' })
       // With downside participation too, an early breach ends only the upside term; the downside term still reads the final return.
       // No public note was found with this combination. It is allowed as a combination of parts that are each defined (docs/daily-observation.md).
     }
@@ -1599,7 +1642,7 @@ export function productIssues(note: Product): ProductIssue[] {
     if (note.payoff.minimumReturn !== undefined) issues.push({ field: 'barrierAbsoluteReturn', message: 'Absolute return in both directions cannot be combined with a minimum return.' })
     // No public note was verified with lookback, a basket or averaging, and the average of several levels is not a close.
     const { underlier } = note
-    if (underlier.kind !== 'single' || underlier.determination.initial.kind === 'lookback' || underlier.determination.final.kind === 'averaging') {
+    if (underlier !== undefined && (underlier.kind !== 'single' || underlier.determination.initial.kind === 'lookback' || underlier.determination.final.kind === 'averaging')) {
       issues.push({ field: 'barrierAbsoluteReturn', message: 'Absolute return in both directions needs a single underlier with a fixed initial level and a final level on the final date.' })
     }
   }
@@ -1618,7 +1661,7 @@ export function productIssues(note: Product): ProductIssue[] {
     if (bothWays !== undefined) issues.push({ field: 'digitalReturn', message: 'A digital return cannot be combined with absolute return in both directions.' })
     if (note.payoff.minimumReturn !== undefined) issues.push({ field: 'digitalReturn', message: 'A digital return cannot be combined with a minimum return.' })
     if (digitalBarrier.observation === 'daily-close') {
-      if (!lowestCloseAllowedOn(note.underlier)) issues.push({ field: 'digitalReturn', message: 'A digital barrier cannot be observed daily with lookback, or with a best-of or rank-weighted basket.' })
+      if (note.underlier !== undefined && !lowestCloseAllowedOn(note.underlier)) issues.push({ field: 'digitalReturn', message: 'A digital barrier cannot be observed daily with lookback, or with a best-of or rank-weighted basket.' })
       // Measured from the digital return, a rise past 100% plus it pays the digital return without testing the barrier, which a final-date
       // barrier at most 100% always meets there. A daily barrier can be breached before such a rise, and no source says what is paid then.
       if (upsideOf(note)?.measuredFrom === 'digital-return') issues.push({ field: 'participations', message: 'Upside participation measured from the digital return needs a digital barrier observed on the final date.' })
@@ -1626,7 +1669,7 @@ export function productIssues(note: Product): ProductIssue[] {
   }
   if (note.payoff.tieredRange !== undefined) issues.push(...tieredRangeIssues(note, note.payoff.tieredRange))
   // A rate is read as a level, not as a return from an initial level, and only a tiered range return reads a level (docs/wedding-cake.md).
-  else if (note.underlier.kind === 'rate') issues.push({ field: 'tieredRange', message: 'A rate underlier needs a tiered range return: the rate is read as a level, and every other payoff feature reads a return from an initial level.' })
+  else if (note.underlier?.kind === 'rate') issues.push({ field: 'tieredRange', message: 'A rate underlier needs a tiered range return: the rate is read as a level, and every other payoff feature reads a return from an initial level.' })
   issues.push(...redemptionIssues(note), ...couponIssues(note), ...settlementIssues(note), ...adjustmentFactorIssues(note), ...cliquetIssues(note), ...fixedPaymentIssues(note), ...rankWeightedIssues(note))
   // A deposit is repaid in full, so nothing may take the payment below principal, and principal needs no protection term.
   if (note.wrapper === 'deposit' && downsideOf(note)) issues.push({ field: 'participations', message: 'A deposit repays principal in full, so it cannot have downside participation.' })
@@ -1692,7 +1735,7 @@ export interface CliquetBreakdown {
 // last can be zero.
 export function cliquetBreakdown(note: Product, observedLevels: number[]): CliquetBreakdown {
   const cliquet = cliquetOf(note)
-  if (cliquet === undefined || note.underlier.kind !== 'single') throw new Error('The product has no cliquet.')
+  if (cliquet === undefined || note.underlier?.kind !== 'single') throw new Error('The product has no cliquet.')
   const periodCount = cliquetPeriodsOf(note.term, cliquet)
   if (observedLevels.length !== periodCount) throw new Error(`Expected ${periodCount} observed levels, one for each period.`)
   if (observedLevels.some((level, index) => !Number.isFinite(level) || level < 0 || (level === 0 && index < observedLevels.length - 1))) throw new Error('Each observed level must be greater than zero, except the last, which can be zero.')
@@ -1893,6 +1936,7 @@ export interface PaymentBreakdown {
 export function paymentBreakdown(note: Product, levels: DeterminedLevels): PaymentBreakdown {
   const errors = validateProduct(note)
   if (errors.length) throw new Error(errors.join(' '))
+  if (note.underlier === undefined) throw new Error('A product with no underlier reads no level, so it has no payoff to break down.')
   if (note.underlier.kind === 'rate') return ratePaymentBreakdown(note, levels)
   if (!Number.isFinite(levels.initial) || levels.initial <= 0) throw new Error('Initial level must be greater than zero.')
   // A cliquet's sum can be below −100%, so its final level can be below zero. It has no closes: nothing beside it reads one.
@@ -2060,7 +2104,7 @@ export interface Delivery {
 // principal × (1 − rate × (fall − buffer)) into an amount that moves with the final level and one that does not. See docs/settlement.md.
 export function deliveryFrom(note: Product, breakdown: PaymentBreakdown, finalLevel: number, basket?: BasketBreakdown): Delivery | undefined {
   const downside = downsideOf(note)
-  if (note.settlement !== 'delivery' || downside === undefined || note.underlier.kind === 'rate') return undefined
+  if (note.settlement !== 'delivery' || downside === undefined || note.underlier === undefined || note.underlier.kind === 'rate') return undefined
   const buffer = downside.buffer ?? 0
   // Comparing levels keeps 85 ÷ 100 − 1 from falling just outside a 15% buffer, as the absolute return does.
   const beyondBuffer = finalLevel < barrierLevelAt(1 - buffer, breakdown.initialLevel)
@@ -2078,8 +2122,20 @@ export function deliveryFrom(note: Product, breakdown: PaymentBreakdown, finalLe
   }
 }
 
-export function maturityPayment(note: Product, levels: DeterminedLevels): number {
-  return paymentBreakdown(note, levels).payment
+// What a product with no underlier repays at the end of its term: principal, and on a deposit any minimum return on it.
+export const repaymentOf = (note: Product): number => note.principalAmount * (1 + (note.payoff.minimumReturn ?? 0))
+
+// A product with no underlier has no level to state, so one is refused, as a fixed coupon refuses a reference rate.
+export function refuseLevels({ initial, final, lowestClose, highestClose, finalRate }: DeterminedLevels | NoLevels): void {
+  if ([initial, final, lowestClose, highestClose, finalRate].some((level) => level !== undefined)) throw new Error('A product with no underlier reads no level.')
+}
+
+export function maturityPayment(note: Product, levels: DeterminedLevels | NoLevels): number {
+  if (note.underlier !== undefined) return paymentBreakdown(note, levels as DeterminedLevels).payment
+  const errors = validateProduct(note)
+  if (errors.length) throw new Error(errors.join(' '))
+  refuseLevels(levels)
+  return repaymentOf(note)
 }
 
 // The return over the whole term as a return a year, compounded once a year: (payment ÷ principal)^(12 ÷ term months) − 1.

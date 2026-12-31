@@ -5,10 +5,11 @@ import { productIssues, type Autocall, type CallSchedule, type BarrierAbsoluteRe
 import { startingProduct } from '../src/domain/starting-note'
 import { sampleProducts } from '../src/content/examples'
 import { productExamples } from './product-examples'
+import { readingNoUnderlier, readingUnderlier, readingUnderlierAlone, withoutUnderlier } from '../src/content/no-underlier.fixtures'
 import { productSchemaText, schemaId } from './product-schema'
 
 // The schema is generated from the domain types. These tests keep it current, check it accepts the products the model supports, check
-// its numeric limits and its three conditions agree with validateProduct, which states them a second time, and keep it readable.
+// its numeric limits and its four conditions agree with validateProduct, which states them a second time, and keep it readable.
 type Json = Record<string, any>
 let generated = ''
 let schema: Json
@@ -129,9 +130,9 @@ describe('product schema', () => {
     })
   })
 
-  // Each case changes one value across a limit, or breaks one of the three conditions. The schema and validateProduct state these
+  // Each case changes one value across a limit, or breaks one of the four conditions. The schema and validateProduct state these
   // separately, so they must agree.
-  describe('agrees with validateProduct on the numeric limits and the three conditions', () => {
+  describe('agrees with validateProduct on the numeric limits and the four conditions', () => {
     const cases: Array<[string, Product, boolean]> = [
       ...[[0, false], [-1, false], [0.01, true]].map(([value, ok]): [string, Product, boolean] => [`principal ${value}`, { ...base, principalAmount: value as number }, ok as boolean]),
       ...[[0, false], [-1, false], [0.01, true], [1, true], [1.5, true]].map(([value, ok]): [string, Product, boolean] => [`adjustment factor ${value}`, { ...base, redemption: { kind: 'bullet', adjustmentFactor: value as number } }, ok as boolean]),
@@ -205,12 +206,21 @@ describe('product schema', () => {
       ...[[-0.051, false], [-0.05, true], [0, true]].map(([value, ok]): [string, Product, boolean] => [`tiered range lower bound ${value} on a rate`, tiered(value as number, 0.1, 0.1, true), ok as boolean]),
       ...[[0.2, true], [0.201, false], [1.1, false]].map(([value, ok]): [string, Product, boolean] => [`tiered range upper bound ${value} on a rate`, tiered(0.01, value as number, 0.1, true), ok as boolean]),
       ['a blank rate name', { ...tiered(0.01, 0.1, 0.1, true), underlier: { kind: 'rate', name: ' ', final: { kind: 'final-date' } } }, false],
+      // Condition: a product with a term that reads the underlier has one.
+      ...readingUnderlier.map(([name, product]): [string, Product, boolean] => [`${name} with no underlier`, withoutUnderlier(product), false]),
+      ...readingNoUnderlier.map(([name, product]): [string, Product, boolean] => [`${name} with no underlier`, product, true]),
       ...[[-0.051, false], [-0.05, true], [0.02, true], [0.201, false]].map(([value, ok]): [string, Product, boolean] => [`range accrual lower bound ${value}`, withAccrual({ lowerBound: value as number, upperBound: 0.2 }), ok as boolean]),
     ]
 
     it.each(cases)('%s', (_, product, expected) => {
       expect(validatorAccepts(product), 'validateProduct').toBe(expected)
       expect(schemaAccepts(product), `schema: ${JSON.stringify(validate.errors)}`).toBe(expected)
+    })
+
+    // Neither product is valid, since each lacks the participation it needs, so only the schema's condition is checked.
+    it.each(readingUnderlierAlone)('%s needs an underlier with no participation beside it', (_, product) => {
+      expect(schemaAccepts(product)).toBe(true)
+      expect(schemaAccepts(withoutUnderlier(product))).toBe(false)
     })
   })
 
@@ -252,8 +262,8 @@ describe('product schema', () => {
 
   it('refuses a cliquet on a basket or a rate', () => {
     const final = { kind: 'cliquet', resets: { frequency: 'quarterly' }, periodicCap: 0.05 }
-    const basket = clone(productExamples.map(([, product]) => product).find(({ underlier }) => underlier.kind === 'basket')!) as Json
-    const rate = clone(productExamples.map(([, product]) => product).find(({ underlier }) => underlier.kind === 'rate')!) as Json
+    const basket = clone(productExamples.map(([, product]) => product).find(({ underlier }) => underlier?.kind === 'basket')!) as Json
+    const rate = clone(productExamples.map(([, product]) => product).find(({ underlier }) => underlier?.kind === 'rate')!) as Json
     for (const product of [basket, rate]) expect(schemaAccepts(product)).toBe(true)
     basket.underlier.determination.final = final
     rate.underlier.final = final
@@ -290,6 +300,8 @@ describe('product schema', () => {
       const unnamed: string[] = []
       let unions = 0
       walk(schema, (node, path) => {
+        // A condition lists alternatives that can hold together, not variants.
+        if (/\/if(\/|$)/.test(path)) return
         expect(node.anyOf, `anyOf at ${path}`).toBeUndefined()
         if (!Array.isArray(node.oneOf)) return
         unions++

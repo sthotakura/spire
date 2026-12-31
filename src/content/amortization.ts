@@ -40,7 +40,7 @@ export function amortizationSummary(note: Product, term: { article: string; text
     ...(coupon === undefined ? [] : [
       { text: ' Each includes ' },
       { text: `a fixed coupon of ${statedPercent(fixedRate(note))} a year (${percent(ratePerReview(note))} a review)`, concept: 'coupon' as const },
-      { text: ' on the principal still outstanding, and repays principal with the rest, whatever the underlier does.' },
+      { text: ` on the principal still outstanding, and repays principal with the rest${note.underlier === undefined ? '' : ', whatever the underlier does'}.` },
     ]),
   ]
 }
@@ -64,8 +64,8 @@ export function amortizationFormula(): FormulaLine[] {
   ]
 }
 
-export const amortizationInWords = (): string =>
-  'Each coupon review pays the same instalment: the coupon on the principal still outstanding, and the rest as a repayment of principal, so that nothing is outstanding at the end of the term. No payment depends on the underlier.'
+export const amortizationInWords = (note: Product): string =>
+  `Each coupon review pays the same instalment: the coupon on the principal still outstanding, and the rest as a repayment of principal, so that nothing is outstanding at the end of the term.${note.underlier === undefined ? '' : ' No payment depends on the underlier.'}`
 
 // A run of this many reviews in the middle reads as one step: the payments table shows each, as for coupon reviews.
 const shortestRun = 3
@@ -113,5 +113,5 @@ export function explainAmortization(note: Product, outcome: RedemptionOutcome): 
   if (!instalments.length) return ''
   const frequency = amortizationOf(note.redemption)!.schedule.frequency
   const coupons = instalments.reduce((sum, { coupon }) => sum + coupon, 0)
-  return `It repaid its principal in ${instalments.length} ${frequency} instalments of ${units(instalments[0].amount)}, whatever the underlier did: ${units(note.principalAmount)} of principal and ${units(coupons)} in coupons, which fell as the principal outstanding fell. In all it paid ${units(outcome.totalPaid)}, a total return of ${signedTwoDecimalPercent(totalReturn(note, outcome))} over ${monthsPhrase(outcome.months)}, or ${annualisedOf(note, outcome)}.`
+  return `It repaid its principal in ${instalments.length} ${frequency} instalments of ${units(instalments[0].amount)}${note.underlier === undefined ? '' : ', whatever the underlier did'}: ${units(note.principalAmount)} of principal and ${units(coupons)} in coupons, which fell as the principal outstanding fell. In all it paid ${units(outcome.totalPaid)}, a total return of ${signedTwoDecimalPercent(totalReturn(note, outcome))} over ${monthsPhrase(outcome.months)}, or ${annualisedOf(note, outcome)}.`
 }

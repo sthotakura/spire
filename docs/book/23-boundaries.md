@@ -3,7 +3,7 @@
 SPIRe explains how explicitly stated terms produce contractual maturity
 payments in synthetic scenarios. Its examples cover equity and equity-index
 references, a single underlier or a basket (weighted, rank-weighted,
-worst-of or best-of), and the determination and payoff rules described in this book.
+worst-of or best-of), products with no underlier, and the determination and payoff rules described in this book.
 
 ## Contractual payment and market value
 
@@ -43,6 +43,9 @@ dated observations, which are not modelled. A digital return reads the final lev
 A familiar label does not establish an identical rule. Check the underlier,
 determination method, threshold equality, observation period, rates, maximums,
 and floors. For a basket, establish how component returns are combined.
+
+A plain fixed-rate or floating-rate note or deposit can be stated, but it is
+ordinary debt: the reference does not cover bonds as a subject.
 
 Fees, taxes, dividends, currency conversion, corporate actions, and early-sale
 proceeds are outside the worked examples. This reference is a way to learn

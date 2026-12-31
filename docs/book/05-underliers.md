@@ -4,6 +4,7 @@ The underlier is the reference whose performance the payoff reads. An asset
 kind answers what is tracked, such as an equity, an equity index, a strategy
 index or an exchange-traded fund. A single underlier or basket answers how the reference is composed.
 A third kind, a rate, is read as a level and not as a change: see [A rate](#a-rate) below.
+A product none of whose terms reads an underlier can have [none](#a-product-with-no-underlier).
 
 ## A single underlier
 
@@ -184,8 +185,46 @@ barrier are shares of an initial level; a coupon that reads no level, or a call
 at the issuer's choice, can sit beside the ranges.
 
 A rate that decides a coupon, such as a floating coupon's reference rate or a
-range accrual's, is not the underlier: the payoff still reads the underlier, and
-the rate sits on the coupon ([Coupons](18-coupons.md)).
+range accrual's, is not the underlier: the rate sits on the coupon
+([Coupons](18-coupons.md)), and the payoff reads the underlier, if the product has one.
+
+## A product with no underlier
+
+A product needs an underlier when one of its terms reads one:
+
+- upside or downside participation, absolute return in both directions, a digital
+  return or a tiered range return;
+- an autocall, whose trigger tests a level, or a holder put, which pays the
+  maturity formula at a level;
+- a contingent coupon, whose barrier tests a level;
+- delivery, which hands over the underlier;
+- an adjustment factor other than 100%, which multiplies the final level.
+
+Nothing else reads one. A fixed, floating or range accrual coupon does not, nor
+does an issuer call, amortization, principal protection or a deposit's minimum
+return. A product made only of these can have no underlier, and no level enters
+any of its payments. A coupon's reference rate does not change this. It sets how
+much interest is paid; the maturity payment does not follow it.
+
+Take a three-year note of 1,000 that pays 4.10% a year for its first year and
+then a reference rate plus 0.75% a year, quarterly, and may be called by its
+issuer from month 24. With the reference rate at 4% on every later review, and no
+call:
+
+```text
+Fixed coupons     4 × 1,000 × 4.10% × 3 ÷ 12           =    41.00
+Floating coupons  8 × 1,000 × (4% + 0.75%) × 3 ÷ 12    =    95.00
+Principal                                                1,000.00
+Total                                                    1,136.00
+```
+
+Without a call, a range accrual or amortization, such a product is ordinary debt:
+a plain fixed-rate or floating-rate note. Those three terms are what make one
+worth describing here. None of these products has a payoff to draw against a final
+level, so the builder shows its calculation and payments instead.
+
+A product can also state an underlier that no term reads, as the note the builder
+opens with does until a feature is added. It pays the same with or without it.
 
 ## Assumptions
 
@@ -195,6 +234,11 @@ every close needs each asset's own closes, which this reference does not
 calculate for a basket.
 
 ## Public example
+
+A [pricing supplement for callable fixed to floating rate notes](https://www.sec.gov/Archives/edgar/data/19617/000121390026045560/ea0286836-01_424b2.htm)
+repays principal at maturity or on a call and pays interest from a stated rate and then from SOFR. The builder
+opens a note modelled on it, with no underlier: the
+[Callable fixed to floating rate note](https://sthotakura.github.io/spire/?example=callable-fixed-to-floating-rate-note).
 
 A [basket-linked note filing](https://www.sec.gov/Archives/edgar/data/96223/000114036126007335/ef20066780_424b2.htm)
 illustrates the initial basket level of 100 and weighted component returns.

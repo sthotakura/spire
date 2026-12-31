@@ -345,7 +345,7 @@ Not called, it pays 1,007.50 at the end and 72.50 in coupons in all, so 1,072.50
 
 ### Proposed sample
 
-**Callable fixed to floating rate note**, from the JPM note: 36 months; quarterly; 4.10% for 12 months, then a synthetic overnight rate + 0.75% with a 0% floor and no cap; an issuer call quarterly from month 24 with no call amount; 100% principal protection and no participation, so principal at maturity. The filing calls this "preservation of capital at maturity or upon redemption", subject to the issuer's ability to pay. The synthetic index is required and changes no payment, as in the range accrual samples. The Morgan Stanley note is a source of tests, not a second sample: it adds a cap and has no call.
+**Callable fixed to floating rate note**, from the JPM note: 36 months; quarterly; 4.10% for 12 months, then a synthetic overnight rate + 0.75% with a 0% floor and no cap; an issuer call quarterly from month 24 with no call amount; 100% principal protection and no participation, so principal at maturity. The filing calls this "preservation of capital at maturity or upon redemption", subject to the issuer's ability to pay. The synthetic index is required and changes no payment, as in the range accrual samples. Changed on 31 December 2026: the sample has no underlier and states no protection ([no-underlier.md](no-underlier.md)). The Morgan Stanley note is a source of tests, not a second sample: it adds a cap and has no call.
 
 ### Proposed tests
 
@@ -394,7 +394,7 @@ All six were agreed on 30 December 2026, as recommended.
 2. **Its length in months, not reviews.** Recommended.
 3. **Fixed to floating only, on a non-contingent coupon.** Recommended. Fixed to range accrual would be a separate step.
 4. **Reference rates for floating reviews only.** Recommended.
-5. **100% principal protection on the sample, with no change to the category rules.** Recommended. It also shows the name Principal-protected note, and makes the sample differ from the range accrual samples, which state no protection. Without it the sample would read Yield Enhancement.
+5. **100% principal protection on the sample, with no change to the category rules.** Recommended. It also shows the name Principal-protected note, and makes the sample differ from the range accrual samples, which state no protection. Without it the sample would read Yield Enhancement. Replaced on 31 December 2026: a product with no underlier shows no category, so the sample dropped the protection, and the name Principal-protected note with it ([no-underlier.md](no-underlier.md)).
 6. **The JPM note as the sample, with no new name.** Recommended.
 
 ## Open questions

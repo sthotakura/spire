@@ -1,5 +1,5 @@
 import { inReturnWords } from './cliquet'
-import { cliquetOf, downsideOf, upsideOf, type PaymentBreakdown, type Product } from '../domain/note'
+import { cliquetOf, downsideOf, repaymentOf, upsideOf, type PaymentBreakdown, type Product } from '../domain/note'
 
 // Percentages are stated to at most two decimal places, such as 8.08%, as in the calculation. The sentences say rise or fall, so most drop the sign.
 const twoDecimalPercent = (fraction: number) => `${(fraction * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`
@@ -26,7 +26,7 @@ function barrierAbsoluteSentence(note: Product, breakdown: PaymentBreakdown): st
 function rateSentence(note: Product, breakdown: PaymentBreakdown): string {
   const tiered = breakdown.tieredRange!
   const tiers = note.payoff.tieredRange!.tiers
-  const name = note.underlier.kind === 'rate' ? note.underlier.name.trim() || 'the rate' : 'the rate'
+  const name = note.underlier?.kind === 'rate' ? note.underlier.name.trim() || 'the rate' : 'the rate'
   const rate = (fraction: number) => `${(fraction * 100).toLocaleString('en-US', { maximumFractionDigits: 3 })}%`
   const where = tiered.tier === undefined ? 'outside every range, so nothing is added to principal'
     : `inside range ${tiered.tier + 1}, from ${rate(tiers[tiered.tier].lowerBound)} to ${rate(tiers[tiered.tier].upperBound)}${tiered.tier < tiers.length - 1 ? ', the narrowest range that holds it' : ''}, so a fixed ${twoDecimalPercent(tiered.amount)} is added to principal`
@@ -35,8 +35,17 @@ function rateSentence(note: Product, breakdown: PaymentBreakdown): string {
   return `${name[0].toUpperCase()}${name.slice(1)} was ${rate(tiered.level)} on the final date, ${where}. The contractual payment is ${units(breakdown.payment)}, ${comparison}.`
 }
 
+// What a product with no underlier pays at maturity, which nothing changes: principal, and on a deposit any minimum return.
+export function explainRepayment(note: Product): string {
+  const { minimumReturn } = note.payoff
+  const principal = `principal of ${units(note.principalAmount)}`
+  return minimumReturn === undefined ? `It repays its ${principal} at maturity.`
+    : `It repays its ${principal} at maturity with the minimum return of ${twoDecimalPercent(minimumReturn)}, ${units(repaymentOf(note))} in all.`
+}
+
 // Explains a contractual maturity payment in words, from the note and its payment breakdown.
 export function explainOutcome(note: Product, breakdown: PaymentBreakdown): string {
+  if (note.underlier === undefined) return explainRepayment(note)
   if (note.underlier.kind === 'rate') return rateSentence(note, breakdown)
   const { initialLevel, underlierReturn, direction, bufferAbsorbs, barrierLevel, barrierReached, upsideBarrierLevel, upsideBarrierReached, absoluteReturnApplies, participationRate, upsideTerm, downsideTerm, capAmount, capApplies, unflooredPayment, floor, floorApplies, payment } = breakdown
   const hasProtection = note.payoff.principalProtection !== undefined

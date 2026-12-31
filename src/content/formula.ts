@@ -1,4 +1,4 @@
-import { cliquetOf, downsideOf, upsideOf, type BarrierAbsoluteReturn, type BasketReturn, type Product, type TieredRange } from '../domain/note'
+import { cliquetOf, downsideOf, repaymentOf, upsideOf, type BarrierAbsoluteReturn, type BasketReturn, type Product, type TieredRange } from '../domain/note'
 import { inReturnWords } from './cliquet'
 import type { ConceptId } from './concepts'
 
@@ -43,7 +43,8 @@ function barrierAbsoluteFormula(note: Product, bothWays: BarrierAbsoluteReturn):
 }
 
 // What the words call the underlier: the basket, the asset or the rate by name.
-const underlierName = (note: Product) => note.underlier.kind === 'basket' ? 'the basket'
+const underlierName = (note: Product) => note.underlier === undefined ? 'the underlier'
+  : note.underlier.kind === 'basket' ? 'the basket'
   : note.underlier.kind === 'rate' ? note.underlier.name.trim() || 'the rate'
     : note.underlier.components[0].asset.name.trim() || 'the underlier'
 
@@ -52,8 +53,8 @@ const underlierName = (note: Product) => note.underlier.kind === 'basket' ? 'the
 function tieredRangeFormula(note: Product): FormulaLine[] {
   const lines: FormulaLine[] = []
   const { underlier } = note
-  if (underlier.kind === 'rate') lines.push({ lead: 'Level', segments: [{ text: 'Rate on the final date', concept: 'final-level' }] })
-  else if (underlier.kind === 'basket') {
+  if (underlier?.kind === 'rate') lines.push({ lead: 'Level', segments: [{ text: 'Rate on the final date', concept: 'final-level' }] })
+  else if (underlier?.kind === 'basket') {
     const rule = underlier.determination.basketReturn.kind
     if (underlier.determination.final.kind === 'averaging') lines.push({ lead: 'Final level', segments: [{ text: 'Average of each asset’s observed levels', concept: 'final-level' }] })
     lines.push(
@@ -61,7 +62,7 @@ function tieredRangeFormula(note: Product): FormulaLine[] {
       { lead: 'Return', segments: [{ text: basketReturnRules[rule], concept: 'basket-return' }] },
       { lead: 'Level', segments: [{ text: '1 + Return', concept: 'basket-return' }] },
     )
-  } else {
+  } else if (underlier !== undefined) {
     const { initial, final } = underlier.determination
     if (initial.kind === 'lookback') lines.push({ lead: 'Lookback level', segments: [{ text: 'Lowest of the levels on the pricing date and the dates after it', concept: 'initial-level' }] })
     if (final.kind === 'averaging') lines.push({ lead: 'Final level', segments: [{ text: 'Average of the observed levels', concept: 'final-level' }] })
@@ -73,8 +74,17 @@ function tieredRangeFormula(note: Product): FormulaLine[] {
   )
   return lines
 }
+// With no underlier there is no return to define: the product repays principal, and on a deposit any minimum return.
+function repaymentFormula(note: Product): FormulaLine[] {
+  const { principalProtection, minimumReturn } = note.payoff
+  return [
+    { lead: 'Payment', segments: minimumReturn === undefined ? [{ text: 'Principal' }] : [{ text: 'Principal × (1 + Minimum)', concept: 'minimum-return' }] },
+    ...(principalProtection === undefined ? [] : [{ segments: [{ text: 'floored at ' }, { text: 'Principal × Protection', concept: 'protection' as const }] }]),
+  ]
+}
 
 export function paymentFormula(note: Product): FormulaLine[] {
+  if (note.underlier === undefined) return repaymentFormula(note)
   if (note.payoff.tieredRange !== undefined) return tieredRangeFormula(note)
   // Validation allows a rate only with a tiered range return.
   if (note.underlier.kind === 'rate') return []
@@ -179,19 +189,23 @@ function barrierAbsoluteInWords(note: Product, bothWays: BarrierAbsoluteReturn):
 // The same rule in words: each range and what it pays, narrowest first, then principal outside them.
 function tieredRangeInWords(note: Product, tiered: TieredRange): string {
   const name = underlierName(note)
-  const from = note.underlier.kind === 'single' && note.underlier.determination.initial.kind === 'lookback' ? 'lookback' : note.underlier.kind === 'basket' ? 'starting' : 'initial'
+  const from = note.underlier?.kind === 'single' && note.underlier.determination.initial.kind === 'lookback' ? 'lookback' : note.underlier?.kind === 'basket' ? 'starting' : 'initial'
   const principal = note.principalAmount
   const [first, ...wider] = tiered.tiers
   const pays = (paid: number) => `${amount(principal * (1 + paid))}, principal plus a fixed ${percent(paid)}`
   // A rate is a level itself, read on the final date; another underlier's level is a share of the level its return is measured from.
   const bound = (fraction: number) => `${(fraction * 100).toLocaleString('en-US', { maximumFractionDigits: 3 })}%`
-  const where = note.underlier.kind === 'rate' ? `is from ${bound(first.lowerBound)} to ${bound(first.upperBound)} on the final date` : `ends from ${bound(first.lowerBound)} to ${bound(first.upperBound)} of its ${from} level`
+  const where = note.underlier?.kind === 'rate' ? `is from ${bound(first.lowerBound)} to ${bound(first.upperBound)} on the final date` : `ends from ${bound(first.lowerBound)} to ${bound(first.upperBound)} of its ${from} level`
   const firstSentence = `If ${name} ${where}, both included, the payment is ${pays(first.amount)}.`
   const widerSentences = wider.map(({ lowerBound, upperBound, amount: paid }) => ` Otherwise, from ${bound(lowerBound)} to ${bound(upperBound)}, it is ${pays(paid)}.`).join('')
   return `${firstSentence}${widerSentences} Outside ${wider.length ? 'every range' : 'that range'} it is principal, ${amount(principal)}, so the payment never goes below principal.`
 }
 
 export function paymentInWords(note: Product): string {
+  if (note.underlier === undefined) {
+    const { minimumReturn } = note.payoff
+    return `The payment at maturity is always principal${minimumReturn === undefined ? '' : ' plus the minimum return'}, ${amount(repaymentOf(note))}.`
+  }
   const tieredRange = note.payoff.tieredRange
   if (tieredRange !== undefined) return tieredRangeInWords(note, tieredRange)
   if (note.underlier.kind === 'rate') return ''

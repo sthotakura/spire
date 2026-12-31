@@ -7,6 +7,7 @@ export const schemaId = 'https://sthotakura.github.io/spire/product.schema.json'
 
 // Rules that tie fields together and are also written into the schema as conditions, below.
 const rulesInSchema = [
+  'A product has an underlier when one of its terms reads one: participation, absolute return in both directions, a digital return, a tiered range return, an autocall, a holder put, a contingent coupon, delivery, or an adjustment factor other than 1.',
   'Barrier absolute return replaces participation: with it, participations is empty and there is no minimum return.',
   'A deposit has no downside participation and no principal protection, and a minimum return is for deposits only.',
   'A tiered range return’s bounds are rates a year from −0.05 to 0.2 on a rate underlier, and fractions of the initial level above 0 and at most 2 on any other.',
@@ -98,6 +99,25 @@ const tierConditions: Json = {
   then: tierBounds({ type: 'number', minimum: -0.05, maximum: 0.2 }),
   else: tierBounds({ type: 'number', exclusiveMinimum: 0, maximum: 2 }),
 }
+// The terms that read the underlier, as underlierReaders in src/domain/note.ts lists them: with any of these the product needs one.
+const reads = (field: string, value: Json): Json => ({ type: 'object', required: [field], properties: { [field]: value } })
+const mechanismOf = (kind: string): Json => reads('mechanisms', { type: 'array', contains: reads('kind', { const: kind }) })
+const underlierConditions: Json = {
+  if: {
+    anyOf: [
+      reads('payoff', {
+        anyOf: [
+          reads('participations', { type: 'array', minItems: 1 }),
+          ...['barrierAbsoluteReturn', 'digitalReturn', 'tieredRange'].map((feature) => ({ type: 'object', required: [feature] })),
+        ],
+      }),
+      reads('redemption', { anyOf: [mechanismOf('autocall'), mechanismOf('holder-put'), reads('adjustmentFactor', { not: { const: 1 } })] }),
+      reads('coupon', { type: 'object', required: ['barrier'] }),
+      reads('settlement', { const: 'delivery' }),
+    ],
+  },
+  then: { required: ['underlier'] },
+}
 const rootConditions: Json = {
   if: { required: ['wrapper'], properties: { wrapper: { const: 'deposit' } } },
   then: {
@@ -116,7 +136,7 @@ const rootConditions: Json = {
 }
 
 // The JSON Schema of a product, generated from the domain types so the types stay the one source of truth. Descriptions and numeric
-// limits come from the JSDoc on the types in src/domain/note.ts. It describes shape, variants and ranges, and three rules that tie
+// limits come from the JSDoc on the types in src/domain/note.ts. It describes shape, variants and ranges, and four rules that tie
 // fields together; validateProduct enforces all the rules.
 export function buildProductSchema(): Record<string, unknown> {
   const generator = createGenerator({
@@ -147,7 +167,7 @@ export function buildProductSchema(): Record<string, unknown> {
       ...rulesInValidator.map((rule) => `- ${rule}`),
     ].join('\n'),
     ...body,
-    allOf: [rootConditions, tierConditions],
+    allOf: [rootConditions, tierConditions, underlierConditions],
     examples: productExamples.map(([, product]) => JSON.parse(JSON.stringify(product))),
     definitions,
   }

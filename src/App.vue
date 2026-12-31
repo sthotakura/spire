@@ -9,19 +9,19 @@ import HintToggle from './components/HintToggle.vue'
 import NumberInput from './components/NumberInput.vue'
 import { couponCell, couponClosingSteps, reviewTableRows, couponFormula, explainCoupons, explainRedemption, pathScenarios, redemptionFormula, redemptionSteps } from './content/autocall'
 import { amortizationFormula, amortizationInWords, amortizationSteps, explainAmortization } from './content/amortization'
-import { calculationSteps } from './content/calculation'
+import { calculationSteps, repaymentSteps } from './content/calculation'
 import { lineStages, scenarioAside } from './content/path'
 import type { ConceptId } from './content/concepts'
 import { marketingNames, productCategory, type MarketingName } from './content/names'
 import { paymentFormula, paymentInWords } from './content/formula'
-import { explainOutcome } from './content/outcome'
+import { explainOutcome, explainRepayment } from './content/outcome'
 import { explainDelivery, settlementFormula } from './content/settlement'
 import { sameProduct, sampleBySlug, sampleGroups } from './content/examples'
 import { isHighlighted } from './content/selection'
 import { structureLines } from './content/structure-json'
 import { firstMonthsPhrase, rankNames, summarize } from './content/summary'
 import { finalCallLevel, paymentAtEnd, redemptionOutcome } from './domain/autocall'
-import { type Settlement, type CouponRate, couponRateOn, couponPerReview, floatingRateOf, inInitialFixedPeriod, referenceRateLimits, amortizationOf, deliverable, autocallOf, issuerCallOf, holderPutOf, isExplicitSchedule, barrierLevelAt, basketBreakdown, deliveryFrom, basketLevelFrom, monthsPerReview, suggestedFrequency, triggerAtReview, reviewCount, reviewDates, scheduleReviews, type ReviewedMechanism, type ReviewDate, type ReviewFrequency, basketStartingLevel, equalWeights, cliquetOf, cliquetBreakdown, cliquetPeriodsOf, highestCliquetReturn, singleFinalLevel, initialLevelFrom, initialObservationCountOf, productIssues, observationCountOf, paymentBreakdown, upsideOf, withSubFeatures, type BarrierObservation, type BasketReturn, type Determination, type DownsideParticipation, type FinalDetermination, type LevelDetermination, type InitialDetermination, type ProductIssueField, type ParticipationDirection, type Product, type Underlier, type AssetKind, type Wrapper } from './domain/note'
+import { type Settlement, type CouponRate, couponRateOn, couponPerReview, floatingRateOf, inInitialFixedPeriod, referenceRateLimits, amortizationOf, deliverable, autocallOf, issuerCallOf, holderPutOf, isExplicitSchedule, barrierLevelAt, basketBreakdown, deliveryFrom, basketLevelFrom, monthsPerReview, suggestedFrequency, triggerAtReview, reviewCount, reviewDates, scheduleReviews, type ReviewedMechanism, type ReviewDate, type ReviewFrequency, basketStartingLevel, equalWeights, cliquetOf, cliquetBreakdown, cliquetPeriodsOf, highestCliquetReturn, singleFinalLevel, initialLevelFrom, initialObservationCountOf, isObservationCount, productIssues, underlierReaders, observationCountOf, paymentBreakdown, upsideOf, withSubFeatures, type BarrierObservation, type BasketReturn, type Determination, type DownsideParticipation, type FinalDetermination, type LevelDetermination, type InitialDetermination, type NoLevels, type ProductIssueField, type ParticipationDirection, type Product, type Underlier, type AssetKind, type Wrapper } from './domain/note'
 import { inReturnWords } from './content/cliquet'
 import { fitLookbackObservations, fitObservations, shiftReturns, shiftToAverage } from './domain/observations'
 import { firstFeatureValues, firstLookbackMoves, firstObservationCount, startingFinalLevel, startingInitialLevel, startingProduct } from './domain/starting-note'
@@ -36,7 +36,7 @@ const hints = {
   settlement: 'How the product pays where the holder bears a fall. Cash pays the amount. Delivery hands over shares of the underlier, a count fixed when the product is priced: principal × downside rate ÷ initial level, of the worst asset in a worst-of. They are worth the payment on the final date, with any cash the terms add, and the holder then bears their price. A fraction of a share is paid in cash, and an issuer may keep the right to pay cash instead. A coupon, a call and a payment of principal or more are always in cash.',
   redemption: 'Sets when the product ends and principal is paid back: at scheduled maturity, earlier if its terms allow a call or a put, or in instalments through the term. Bullet redemption pays once, at maturity.',
   term: 'The length of the product, stated as a duration such as 3 years. Principal is repaid at the end of the term. The issue and maturity dates that put the term on a calendar are set when the product is issued.',
-  underlier: 'What the payoff reads: the asset it tracks and how its change is measured, from where it starts. A single underlier tracks one asset. A basket tracks several and combines their changes into one return. A rate is read as a level itself, not as a change.',
+  underlier: 'What the payoff reads: the asset it tracks and how its change is measured, from where it starts. A single underlier tracks one asset. A basket tracks several and combines their changes into one return. A rate is read as a level itself, not as a change. A product whose terms read none of these, such as a floating rate note, has none: a coupon’s reference rate is a term of the coupon, not an underlier.',
   'rate-underlier': 'An interest rate, read as a rate a year on the final observation date. It has no initial level: a rate can be zero or negative, so the payoff reads the rate itself, and only a tiered range return reads one. Moves before the final date do not count.',
   schedule: 'How often the product is reviewed through its term. Reviews are evenly spaced and numbered from 1, and the last is the end of the term. The term must hold a whole number of periods. It starts at semi-annual for a term over a year, quarterly from six months to a year, and monthly below that, and follows the term until you choose one. Notes can be reviewed more often, even weekly or daily; this reference offers monthly to annual. Public notes call these dates observation dates or review dates; here they are reviews, to keep them apart from the observations that set the initial and final levels. An autocall can instead be reviewed on stated months, for a note whose call dates are listed one by one.',
   'stated-months': 'The months of the call reviews, counted from the start of the term, separated by commas: 12 for a single call a year in. They are whole months, rising, and before the end of the term, which is always the final review after them. The months before the first are a non-call period. A trigger that steps moves once per review, however many months lie between them.',
@@ -133,6 +133,7 @@ const finalDeterminationOptions: ReadonlyArray<{ id: FinalDetermination['kind'];
 ]
 const underlierOptions = [
   { id: 'basket', label: 'Basket', description: 'Several assets whose changes are combined into one return.', available: true },
+  { id: 'none', label: 'None', description: 'No term reads one: the product repays principal, with any coupon that does not test a level.', available: true },
   { id: 'rate', label: 'Rate', description: 'An interest rate, read as a level on the final date.', available: true },
   { id: 'single', label: 'Single', description: 'One asset.', available: true },
 ] as const
@@ -277,7 +278,7 @@ const setAmortizing = (ticked: boolean) => {
       couponCondition.value = 'non-contingent'
       couponRateKind.value = 'fixed'
     }
-  } else if (!issuerTicked.value && !putTicked.value) (rankWeighted.value ? issuerTicked : autocallTicked).value = true
+  } else if (!issuerTicked.value && !putTicked.value) (noUnderlier.value || rankWeighted.value ? issuerTicked : autocallTicked).value = true
 }
 const setCall = (call: 'autocall' | 'issuer' | 'put', ticked: boolean) => {
   if (call === 'autocall') autocallTicked.value = ticked
@@ -334,7 +335,10 @@ const startingResets: ReviewFrequency = 'quarterly'
 const startingPeriodicCapPercent = 5
 const resetFrequency = ref<ReviewFrequency>(startingResets)
 const periodicCapPercent = ref(startingPeriodicCapPercent)
-const underlierKind = ref<Underlier['kind']>(startingProduct.underlier.kind)
+// A product none of whose terms reads an underlier can have none. The single asset's terms are kept while it has none.
+type UnderlierChoice = Underlier['kind'] | 'none'
+const underlierKind = ref<UnderlierChoice>(startingProduct.underlier.kind)
+const noUnderlier = computed(() => underlierKind.value === 'none')
 const isBasket = computed(() => underlierKind.value === 'basket')
 // A rate is read as a level on the final date, by a tiered range return only. Its name and the rate on the final date are kept while
 // another underlier is chosen; the rate is a scenario input, not a term.
@@ -364,12 +368,12 @@ const withEqualWeights = (assets: BasketAsset[]) => {
 }
 // A basket starts from the single asset, as its first asset, and keeps the other assets from the last time it was built.
 // Returning to a single asset keeps the first one. Lookback is not modelled on a basket, so a basket's initial levels are fixed.
-// A rate keeps the single asset's terms, so moving between a rate and a single asset changes nothing else.
-function setUnderlierKind(kind: Underlier['kind']) {
+// A rate and no underlier keep the single asset's terms, so moving between either and a single asset changes nothing else.
+function setUnderlierKind(kind: UnderlierChoice) {
   beginGesture()
   // A cliquet is measured on a single underlier only, so a basket or a rate starts from the level on the final date.
   if (kind !== 'single' && finalKind.value === 'cliquet') finalKind.value = 'final-date'
-  if (kind === 'rate' || (kind === 'single' && underlierKind.value === 'rate')) { /* nothing to carry over */ } else if (kind === 'basket') {
+  if (kind === 'rate' || (kind !== 'basket' && !isBasket.value)) { /* nothing to carry over */ } else if (kind === 'basket') {
     const first = { kind: assetKind.value, name: assetName.value, initialLevel: initialLevel.value }
     const others = basketAssets.value.slice(1)
     basketAssets.value = others.length ? [{ ...basketAssets.value[0], ...first }, ...others] : withEqualWeights([{ ...first, weightPercent: 0 }, { ...secondAsset, weightPercent: 0 }])
@@ -565,22 +569,23 @@ const putBlockedReason = computed(() => {
     ? participation.buffer === undefined && participation.barrier === undefined && participation.absoluteReturn === undefined
     : participation.barrier === undefined && participation.cap === undefined && participation.measuredFrom === undefined)
   if (rates !== 'downside:1 upside:1' || !plain || payoff.principalProtection !== undefined || payoff.digitalReturn !== undefined || payoff.barrierAbsoluteReturn !== undefined || payoff.minimumReturn !== undefined || payoff.fixedPayment !== undefined) return 'needs a tracker: 100% each way, nothing else'
-  if (chosen.kind === 'basket' && chosen.determination.basketReturn.kind !== 'weighted') return 'weighted baskets only'
-  if (chosen.kind !== 'rate' && chosen.determination.final.kind === 'averaging') return 'not with averaging'
+  if (chosen?.kind === 'basket' && chosen.determination.basketReturn.kind !== 'weighted') return 'weighted baskets only'
+  if (chosen !== undefined && chosen.kind !== 'rate' && chosen.determination.final.kind === 'averaging') return 'not with averaging'
   if (note.value.settlement === 'delivery') return 'not with delivery'
   return null
 })
-// Why an autocall cannot be ticked, or null: a rate has no initial level for its trigger, and a rank-weighted basket is read on the final date only.
-const autocallBlockedReason = computed(() => isRate.value ? 'not with a rate underlier' : rankWeighted.value ? 'not with a rank-weighted basket' : null)
+// Why an autocall cannot be ticked, or null: its trigger tests an underlier, a rate has no initial level for it, and a rank-weighted basket is read on the final date only.
+const autocallBlockedReason = computed(() => noUnderlier.value ? 'needs an underlier' : isRate.value ? 'not with a rate underlier' : rankWeighted.value ? 'not with a rank-weighted basket' : null)
 // Why a contingent coupon cannot be chosen, or null: a daily barrier, a rate underlier, which has no initial level for its barrier, or a
 // rank-weighted basket, which is read on the final date only.
 const couponBlockedReason = computed(() => cliquetSelected.value ? 'not with a cliquet' : dailySelected.value || bothWaysSelected.value ? 'not with a daily barrier' : autocallBlockedReason.value)
-// Early redemption on a rate or a rank-weighted basket starts with an issuer call, since an autocall cannot read either.
+// Early redemption with no underlier, on a rate or on a rank-weighted basket starts with an issuer call, since an autocall cannot read any of them.
 watch(redemptionKind, (kind) => {
-  // A put ticked before is dropped on a rank-weighted basket too, which takes none.
-  if (kind === 'early-redemption' && autocallBlockedReason.value && (autocallTicked.value || (rankWeighted.value && putTicked.value))) {
+  // A put ticked before is dropped with no underlier and on a rank-weighted basket too, which take none.
+  const takesNoPut = noUnderlier.value || rankWeighted.value
+  if (kind === 'early-redemption' && autocallBlockedReason.value && (autocallTicked.value || (takesNoPut && putTicked.value))) {
     autocallTicked.value = false
-    if (rankWeighted.value) putTicked.value = false
+    if (takesNoPut) putTicked.value = false
     issuerTicked.value = true
   }
 })
@@ -591,6 +596,11 @@ const rankWeightedBlockedReason = computed(() => averaging.value ? 'not with ave
 // Why Rate cannot be chosen as the underlier, or null: only a tiered range return reads a rate, and an autocall's trigger and a contingent
 // coupon's barrier are shares of an initial level, which a rate does not have.
 const rateBlockedReason = computed(() => !tieredSelected.value ? 'needs a tiered range return' : autocalled.value ? 'not with an autocall' : contingentCoupon.value ? 'not with a contingent coupon' : null)
+// Why the product must have an underlier, or null: the first of its terms that reads one. The rule is the one productIssues enforces.
+const noneBlockedReason = computed(() => {
+  const [reader] = noUnderlier.value ? [] : underlierReaders(note.value)
+  return reader === undefined ? null : `${reader} reads it`
+})
 // Why a range accrual cannot be chosen, or null: a floating rate, which this reference does not combine with one, or amortization, whose
 // level instalments need the same coupon on every review.
 const rangeAccrualBlockedReason = computed(() => cliquetSelected.value ? 'not with a cliquet' : couponRateKind.value === 'floating' ? 'not with a floating rate' : amortized.value ? 'not with amortization' : null)
@@ -608,7 +618,7 @@ const deliveryBlockedReason = computed(() => {
   const { payoff, underlier: chosen } = note.value
   const downside = payoff.participations.find((participation): participation is DownsideParticipation => participation.direction === 'downside')
   if (downside === undefined) return 'needs downside participation'
-  if (chosen.kind === 'rate' || chosen.components.some(({ asset }) => !deliverable(asset.kind))) return 'stocks or funds only'
+  if (chosen === undefined || chosen.kind === 'rate' || chosen.components.some(({ asset }) => !deliverable(asset.kind))) return 'stocks or funds only'
   if (chosen.kind === 'basket' && chosen.determination.basketReturn.kind !== 'worst-of') return 'one stock or worst-of'
   if (chosen.determination.final.kind === 'averaging') return 'not with averaging'
   if (cliquetSelected.value) return 'not with a cliquet'
@@ -653,6 +663,8 @@ const blockedReason = (id: FeatureId) => {
   // A holder put needs a tracker: participation both ways and nothing else.
   if (puttable.value && id !== 'upside' && id !== 'downside') return 'Not with a holder put'
   if (wrapper.value !== 'deposit' && id === 'minimum') return 'Deposits only'
+  // With no underlier only a floor on principal can be added: every other payoff feature reads one.
+  if (noUnderlier.value && id !== 'protection' && id !== 'minimum') return 'Needs an underlier'
   // A rate is read as a level, which only a tiered range return reads.
   if (isRate.value && id !== 'tiered-range') return 'Not with a rate underlier'
   // A tiered range return is a payoff of its own, so no other payoff feature is added beside it. A coupon and a call can be; amortization
@@ -824,7 +836,7 @@ const totalOf = (weightPercents: number[]) => {
 const weightTotal = computed(() => totalOf(basketAssets.value.map(({ weightPercent }) => weightPercent)))
 const rankWeightTotal = computed(() => totalOf(rankWeightPercents.value))
 // Each weight sits on its asset. Each initial level refers to its asset by name, as the note states it.
-const underlier = computed<Underlier>(() => isRate.value ? { kind: 'rate', name: rateName.value, final: { kind: 'final-date' } }
+const underlier = computed<Underlier | undefined>(() => noUnderlier.value ? undefined : isRate.value ? { kind: 'rate', name: rateName.value, final: { kind: 'final-date' } }
   : !isBasket.value
   ? { kind: 'single', components: [{ asset: { kind: assetKind.value, name: assetName.value } }], determination: determination.value }
   : {
@@ -896,11 +908,12 @@ const jsonLines = computed(() => structureLines(note.value))
 // With an autocall the payment rule is what is paid at maturity, when the product has not been called.
 const formula = computed(() => amortized.value ? amortizationFormula() : [...paymentFormula(note.value).map((line) => endsEarly.value && line.lead === 'Payment' ? { ...line, lead: 'At maturity' } : line), ...settlementFormula(note.value), ...couponFormula(note.value), ...redemptionFormula(note.value)])
 const formulaWords = computed(() => {
-  if (amortized.value) return amortizationInWords()
+  if (amortized.value) return amortizationInWords(note.value)
   const words = paymentInWords(note.value)
+  const anyway = noUnderlier.value ? '' : ', whatever the underlier does'
   const coupon = !note.value.coupon ? ''
-    : note.value.coupon.accrual !== undefined ? ' On each coupon review it also pays a range accrual coupon, in proportion to the days of the period its reference was in range, whatever the underlier does.'
-    : note.value.coupon.barrier === undefined ? ` On each coupon review it also pays a ${initialFixed.value ? 'coupon, at a fixed rate in the initial fixed period and then at that review’s reference rate plus the spread within its bounds' : floatingCoupon.value ? 'floating coupon, at that review’s reference rate plus the spread within its bounds' : 'fixed coupon'}, whatever the underlier does.`
+    : note.value.coupon.accrual !== undefined ? ` On each coupon review it also pays a range accrual coupon, in proportion to the days of the period its reference was in range${anyway}.`
+    : note.value.coupon.barrier === undefined ? ` On each coupon review it also pays a ${initialFixed.value ? 'coupon, at a fixed rate in the initial fixed period and then at that review’s reference rate plus the spread within its bounds' : floatingCoupon.value ? 'floating coupon, at that review’s reference rate plus the spread within its bounds' : 'fixed coupon'}${anyway}.`
       : floatingCoupon.value ? ' On each coupon review at or above the coupon barrier it also pays a floating coupon, at that review’s reference rate plus the spread within its bounds.'
       : ` On each coupon review at or above the coupon barrier it also pays a coupon${note.value.coupon.memory ? ', with any coupons missed before it' : ''}.`
   // The payment rule in words starts with "The", "Each" or, for a tiered range return, "If", which the call's clause lowers; an
@@ -955,13 +968,16 @@ const cliquetPeriods = computed(() => {
   const cliquet = cliquetOf(note.value)
   return cliquet === undefined || issuesFor('resets', 'term').length ? undefined : cliquetPeriodsOf(note.value.term, cliquet)
 })
+// Whether a count of observed levels is one to fit to. The counts are checked here, not by their issues, since a count left invalid
+// reports none while the product has no underlier.
+const averagingCountInvalid = computed(() => averaging.value && !isObservationCount(observationCount.value))
 const observations = computed(() => {
   if (cliquetSelected.value) return cliquetPeriods.value === undefined ? observedLevels.value : fitObservations(observedLevels.value, cliquetPeriods.value)
-  return issuesFor('observationCount').length ? observedLevels.value : fitObservations(observedLevels.value, observationCountOf(levelDetermination.value))
+  return averagingCountInvalid.value ? observedLevels.value : fitObservations(observedLevels.value, observationCountOf(levelDetermination.value))
 })
 const setObservation = (index: number, level: number) => { observedLevels.value = observations.value.map((current, i) => i === index ? level : current) }
 // Each basket asset's observed levels, fitted to the count in the same way.
-const basketObservations = computed(() => basketLevels.value.map((levels) => issuesFor('observationCount').length ? levels : fitObservations(levels, observationCountOf(levelDetermination.value))))
+const basketObservations = computed(() => basketLevels.value.map((levels) => averagingCountInvalid.value ? levels : fitObservations(levels, observationCountOf(levelDetermination.value))))
 const setBasketObservation = (asset: number, index: number, level: number) => {
   basketLevels.value = basketObservations.value.map((levels, a) => a === asset ? levels.map((current, i) => i === index ? level : current) : levels)
 }
@@ -979,19 +995,23 @@ const finalError = computed(() => {
   return observations.value.every((level) => Number.isFinite(level) && level >= 0) ? '' : averaging.value ? 'Each observed level must be zero or greater.' : 'Final level must be zero or greater.'
 })
 // The levels after pricing fitted to the lookback count, in the same way. Without lookback there are none.
-const afterPricing = computed(() => !lookingBack.value ? [] : issuesFor('lookbackObservationCount').length ? lookbackLevels.value : fitLookbackObservations(lookbackLevels.value, lookbackCount.value))
+const afterPricing = computed(() => !lookingBack.value ? [] : !isObservationCount(lookbackCount.value) ? lookbackLevels.value : fitLookbackObservations(lookbackLevels.value, lookbackCount.value))
 const setAfterPricing = (index: number, level: number) => { lookbackLevels.value = afterPricing.value.map((current, i) => i === index ? level : current) }
 // The levels the initial end of the determination reads: with lookback, the pricing-date level and those after it.
 const initialObservations = computed(() => lookingBack.value ? [initialLevel.value, ...afterPricing.value] : [])
 const lookbackError = computed(() => initialObservations.value.every((level) => Number.isFinite(level) && level > 0) ? '' : 'Each observed level must be greater than zero.')
 // The chart and scenarios need only the initial level; the calculation also needs the final level. An amortizing note reads no level
-// and hides every hypothetical one, the lookback levels too, so it needs only valid terms.
-const initialValid = computed(() => errors.value.length === 0 && !lookbackError.value)
-const valid = computed(() => amortized.value ? errors.value.length === 0 : initialValid.value && !finalError.value && !referenceRateError.value && !accrualShareError.value)
-// The payoff reads the final level. An amortizing note has no payoff.
-const payoffValid = computed(() => valid.value && !amortized.value)
+// and hides every hypothetical one, the lookback levels too, so it needs only valid terms. A product with no underlier reads none either, and
+// has no initial level, but its coupon can read a reference.
+const readsNoLevel = computed(() => amortized.value || noUnderlier.value)
+const initialValid = computed(() => errors.value.length === 0 && !noUnderlier.value && !lookbackError.value)
+const valid = computed(() => amortized.value ? errors.value.length === 0
+  : noUnderlier.value ? errors.value.length === 0 && !referenceRateError.value && !accrualShareError.value
+  : initialValid.value && !finalError.value && !referenceRateError.value && !accrualShareError.value)
+// The payoff reads the final level. An amortizing note has no payoff, and nor has a product with no underlier.
+const payoffValid = computed(() => valid.value && !readsNoLevel.value)
 // A basket measured asset by asset: each return, the weighted return, and the basket's two levels the payoff reads.
-const basketMeasure = computed(() => payoffValid.value && note.value.underlier.kind === 'basket' ? basketBreakdown(note.value.underlier, basketObservations.value) : null)
+const basketMeasure = computed(() => payoffValid.value && note.value.underlier?.kind === 'basket' ? basketBreakdown(note.value.underlier, basketObservations.value) : null)
 // The initial level every calculation reads, as the initial end of the determination produces it. A basket starts at 100.
 const determinedInitialLevel = computed(() => !initialValid.value ? Number.NaN : isBasket.value ? basketStartingLevel : initialLevelFrom(determination.value.initial, initialObservations.value))
 // Marks the observed level, or tied levels, that set the lookback level.
@@ -1000,7 +1020,7 @@ const finalLevel = computed(() => {
   const { underlier: read } = note.value
   if (!payoffValid.value) return Number.NaN
   if (basketMeasure.value) return basketMeasure.value.levels.final
-  return read.kind === 'single' ? singleFinalLevel({ ...note.value, underlier: read }, observations.value) : observations.value[0]
+  return read?.kind === 'single' ? singleFinalLevel({ ...note.value, underlier: read }, observations.value) : observations.value[0]
 })
 // A cliquet's periods, for the table of levels, and what the chart says it is measured by.
 const cliquetMeasure = computed(() => payoffValid.value && cliquetSelected.value ? cliquetBreakdown(note.value, observations.value) : null)
@@ -1012,9 +1032,11 @@ const signedTwoDecimal = (value: number) => `${value < 0 ? '−' : value > 0 ? '
 // A basket's lowest close is a basket level, so it stays within the starting level and the basket's final level.
 const lowestClose = computed(() => lowestCloseWanted.value && initialValid.value ? Math.min(Number.isFinite(lowestCloseInput.value) ? Math.max(0, lowestCloseInput.value as number) : Infinity, determinedInitialLevel.value, ...(isBasket.value ? [finalLevel.value] : observations.value)) : undefined)
 const highestClose = computed(() => highestCloseWanted.value && initialValid.value ? Math.max(Number.isFinite(highestCloseInput.value) ? highestCloseInput.value as number : -Infinity, determinedInitialLevel.value, ...observations.value) : undefined)
+// What the scenario gives the last coupon review, which is all it states at the end of the term for a product with no underlier.
+const couponInputs = computed<NoLevels>(() => ({ ...(floatingCoupon.value ? { lastReferenceRate: lastReferenceRate.value } : {}), ...(rangeAccrualCoupon.value ? { lastAccrualShare: lastAccrualShare.value } : {}) }))
 // The levels the scenario gives the payment: the determined initial and final levels, and the closes a daily barrier reads. The
 // breakdown, the payment at the end of the term and the redemption outcome all read these, so they cannot disagree.
-const scenarioLevels = computed(() => ({ ...(isRate.value ? { finalRate: fractionFrom(finalRatePercent.value) } : {}), initial: determinedInitialLevel.value, final: finalLevel.value, lowestClose: lowestClose.value, highestClose: highestClose.value, ...(floatingCoupon.value ? { lastReferenceRate: lastReferenceRate.value } : {}), ...(rangeAccrualCoupon.value ? { lastAccrualShare: lastAccrualShare.value } : {}) }))
+const scenarioLevels = computed(() => ({ ...couponInputs.value, ...(isRate.value ? { finalRate: fractionFrom(finalRatePercent.value) } : {}), initial: determinedInitialLevel.value, final: finalLevel.value, lowestClose: lowestClose.value, highestClose: highestClose.value}))
 const breakdown = computed(() => payoffValid.value ? paymentBreakdown(note.value, scenarioLevels.value) : null)
 // What the product pays at the end of its term from the final level, if no earlier review called it. It is the payment the chart
 // draws, and differs from the payment only when the final review is a call.
@@ -1034,7 +1056,7 @@ const defaultReviewLevel = (date: ReviewDate) => (Number.isFinite(determinedInit
 const reviewAssetLevels = computed(() => datesBeforeLast.value.map((date) => basketAssets.value.map(({ initialLevel }, asset) => reviewAssetInputs.value[date.month]?.[asset] ?? initialLevel * defaultReviewFraction(date))))
 const reviewLevels = computed(() => {
   const { underlier } = note.value
-  if (underlier.kind === 'basket') return reviewAssetLevels.value.map((levels) => initialValid.value && levels.every((level) => Number.isFinite(level) && level >= 0) ? basketLevelFrom(underlier, levels) : Number.NaN)
+  if (underlier?.kind === 'basket') return reviewAssetLevels.value.map((levels) => initialValid.value && levels.every((level) => Number.isFinite(level) && level >= 0) ? basketLevelFrom(underlier, levels) : Number.NaN)
   return datesBeforeLast.value.map((date) => reviewLevelInputs.value[date.month] ?? defaultReviewLevel(date))
 })
 const setReviewLevel = (index: number, level: number) => { reviewLevelInputs.value = { ...reviewLevelInputs.value, [datesBeforeLast.value[index].month]: level } }
@@ -1062,8 +1084,8 @@ const putLevel = computed(() => putLevelInput.value ?? (Number.isFinite(determin
 const putLevelError = computed(() => putChoice.value !== undefined && putReadIndex.value === -1 && !(Number.isFinite(putLevel.value) && putLevel.value >= 0) ? 'The level on the put review must be zero or greater.' : '')
 const putSelection = computed({ get: () => putChoice.value ?? null, set: (review: number | null) => { holderPutsOn.value = review } })
 // How the product ended and what its coupon paid, for a product with a call, a put or a coupon. A bullet product with none pays its payoff.
-const redemption = computed(() => (endsEarly.value || couponSelected.value) && valid.value && !reviewError.value && !putLevelError.value && (amortized.value || breakdown.value)
-  ? redemptionOutcome(note.value, reviewLevels.value, scenarioLevels.value, {
+const redemption = computed(() => (endsEarly.value || couponSelected.value) && valid.value && !reviewError.value && !putLevelError.value && (readsNoLevel.value || breakdown.value)
+  ? redemptionOutcome(note.value, reviewLevels.value, noUnderlier.value ? couponInputs.value : scenarioLevels.value, {
       issuerCallsOnReview: issuerCalled.value ? issuerCallChoice.value : undefined,
       holderPut: putChoice.value === undefined ? undefined : { review: putChoice.value, ...(putReadIndex.value === -1 ? { level: putLevel.value } : {}) },
       referenceRates: floatingCoupon.value ? referenceRates.value.slice(0, -1) : undefined,
@@ -1190,8 +1212,8 @@ const delivery = computed(() => breakdown.value && redemption.value?.calledAtRev
   : undefined)
 const outcomeSentence = computed(() => {
   if (amortized.value) return redemption.value ? explainAmortization(note.value, redemption.value) : ''
-  if (!breakdown.value) return ''
-  const maturity = [explainOutcome(note.value, breakdown.value), explainDelivery(note.value, delivery.value)].filter(Boolean).join(' ')
+  if (!breakdown.value && !(noUnderlier.value && valid.value)) return ''
+  const maturity = breakdown.value ? [explainOutcome(note.value, breakdown.value), explainDelivery(note.value, delivery.value)].filter(Boolean).join(' ') : explainRepayment(note.value)
   if (!redemption.value) return maturity
   const early = explainRedemption(note.value, redemption.value)
   const coupons = explainCoupons(note.value, redemption.value)
@@ -1228,8 +1250,8 @@ const calculation = computed(() => {
   // An amortizing note pays its instalments whatever the underlier does, so it has no payoff steps.
   if (amortized.value) return redemption.value ? amortizationSteps(note.value, redemption.value).map((step, index) => ({ ...step, n: index + 1 })) : []
   const b = breakdown.value
-  if (!b) return []
-  const maturity = calculationSteps(note.value, b, observations.value, initialObservations.value, basketMeasure.value ?? undefined)
+  if (!b && !(noUnderlier.value && valid.value)) return []
+  const maturity = !b ? repaymentSteps(note.value) : calculationSteps(note.value, b, observations.value, initialObservations.value, basketMeasure.value ?? undefined)
   if (!redemption.value) return maturity
   // Reviews come first. When the product was called its payoff steps are what it would have paid at maturity, so they are muted.
   const early = redemptionSteps(note.value, redemption.value)
@@ -1610,12 +1632,12 @@ const chart = computed(() => {
   const drops = runs.slice(1).map(({ start }) => ({ x: x(levels[start]), y: Math.min(y(values[start]), y(values[start - 1])) }))
   const ghost = ghostNote.value
   // The levels after pricing are not note terms, so the ghost reads the current ones, fitted to its own lookback count.
-  const ghostInitialEnd = ghost?.underlier.kind === 'rate' ? undefined : ghost?.underlier.determination.initial
+  const ghostInitialEnd = ghost?.underlier?.kind === 'rate' ? undefined : ghost?.underlier?.determination.initial
   const ghostObservations = ghostInitialEnd?.kind === 'lookback' ? [initialLevel.value, ...fitLookbackObservations(lookbackLevels.value, initialObservationCountOf(ghostInitialEnd) - 1)] : []
   // A ghost of the other kind of underlier is not drawn: its horizontal axis measures something else. Nor is one measured
   // from another level, since the axis is the change from the current one.
-  const ghostDrawable = ghost !== null && ghost.underlier.kind === underlierKind.value && (cliquetOf(ghost) !== undefined) === cliquet && productIssues(ghost).length === 0 && ghostObservations.every((level) => Number.isFinite(level) && level > 0)
-  const ghostInitial = !ghostDrawable || ghost.underlier.kind === 'rate' ? Number.NaN : ghost.underlier.kind === 'basket' ? basketStartingLevel : initialLevelFrom(ghost.underlier.determination.initial, ghostObservations)
+  const ghostDrawable = ghost?.underlier !== undefined && ghost.underlier.kind === underlierKind.value && (cliquetOf(ghost) !== undefined) === cliquet && productIssues(ghost).length === 0 && ghostObservations.every((level) => Number.isFinite(level) && level > 0)
+  const ghostInitial = !ghostDrawable || ghost.underlier === undefined || ghost.underlier.kind === 'rate' ? Number.NaN : ghost.underlier.kind === 'basket' ? basketStartingLevel : initialLevelFrom(ghost.underlier.determination.initial, ghostObservations)
   const ghostOnAxis = ghostDrawable && ghostInitial === initial
   const ghostLevels = ghostOnAxis ? levelsFor(ghost, jumpsOf(ghost, ghostInitial)) : []
   const ghostValues = ghostOnAxis ? ghostLevels.map((level) => paymentAtEnd(ghost, { initial: ghostInitial, final: level, lastReferenceRate: chartLastReferenceRate.value, lastAccrualShare: chartLastAccrualShare.value })) : []
@@ -1889,15 +1911,15 @@ function loadProduct(product: Product, finalLevels?: number[]) {
   chosenCouponFrequency.value = coupon?.schedule.frequency ?? null
   // The single asset's terms, and a basket's assets with their weights. A basket that has no weights is given equal ones, which are
   // read only if the reader chooses a weighted basket.
-  underlierKind.value = loaded.kind
-  finalKind.value = loaded.kind === 'rate' ? 'final-date' : loaded.determination.final.kind
+  underlierKind.value = loaded?.kind ?? 'none'
+  finalKind.value = loaded === undefined || loaded.kind === 'rate' ? 'final-date' : loaded.determination.final.kind
   const loadedCliquet = cliquetOf(product)
   resetFrequency.value = loadedCliquet?.resets.frequency ?? startingResets
   periodicCapPercent.value = loadedCliquet ? percent(loadedCliquet.periodicCap) : startingPeriodicCapPercent
-  observationCount.value = loaded.kind !== 'rate' && loaded.determination.final.kind === 'averaging' ? loaded.determination.final.observationCount : firstObservationCount
-  rateName.value = loaded.kind === 'rate' ? loaded.name : startingRateName
-  if (loaded.kind === 'rate') {
-    // A rate keeps the single asset's terms as a fresh visit has them, for a return to a single asset.
+  observationCount.value = loaded !== undefined && loaded.kind !== 'rate' && loaded.determination.final.kind === 'averaging' ? loaded.determination.final.observationCount : firstObservationCount
+  rateName.value = loaded?.kind === 'rate' ? loaded.name : startingRateName
+  if (loaded === undefined || loaded.kind === 'rate') {
+    // A rate, or no underlier, keeps the single asset's terms as a fresh visit has them, for a return to a single asset.
     assetKind.value = startingComponent.asset.kind
     assetName.value = startingComponent.asset.name
     initialKind.value = 'given'
@@ -1972,8 +1994,8 @@ function loadProduct(product: Product, finalLevels?: number[]) {
   fixedPercent.value = payoff.fixedPayment !== undefined ? percent(payoff.fixedPayment) : firstFeatureValues.fixedPayment
   tieredSelected.value = payoff.tieredRange !== undefined
   const loadedTiers = payoff.tieredRange?.tiers.map(({ lowerBound, upperBound, amount }) => ({ lowerPercent: percent(lowerBound), upperPercent: percent(upperBound), amountPercent: percent(amount) }))
-  tierRows.value = loadedTiers && loaded.kind !== 'rate' ? loadedTiers : startingTiers.map((row) => ({ ...row }))
-  rateTierRows.value = loadedTiers && loaded.kind === 'rate' ? loadedTiers : startingRateTiers.map((row) => ({ ...row }))
+  tierRows.value = loadedTiers && loaded?.kind !== 'rate' ? loadedTiers : startingTiers.map((row) => ({ ...row }))
+  rateTierRows.value = loadedTiers && loaded?.kind === 'rate' ? loadedTiers : startingRateTiers.map((row) => ({ ...row }))
   finalRatePercent.value = startingFinalRatePercent
   // The scenario starts where a first visit does: the starting final level, a basket's assets each up by the same share unless the
   // sample states their final levels, and no review levels, closes, issuer choice or holder choice set by hand.
@@ -2044,7 +2066,7 @@ const chooseSample = (event: Event) => {
       <div class="intro">
         <h1>Structured products, built from their parts.</h1>
         <p>See how each feature changes what the product pays, and why.</p>
-        <div class="sample-picker"><label for="sample-select">Start from a sample</label><select id="sample-select" class="sample-select" :value="openSample?.slug ?? ''" @change="chooseSample($event)"><option value="">Open a sample product…</option><optgroup v-for="group in sampleGroups" :key="group.label" :label="group.label"><option v-for="sample in group.samples" :key="sample.slug" :value="sample.slug">{{ sample.name }}</option></optgroup></select><button type="button" class="hint-button" :class="{ unseen: !openSample }" :disabled="!openSample" aria-label="About this sample's source" aria-controls="sample-hint" :aria-expanded="activeHint === 'sample'" @click="toggleHint('sample')">ⓘ</button><p v-if="openSample && activeHint === 'sample'" id="sample-hint" class="hint-text" role="tooltip">Modelled on <a :href="openSample.source.url" target="_blank" rel="noopener">{{ openSample.source.title }}</a>, with synthetic underliers starting at 100.{{ openSample.source.note ? ` ${openSample.source.note}` : '' }}<span class="hint-category">A public filing, shown for its structure, not as a recommendation.</span></p></div>
+        <div class="sample-picker"><label for="sample-select">Start from a sample</label><select id="sample-select" class="sample-select" :value="openSample?.slug ?? ''" @change="chooseSample($event)"><option value="">Open a sample product…</option><optgroup v-for="group in sampleGroups" :key="group.label" :label="group.label"><option v-for="sample in group.samples" :key="sample.slug" :value="sample.slug">{{ sample.name }}</option></optgroup></select><button type="button" class="hint-button" :class="{ unseen: !openSample }" :disabled="!openSample" aria-label="About this sample's source" aria-controls="sample-hint" :aria-expanded="activeHint === 'sample'" @click="toggleHint('sample')">ⓘ</button><p v-if="openSample && activeHint === 'sample'" id="sample-hint" class="hint-text" role="tooltip">Modelled on <a :href="openSample.source.url" target="_blank" rel="noopener">{{ openSample.source.title }}</a>{{ openSample.product.underlier ? ', with synthetic underliers starting at 100' : '' }}.{{ openSample.source.note ? ` ${openSample.source.note}` : '' }}<span class="hint-category">A public filing, shown for its structure, not as a recommendation.</span></p></div>
       </div>
 
       <p class="summary-sentence" aria-live="polite"><template v-for="(segment, index) in summary" :key="index"><button v-if="segment.concept" type="button" :class="['concept', { on: highlighted(segment.concept) }]" :style="conceptStyle(segment.concept)" :aria-pressed="highlighted(segment.concept)" @click="select(segment.concept)">{{ segment.text }}</button><span v-else>{{ segment.text }}</span></template></p>
@@ -2332,9 +2354,10 @@ const chooseSample = (event: Event) => {
                 <li :class="['node', { sel: highlighted('underlier') }]" :style="conceptStyle('underlier')">
                   <div class="nrow" @click="select('underlier')" @focusin="focusRow('underlier')">
                     <span class="nlabel">Underlier<HintToggle id="underlier" about="underlier" :text="hints.underlier" :active="activeHint === 'underlier'" @toggle="toggleHint('underlier')" /></span>
-                    <span class="ctrl pick"><select id="underlier-kind" aria-label="Underlier" :value="underlierKind" @change="setUnderlierKind(($event.target as HTMLSelectElement).value as Underlier['kind'])"><option v-for="option in underlierOptions" :key="option.id" :value="option.id" :disabled="!option.available || (option.id === 'basket' && (dailySelected || bothWaysSelected)) || (option.id === 'rate' && !!rateBlockedReason)">{{ option.label }}{{ option.available ? (option.id === 'basket' && bothWaysSelected ? ' (not with barrier absolute return)' : option.id === 'basket' && dailySelected ? ' (not with a daily barrier)' : option.id === 'rate' && rateBlockedReason ? ` (${rateBlockedReason})` : '') : ' (unavailable)' }}</option></select></span>
+                    <span class="ctrl pick"><select id="underlier-kind" aria-label="Underlier" :value="underlierKind" @change="setUnderlierKind(($event.target as HTMLSelectElement).value as UnderlierChoice)"><option v-for="option in underlierOptions" :key="option.id" :value="option.id" :disabled="!option.available || (option.id === 'basket' && (dailySelected || bothWaysSelected)) || (option.id === 'rate' && !!rateBlockedReason) || (option.id === 'none' && !!noneBlockedReason)">{{ option.label }}{{ option.available ? (option.id === 'basket' && bothWaysSelected ? ' (not with barrier absolute return)' : option.id === 'basket' && dailySelected ? ' (not with a daily barrier)' : option.id === 'rate' && rateBlockedReason ? ` (${rateBlockedReason})` : option.id === 'none' && noneBlockedReason ? ` (${noneBlockedReason})` : '') : ' (unavailable)' }}</option></select></span>
                   </div>
-                  <ul>
+                  <ul v-if="issuesFor('underlier').length" class="errors" role="alert"><li v-for="message in issuesFor('underlier')" :key="message">{{ message }}</li></ul>
+                  <ul v-if="!noUnderlier">
                     <li v-if="isRate" :class="['node', { sel: highlighted('final-level') }]" :style="conceptStyle('final-level')">
                       <div class="nrow" @click="select('final-level')" @focusin="focusRow('final-level')">
                         <span class="nlabel">Rate<HintToggle id="rate-underlier" about="rate" :text="hints['rate-underlier']" :active="activeHint === 'rate-underlier'" @toggle="toggleHint('rate-underlier')" /></span>
@@ -2567,7 +2590,7 @@ const chooseSample = (event: Event) => {
                       <ul v-if="issuesFor('fixedPayment').length" class="errors" role="alert"><li v-for="message in issuesFor('fixedPayment')" :key="message">{{ message }}</li></ul>
                     </li>
                     <li v-if="!hasFeatures" class="empty-payoff">
-                      <p>This {{ wrapper }} only repays principal. Add a feature, such as upside participation or {{ wrapper === 'deposit' ? 'a minimum return' : 'principal protection' }}, to change what it pays.</p>
+                      <p>This {{ wrapper }} only repays principal. Add a feature, such as {{ noUnderlier ? '' : 'upside participation or ' }}{{ wrapper === 'deposit' ? 'a minimum return' : 'principal protection' }}, to change what it pays.</p>
                     </li>
                     <li ref="paletteRoot" class="addrow"@keydown.esc="closePalette(true)">
                       <button ref="addButton" type="button" class="addbtn" aria-haspopup="dialog" :aria-expanded="paletteOpen" @click="paletteOpen ? closePalette() : openPalette()">＋ Add feature</button>
@@ -2590,7 +2613,7 @@ const chooseSample = (event: Event) => {
         </section>
 
         <section class="panel preview" aria-label="Payoff preview">
-          <header class="panel-head"><h2>Payoff at {{ wrapper === 'deposit' ? 'maturity' : 'redemption' }}</h2><p>{{ amortized ? 'What it pays on each review, whatever the underlier does' : scheduled ? (autocalled && callOnFinal ? 'What it pays at the end of its term for each hypothetical final level, if no earlier review called it. At or above the last trigger, the final review calls it' : 'What it pays if held to the end of its term, for each hypothetical final level') : cliquetSelected ? 'What it pays for each hypothetical cliquet return' : 'What it pays for each hypothetical final level' }}</p></header>
+          <header class="panel-head"><h2>Payoff at {{ wrapper === 'deposit' ? 'maturity' : 'redemption' }}</h2><p>{{ noUnderlier ? 'What it pays, and when' : amortized ? 'What it pays on each review, whatever the underlier does' : scheduled ? (autocalled && callOnFinal ? 'What it pays at the end of its term for each hypothetical final level, if no earlier review called it. At or above the last trigger, the final review calls it' : 'What it pays if held to the end of its term, for each hypothetical final level') : cliquetSelected ? 'What it pays for each hypothetical cliquet return' : 'What it pays for each hypothetical final level' }}</p></header>
           <template v-if="chart && !amortized">
             <svg ref="chartSvg" :class="['chart', { 'feature-selected': featureSelected, tracing: trace }]" viewBox="0 0 620 350" role="group" :aria-label="chartDescription" :style="{ '--label': `${11 * labelScale}px` }">
               <defs><clipPath id="plot-clip"><rect :x="plot.left" :y="plot.top" :width="plot.right - plot.left" :height="plot.bottom - plot.top"/></clipPath></defs>
@@ -2677,27 +2700,6 @@ const chooseSample = (event: Event) => {
               <p class="path-status" aria-live="polite"><template v-if="pathStatus"><b>{{ pathStatus.title }}<span class="path-progress">{{ pathStatus.progress }}</span></b><span>{{ pathStatus.detail }}</span><span class="path-point">{{ pathStatus.point }}</span><span v-if="pathStatus.aside" class="path-aside">{{ pathStatus.aside }}</span></template><template v-else><b>How the payoff is built</b><span>Play or step through it: the line starts moving 1:1 with {{ cliquetSelected ? 'the cliquet return' : isBasket ? 'the basket' : underlierLabel }}, and each rule reshapes it until it is what the {{ wrapper }} pays.</span></template></p>
             </div>
             <p class="chart-hint">Point at the chart to show its handles, then drag one, or focus one and use the arrow keys. Shift takes bigger steps. {{ cliquetSelected ? '' : 'Select a feature to shade what it changes. ' }}A faint line shows the payoff before your last change.</p>
-            <section v-if="couponChart" class="coupon-rate" aria-labelledby="coupon-rate-heading">
-              <h3 id="coupon-rate-heading">Coupon rate</h3>
-              <p class="chart-hint">The rate a year each review pays, for each reference rate: the reference rate plus the spread, held at the floor{{ note.coupon && typeof note.coupon.rate !== 'number' && note.coupon.rate.cap !== undefined ? ' and the cap' : '' }}.{{ initialFixed ? ` For the first ${firstMonthsPhrase(initialFixedMonths)} the coupon is instead a fixed ${twoDecimalPercent(initialFixedPercent / 100)} a year.` : '' }} {{ couponChart.dots.length ? 'A dot marks each review the scenario reads.' : 'No floating review was reached.' }}</p>
-              <svg class="chart coupon-chart" viewBox="0 0 620 240" role="img" :aria-label="couponChart.description" :style="conceptStyle('coupon')">
-                <defs><clipPath id="coupon-plot-clip"><rect :x="couponPlot.left" :y="couponPlot.top" :width="couponPlot.right - couponPlot.left" :height="couponPlot.bottom - couponPlot.top"/></clipPath></defs>
-                <line :x1="couponPlot.left" :y1="couponPlot.bottom" :x2="couponPlot.right" :y2="couponPlot.bottom" class="axis-line"/><line :x1="couponPlot.left" :y1="couponPlot.top" :x2="couponPlot.left" :y2="couponPlot.bottom" class="axis-line"/>
-                <line :x1="couponChart.zeroX" :y1="couponPlot.top" :x2="couponChart.zeroX" :y2="couponPlot.bottom" class="ref-line initial"/>
-                <g clip-path="url(#coupon-plot-clip)">
-                  <polyline :points="couponChart.unbounded" class="underlier-line"/>
-                  <polyline :points="couponChart.line" class="payoff-casing"/>
-                  <polyline :points="couponChart.line" class="payoff-line"/>
-                </g>
-                <circle v-for="dot in couponChart.dots" :key="dot.review" :cx="dot.x" :cy="dot.y" r="5" class="rate-dot"><title>{{ dot.title }}</title></circle>
-                <g v-for="tick in couponChart.yTicks" :key="tick.y"><line :x1="couponPlot.left - 4" :y1="tick.y" :x2="couponPlot.left" :y2="tick.y" class="axis-line"/><text :x="couponPlot.left - 7" :y="tick.y" text-anchor="end" dominant-baseline="middle" class="axis-label">{{ tick.label }}</text></g>
-                <text v-for="tick in couponChart.xTicks" :key="tick.label" :x="tick.x" y="220" text-anchor="middle" :class="['axis-label', { zero: tick.zero }]">{{ tick.label }}</text>
-                <text :x="couponChart.floorLabel.x" :y="couponChart.floorLabel.y" class="ref-label">{{ couponChart.floorLabel.text }}</text>
-                <text v-if="couponChart.capLabel" :x="couponChart.capLabel.x" :y="couponChart.capLabel.y" text-anchor="end" class="ref-label">{{ couponChart.capLabel.text }}</text>
-              </svg>
-              <div class="chart-axis-title">Reference rate a year →</div>
-              <ul class="chart-legend" aria-label="Key"><li :style="conceptStyle('coupon')"><span class="legend-swatch" aria-hidden="true"></span>Coupon rate</li><li><span class="legend-swatch underlier" aria-hidden="true"></span>Reference rate + spread, without the floor or cap</li></ul>
-            </section>
           </template>
           <section v-else-if="rateChart" class="coupon-rate" aria-labelledby="rate-chart-heading">
             <p class="chart-hint">The payment at maturity for each rate on the final date<template v-if="rateChart.hasCoupon">, with the last coupon</template>: the narrowest range that holds the rate pays, a bound belonging to every range it closes, and principal alone outside every range.</p>
@@ -2713,14 +2715,36 @@ const chooseSample = (event: Event) => {
             </svg>
             <div class="chart-axis-title">Rate on the final date, a year →</div>
           </section>
-          <p v-else-if="amortized && valid" class="help">An amortizing note has no payoff to draw: every instalment is the same, whatever the final level, and nothing is outstanding at maturity. The calculation and the payments below show what it pays.</p>
-          <p v-else class="help">Enter valid terms to see the payoff.</p>
+          <p v-else-if="amortized && valid" class="help">An amortizing note has no payoff to draw: every instalment is the same{{ noUnderlier ? '' : ', whatever the final level' }}, and nothing is outstanding at maturity. The calculation and the payments below show what it pays.</p>
+          <p v-else-if="noUnderlier && valid" class="help">This {{ wrapper }} reads no underlier, so there is no payoff to draw against one. The calculation below shows what it pays.</p>
+          <p v-else class="help">Enter valid terms to see {{ noUnderlier ? 'what it pays' : 'the payoff' }}.</p>
+          <section v-if="couponChart && ((chart && !amortized) || noUnderlier)" class="coupon-rate" aria-labelledby="coupon-rate-heading">
+            <h3 id="coupon-rate-heading">Coupon rate</h3>
+            <p class="chart-hint">The rate a year each review pays, for each reference rate: the reference rate plus the spread, held at the floor{{ note.coupon && typeof note.coupon.rate !== 'number' && note.coupon.rate.cap !== undefined ? ' and the cap' : '' }}.{{ initialFixed ? ` For the first ${firstMonthsPhrase(initialFixedMonths)} the coupon is instead a fixed ${twoDecimalPercent(initialFixedPercent / 100)} a year.` : '' }} {{ couponChart.dots.length ? 'A dot marks each review the scenario reads.' : 'No floating review was reached.' }}</p>
+            <svg class="chart coupon-chart" viewBox="0 0 620 240" role="img" :aria-label="couponChart.description" :style="conceptStyle('coupon')">
+              <defs><clipPath id="coupon-plot-clip"><rect :x="couponPlot.left" :y="couponPlot.top" :width="couponPlot.right - couponPlot.left" :height="couponPlot.bottom - couponPlot.top"/></clipPath></defs>
+              <line :x1="couponPlot.left" :y1="couponPlot.bottom" :x2="couponPlot.right" :y2="couponPlot.bottom" class="axis-line"/><line :x1="couponPlot.left" :y1="couponPlot.top" :x2="couponPlot.left" :y2="couponPlot.bottom" class="axis-line"/>
+              <line :x1="couponChart.zeroX" :y1="couponPlot.top" :x2="couponChart.zeroX" :y2="couponPlot.bottom" class="ref-line initial"/>
+              <g clip-path="url(#coupon-plot-clip)">
+                <polyline :points="couponChart.unbounded" class="underlier-line"/>
+                <polyline :points="couponChart.line" class="payoff-casing"/>
+                <polyline :points="couponChart.line" class="payoff-line"/>
+              </g>
+              <circle v-for="dot in couponChart.dots" :key="dot.review" :cx="dot.x" :cy="dot.y" r="5" class="rate-dot"><title>{{ dot.title }}</title></circle>
+              <g v-for="tick in couponChart.yTicks" :key="tick.y"><line :x1="couponPlot.left - 4" :y1="tick.y" :x2="couponPlot.left" :y2="tick.y" class="axis-line"/><text :x="couponPlot.left - 7" :y="tick.y" text-anchor="end" dominant-baseline="middle" class="axis-label">{{ tick.label }}</text></g>
+              <text v-for="tick in couponChart.xTicks" :key="tick.label" :x="tick.x" y="220" text-anchor="middle" :class="['axis-label', { zero: tick.zero }]">{{ tick.label }}</text>
+              <text :x="couponChart.floorLabel.x" :y="couponChart.floorLabel.y" class="ref-label">{{ couponChart.floorLabel.text }}</text>
+              <text v-if="couponChart.capLabel" :x="couponChart.capLabel.x" :y="couponChart.capLabel.y" text-anchor="end" class="ref-label">{{ couponChart.capLabel.text }}</text>
+            </svg>
+            <div class="chart-axis-title">Reference rate a year →</div>
+            <ul class="chart-legend" aria-label="Key"><li :style="conceptStyle('coupon')"><span class="legend-swatch" aria-hidden="true"></span>Coupon rate</li><li><span class="legend-swatch underlier" aria-hidden="true"></span>Reference rate + spread, without the floor or cap</li></ul>
+          </section>
 
 
           <section class="calculation" aria-labelledby="calculation-heading">
             <h3 id="calculation-heading">How the payment is worked out</h3>
-            <!-- An amortizing note reads no level, so it has no levels to set. -->
-            <template v-if="!amortized">
+            <!-- An amortizing note and a product with no underlier read no level, so they have no levels to set. -->
+            <template v-if="!readsNoLevel">
             <div v-if="lookingBack" class="hint-field"><div class="field-heading"><span id="lookback-levels-label" class="observed-heading">Lookback level: hypothetical levels of {{ underlierLabel }} on the lookback dates</span><button type="button" class="hint-button" aria-label="About the lookback level" aria-controls="lookback-levels-hint" :aria-expanded="activeHint === 'lookback-levels'" @click="toggleHint('lookback-levels')">ⓘ</button><p v-if="activeHint === 'lookback-levels'" id="lookback-levels-hint" class="hint-text" role="tooltip">Hypothetical levels on the pricing date and each lookback date after it, earliest first. The lowest of them is the lookback level, which the return is measured from. Changing them does not change the {{ wrapper }}'s terms.</p></div><div class="observed-levels" role="group" aria-labelledby="lookback-levels-label" :style="conceptStyle('initial-level')"><span class="observed-op" aria-hidden="true">min(</span><span class="observed-cell"><label for="lookback-pricing" class="observed-name">Pricing<template v-if="isLowest(initialLevel)"> · lowest</template></label><NumberInput id="lookback-pricing" v-model="initialLevel" :class="['observed-input', { lowest: isLowest(initialLevel) }]" /></span><template v-for="(level, index) in afterPricing" :key="index"><span class="observed-op" aria-hidden="true">,</span><span class="observed-cell"><label :for="`lookback-${index}`" class="observed-name">Obs {{ index + 1 }}<template v-if="isLowest(level)"> · lowest</template></label><NumberInput :id="`lookback-${index}`" :model-value="level" :class="['observed-input', { lowest: isLowest(level) }]" @update:model-value="setAfterPricing(index, $event)" /></span></template><span class="observed-op" aria-hidden="true">) =</span><span class="observed-cell"><span class="observed-name">Lookback level</span><output class="observed-result" aria-live="polite">{{ Number.isFinite(determinedInitialLevel) ? formatAmount(determinedInitialLevel) : '—' }}</output></span></div></div>
             <p v-if="lookbackError" class="errors" role="alert">{{ lookbackError }}</p>
             <div v-if="isRate" class="hint-field"><div class="field-heading"><label for="final-rate">Final rate: hypothetical rate of {{ rateName.trim() || 'the rate' }} on the final date, % a year</label><button type="button" class="hint-button" aria-label="About the final rate" aria-controls="final-rate-hint" :aria-expanded="activeHint === 'final-rate'" @click="toggleHint('final-rate')">ⓘ</button><p v-if="activeHint === 'final-rate'" id="final-rate-hint" class="hint-text" role="tooltip">A hypothetical rate for this scenario, as a rate a year. The ranges read it as it is. Changing it does not change the {{ wrapper }}'s terms.</p></div><NumberInput id="final-rate" v-model="finalRatePercent" class="final-input" /></div>
@@ -2759,7 +2783,7 @@ const chooseSample = (event: Event) => {
             </div>
             <p v-if="outcomeSentence" class="outcome" aria-live="polite">{{ outcomeSentence }}</p>
           </section>
-          <p v-if="chart || (amortized && valid)" class="explanation">All amounts are illustrative.</p>
+          <p v-if="chart || (readsNoLevel && valid)" class="explanation">All amounts are illustrative.</p>
         </section>
 
         <aside ref="jsonPanel" class="panel structure-json" aria-labelledby="structure-json-heading">
