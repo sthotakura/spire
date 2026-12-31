@@ -856,7 +856,7 @@ Agreed and built on 31 December 2026. JPMorgan's callable fixed rate notes due 2
 - **Model.** An issuer call's `schedule` takes the autocall's two forms, a frequency or `{ "months": [...] }`, with the same rules. The end of the term is never a call. A holder put stays on a frequency.
 - **Interface.** On stated months under the issuer call's Reviews, with a Months row in place of First review, kept apart from the autocall's. The coupon's "Same as the calls" copies a call that has a frequency, and is hidden when none has.
 - **Words.** The sentence, the rule and the first step name the months. The issuer's and the holder's reviews are counted without the end of the term, as an autocall's are: "review 1 of 10" where it read "of 11".
-- **Accrued interest.** A call between the dates of a non-contingent coupon still pays principal and any call amount only. The calculation and the book now say that interest accrued since the last coupon is not added.
+- **Accrued interest.** A call between the dates of a non-contingent coupon still pays principal and any call amount only. The calculation and the book now say that interest accrued to that date is not added.
 - **Sample.** Callable fixed rate note, in the Issuer callable notes group, with no underlier.
 - **Verification.** For every sample and schema example as it was before the change, the issues, payments, sentences, rules, steps, names and categories were compared before and after, in up to nine scenarios each: only the count of reviews differs. This was a one-time comparison.
 - **Book.** Chapters 17, 18 and 22.

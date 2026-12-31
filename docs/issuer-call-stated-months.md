@@ -64,7 +64,7 @@ Stated months make it easy to place a call where no coupon is paid, such as mont
 
 **This is product economics SPIRe does not support, not an issuance detail left out on purpose.** It exists today: a half-yearly call beside a yearly coupon does the same. In this filing, and in every sample with an issuer call, each call date is also a coupon date, so no sample is affected.
 
-The proposal keeps the payment and says what is missing where the payment is worked out. The calculation says only "no coupon review on this date". Beside a non-contingent coupon it would say "no coupon review on this date, and interest accrued since the last one is not added". That covers an autocall and an issuer call, on a frequency or on stated months. A contingent coupon keeps today's words, since it is earned by a test on its review and not day by day. The book says the same.
+The proposal keeps the payment and says what is missing where the payment is worked out. The calculation says only "no coupon review on this date". Beside a non-contingent coupon it would say "no coupon review on this date, and interest accrued to this date is not added". (Agreed as "accrued since the last one", and changed on 31 December 2026, since a call can come before the first coupon.) That covers an autocall and an issuer call, on a frequency or on stated months. A contingent coupon keeps today's words, since it is earned by a test on its review and not day by day. The book says the same.
 
 Refusing such months would be stricter, but would either differ between the two forms or make valid products invalid.
 

@@ -339,7 +339,7 @@ const callCouponText = (note: Product, outcome: RedemptionOutcome): string => {
   if (note.coupon === undefined || outcome.calledAtReview === undefined) return ''
   const onCall = outcome.coupons.find((test) => test.month === outcome.months)
   const accrues = note.coupon.barrier === undefined && outcome.endedBy !== 'holder-put'
-  return onCall === undefined ? `, no coupon review on this date${accrues ? ', and interest accrued since the last one is not added' : ''}` : ` + coupon ${units(onCall.paid)}`
+  return onCall === undefined ? `, no coupon review on this date${accrues ? ', and interest accrued to this date is not added' : ''}` : ` + coupon ${units(onCall.paid)}`
 }
 
 // A row of the review table: a date, the place of its level among the levels the scenario states for the dates before the last, if it

@@ -127,7 +127,7 @@ describe('an issuer call on stated months beside another mechanism', () => {
 })
 
 describe('a call between coupon dates', () => {
-  const notAdded = ', no coupon review on this date, and interest accrued since the last one is not added'
+  const notAdded = ', no coupon review on this date, and interest accrued to this date is not added'
   const callStep = (each: Product, reviewLevels: number[], last: object, choices: ScenarioChoices) => {
     const outcome = redemptionOutcome(each, reviewLevels, { ...levels, ...last }, choices)
     return { payment: outcome.payment, how: redemptionSteps(each, outcome).find(({ result }) => result)!.how }
@@ -146,6 +146,12 @@ describe('a call between coupon dates', () => {
       expect(payment).toBe(1020)
       expect(how).toContain(notAdded)
     }
+  })
+
+  it('says so before the first coupon, when there is no earlier one', () => {
+    const { payment, how } = callStep(product(36, [issuerCall({ months: [6] })], { schedule: annual, rate: 0.05 }), [], {}, { issuerCallsOnReview: 1 })
+    expect(payment).toBe(1000)
+    expect(how).toContain(notAdded)
   })
 
   it('says so for an autocall', () => {
