@@ -317,6 +317,14 @@ export const productExamples: ReadonlyArray<readonly [string, Product]> = [
     }),
   ],
   [
+    'a four-year note with a fixed coupon of 5% a year paid yearly, which the issuer may call at principal in month 24 only',
+    withoutUnderlier(note({ participations: [] }, {
+      term: { months: 48 },
+      redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { months: [24] }, callAmount: 0 }] },
+      coupon: { schedule: { frequency: 'annual' }, rate: 0.05 },
+    })),
+  ],
+  [
     'an issuer call on any quarterly review from month 12, with a range accrual coupon of 8% a year that accrues on each day a reference rate is at or below 5%, and principal at maturity',
     withoutUnderlier({
       term: { months: 120 },

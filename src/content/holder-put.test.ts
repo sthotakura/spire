@@ -61,9 +61,9 @@ describe('what a holder put says', () => {
 describe('how a holder put ended the product', () => {
   it('says the holder put, on which review, the level and what it pays against principal', () => {
     const up = redemptionOutcome(tracker(), [], levels, { holderPut: { review: 1, level: 120 } })
-    expect(explainRedemption(tracker(), up)).toBe('The holder put the product on review 1 of 3, after 12 months, and it pays 1,200, 200 more than principal: what the payoff gives at that review’s level of 120.')
+    expect(explainRedemption(tracker(), up)).toBe('The holder put the product on review 1 of 2, after 12 months, and it pays 1,200, 200 more than principal: what the payoff gives at that review’s level of 120.')
     const down = redemptionOutcome(tracker(), [], levels, { holderPut: { review: 2, level: 80 } })
-    expect(explainRedemption(tracker(), down)).toBe('The holder put the product on review 2 of 3, after 18 months, and it pays 800, 200 less than principal: what the payoff gives at that review’s level of 80.')
+    expect(explainRedemption(tracker(), down)).toBe('The holder put the product on review 2 of 2, after 18 months, and it pays 800, 200 less than principal: what the payoff gives at that review’s level of 80.')
   })
 
   it('says the holder did not put when the product ran to the end', () => {

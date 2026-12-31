@@ -748,9 +748,9 @@ describe('an autocall on stated months', () => {
     expect(validateProduct(stated([1]))).toEqual([])
   })
 
-  it('is for an autocall only', () => {
-    const issuer = callable({ term: { months: 36 }, redemption: { kind: 'issuer-call', schedule: { months: [12] } as unknown as Schedule, callAmount: 0 } })
-    expect(fieldsOf(issuer)).toEqual(['schedule'])
+  it('is not for a holder put', () => {
+    const put: Product = { ...startingProduct, term: { months: 36 }, redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'holder-put', schedule: { months: [12] } as unknown as Schedule }] } }
+    expect(validateProduct(put)).toContain('Only an autocall or an issuer call can be reviewed on stated months.')
   })
 
   it('keeps the trigger within its limits on every review, counted by review', () => {

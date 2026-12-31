@@ -98,7 +98,7 @@ describe('an autocall and an issuer call on one product', () => {
   })
 
   it('says the issuer called, with the issuer’s own count of reviews', () => {
-    expect(explainRedemption(both, redemptionOutcome(both, below, levels, { issuerCallsOnReview: 1 }))).toContain('The issuer called the product on review 1 of 2, after 6 months, and it pays 1,020')
+    expect(explainRedemption(both, redemptionOutcome(both, below, levels, { issuerCallsOnReview: 1 }))).toContain('The issuer called the product on review 1 of 1, after 6 months, and it pays 1,020')
   })
 
   it('says the issuer’s call comes first on a date that is on both schedules', () => {
@@ -324,7 +324,7 @@ describe('an issuer call', () => {
   })
 
   it('explains a call and a product the issuer left alone', () => {
-    expect(explainRedemption(issuer, redemptionOutcome(issuer, [], levels, { issuerCallsOnReview: 3 }))).toBe('The issuer called the product on review 3 of 10, after 5 months, and it pays 1,020, 20 more than principal.')
+    expect(explainRedemption(issuer, redemptionOutcome(issuer, [], levels, { issuerCallsOnReview: 3 }))).toBe('The issuer called the product on review 3 of 9, after 5 months, and it pays 1,020, 20 more than principal.')
     expect(explainRedemption(issuer, redemptionOutcome(issuer, [], levels))).toBe('The issuer did not call, so the product ran to the end of its term.')
     expect(explainRedemption({ ...issuer, redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { frequency: 'monthly' }, callAmount: 0 }] } }, redemptionOutcome({ ...issuer, redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { frequency: 'monthly' }, callAmount: 0 }] } }, [], levels, { issuerCallsOnReview: 5 }))).toContain('pays 1,000, the same as principal')
   })

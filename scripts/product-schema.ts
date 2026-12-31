@@ -28,7 +28,7 @@ const rulesInValidator = [
   'A rank-weighted basket needs one rank weight for each asset, adding up to 1, and no weight on an asset. It is read on the final date only: it cannot be combined with an averaged final level, an autocall or a contingent coupon.',
   'Each early redemption mechanism appears at most once.',
   'The term must hold a whole number of periods of each schedule: at least two for an autocall, an issuer call, a holder put or amortization, and at least one for a coupon.',
-  'Stated months, for an autocall only, rise, appear once each and come before the end of the term, and an autocall on stated months has no first review month.',
+  'Stated months, for an autocall or an issuer call only, rise, appear once each and come before the end of the term, and a call on stated months has no first review month.',
   'An autocall, an issuer call, a holder put or a contingent coupon cannot be combined with a barrier observed on every close.',
   'An adjustment factor other than 1 cannot be combined with a buffer, a barrier, a digital return, barrier absolute return, a tiered range return or delivery.',
   'Memory needs a coupon barrier: a non-contingent coupon, which has none, is paid on every review.',

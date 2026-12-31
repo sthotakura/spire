@@ -26,8 +26,8 @@ issuer call ends them early, or repay principal in level instalments, and can al
 reviews of its own, one of them. A floating coupon can be contingent, without memory, and the
 scenario states its reference rate for each review. A non-contingent one can pay a
 fixed rate for an initial period first. A range accrual is at a fixed
-rate, and the scenario states the share of each period's days in range. Reviews are numbered and evenly spaced, not dated,
-and a payment is made at its review. An issuer call is the issuer's choice,
+rate, and the scenario states the share of each period's days in range. Reviews are numbered, and evenly spaced unless a call
+lists its months, not dated, and a payment is made at its review. An issuer call is the issuer's choice,
 stated by a scenario. A barrier can be observed on every close, but only through the
 one lowest or highest close a scenario states. It is not combined with an
 autocall, an issuer call or a contingent coupon. Many contracts instead observe a barrier

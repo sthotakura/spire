@@ -484,7 +484,7 @@ export interface Schedule {
   frequency: ReviewFrequency
 }
 
-// See docs/autocall-observation-schedule.md.
+// See docs/autocall-observation-schedule.md and docs/issuer-call-stated-months.md.
 /**
  * Reviews on stated months, for a call whose dates a recurring frequency cannot give, such as a single call a year into a three-year
  * term. The listed months are the call's reviews, numbered from 1 in order, and the months before the first are a non-call period. The
@@ -506,7 +506,7 @@ export interface ExplicitSchedule {
  */
 export type ReviewMonth = number
 
-/** An autocall's reviews: evenly spaced at a frequency, or on stated months. */
+/** The reviews of an autocall or an issuer call: evenly spaced at a frequency, or on stated months. */
 export type CallSchedule = Schedule | ExplicitSchedule
 
 export const isExplicitSchedule = (schedule: CallSchedule): schedule is ExplicitSchedule => 'months' in schedule
@@ -594,12 +594,16 @@ export interface Autocall {
  */
 export interface IssuerCall {
   kind: 'issuer-call'
-  /** How often the issuer may call, from its first review. The term must hold at least two periods. */
-  schedule: Schedule
+  /**
+   * When the issuer may call: at a frequency from its first review, in which case the term must hold at least two periods, or on
+   * stated months only. The end of the term follows them and is not a call.
+   */
+  schedule: CallSchedule
   /**
    * The month of the first review on which the issuer may call, counted from the start of the term. Later reviews follow it at the
    * schedule's frequency to the end of the term, so the months before it are a non-call period. Absent, the first review is one
-   * period in. It must be a whole number of periods, and leave a review before the last.
+   * period in. It must be a whole number of periods, and leave a review before the last. A schedule of stated months has none: its
+   * first listed month is the first review.
    * @asType integer
    * @minimum 1
    */
@@ -1215,7 +1219,7 @@ export const mechanismReviewCount = (term: Term, mechanism: EarlyMechanism): num
 
 // The month of a call's review, numbered from 1 at its first review.
 export const callReviewMonth = (redemption: IssuerCall | HolderPut, review: number): number =>
-  firstReviewMonthOf(redemption) + (review - 1) * monthsPerReview[redemption.schedule.frequency]
+  isExplicitSchedule(redemption.schedule) ? redemption.schedule.months[review - 1] : firstReviewMonthOf(redemption) + (review - 1) * monthsPerReview[redemption.schedule.frequency]
 
 // One date on which a level of the underlier is read, by its month from the start of the term, and the number of the call review and
 // the coupon review that fall on it. A date can be on both schedules.
@@ -1301,11 +1305,12 @@ function mechanismIssues(note: Product, redemption: EarlyMechanism): ProductIssu
 }
 
 // Stated months are the call's reviews before the final review, so they are whole months from 1, rising, each once, and before the end
-// of the term, which is the final review whether or not it is a call. Only an autocall takes them (docs/autocall-observation-schedule.md).
+// of the term, which is the final review whether or not it is a call. An autocall takes them (docs/autocall-observation-schedule.md), and
+// an issuer call, whose final review is never a call (docs/issuer-call-stated-months.md). A holder put does not.
 function explicitScheduleIssues(term: Term, redemption: ReviewedMechanism): ProductIssue[] {
   const schedule = redemption.schedule as ExplicitSchedule & { frequency?: unknown }
   const issue = (message: string): ProductIssue[] => [{ field: 'schedule', message }]
-  if (redemption.kind !== 'autocall') return issue('Only an autocall can be reviewed on stated months.')
+  if (redemption.kind === 'holder-put') return issue('Only an autocall or an issuer call can be reviewed on stated months.')
   if ('frequency' in schedule) return issue('A schedule has a frequency or stated months, not both.')
   if (redemption.firstReviewMonth !== undefined) return [{ field: 'firstReviewMonth', message: 'A schedule of stated months has no first review month: its first month is the first review.' }]
   const { months } = schedule
@@ -1313,7 +1318,7 @@ function explicitScheduleIssues(term: Term, redemption: ReviewedMechanism): Prod
   if (months.some((month) => !Number.isInteger(month) || month < 1)) return issue('Each stated month must be a whole number from 1.')
   if (months.some((month, index) => index > 0 && month === months[index - 1])) return issue('Each stated month can appear only once.')
   if (months.some((month, index) => index > 0 && month < months[index - 1])) return issue('Stated months must rise.')
-  if (months.at(-1)! >= term.months) return issue(`Stated months come before the end of the term, from month 1 to month ${term.months - 1}. Month ${term.months} is the final review: make it a call with the final review.`)
+  if (months.at(-1)! >= term.months) return issue(`Stated months come before the end of the term, from month 1 to month ${term.months - 1}. Month ${term.months} is ${redemption.kind === 'autocall' ? 'the final review: make it a call with the final review' : 'the end of the term, which is not a call'}.`)
   return []
 }
 

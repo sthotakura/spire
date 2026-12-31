@@ -1,5 +1,5 @@
 import { annualisedReturnOfPayments, type CouponTest, type RedemptionOutcome, type ReviewTest } from '../domain/autocall'
-import { amortizationOf, annualisedReturn, autocallOf, barrierLevelAt, callAmountAtReview, callReviewCount, couponAtRate, firstReviewMonthOf, floatingRateOf, hasNonCallPeriod, holderPutOf, isExplicitSchedule, issuerCallOf, mechanismReviewCount, repaymentOf, callsOf, monthsPerReview, reviewCount, reviewDates, scheduleReviews, triggerAtReview, type Autocall, type CallMechanism, type HolderPut, type IssuerCall, type Product, type ReviewDate } from '../domain/note'
+import { amortizationOf, annualisedReturn, autocallOf, barrierLevelAt, callAmountAtReview, callReviewCount, couponAtRate, firstReviewMonthOf, floatingRateOf, hasNonCallPeriod, holderPutOf, isExplicitSchedule, issuerCallOf, lastCallReview, mechanismReviewCount, repaymentOf, callsOf, monthsPerReview, reviewCount, reviewDates, scheduleReviews, triggerAtReview, type Autocall, type CallMechanism, type HolderPut, type IssuerCall, type Product, type ReviewDate, type Term } from '../domain/note'
 import type { CalculationStep } from './calculation'
 import type { FormulaLine } from './formula'
 import { firstMonthsPhrase, rangePhrase, statedReviewsPhrase } from './summary'
@@ -57,7 +57,7 @@ function putNotReached(note: Product, outcome: RedemptionOutcome): string {
 // an autocall too, a date that is on both schedules says the holder's put came first.
 function explainHolderPut(note: Product, outcome: RedemptionOutcome): string {
   const holderPut = holderPutOf(note.redemption)!
-  const reviews = mechanismReviewCount(note.term, holderPut)
+  const reviews = choiceDateCount(note.term, holderPut)
   const onAutocall = autocallOf(note.redemption) !== undefined && reviewDates(note).some(({ month, call }) => month === outcome.months && call !== undefined)
   const level = units(outcome.put?.level ?? 0)
   return `The holder put the product on review ${outcome.calledAtReview} of ${reviews}, after ${monthsPhrase(outcome.months)}, and it pays ${units(outcome.payment)}, ${comparedWithPrincipal(note, outcome.payment)}: what the payoff gives at that review’s level of ${level}.${onAutocall ? ' That date is also an autocall review: the holder’s put comes first, so the trigger is not tested.' : ''}${outcome.issuerCallNotReached === undefined ? '' : ` The issuer’s call on its review ${outcome.issuerCallNotReached} never happened: the product had already ended.`}`
@@ -98,18 +98,18 @@ function mechanismFormula(mechanism: CallMechanism, lead: string): FormulaLine {
   // The reviews start one period in unless the call states a later first review, which the rule then names.
   const first = firstReviewMonthOf(mechanism)
   const from = hasNonCallPeriod(mechanism) ? ` from month ${first}` : ''
+  const stated = isExplicitSchedule(mechanism.schedule) ? statedReviewsPhrase(mechanism.schedule.months) : undefined
   if (mechanism.kind === 'issuer-call') {
     return {
       lead,
       segments: [
-        { text: `On a review${from} before the last, if the issuer calls, pay ` },
+        { text: `On ${stated ?? `a review${from} before the last`}, if the issuer calls, pay ` },
         { text: mechanism.callAmountBasis === 'per-year' ? 'Principal × (1 + Call amount × Years elapsed)' : 'Principal × (1 + Call amount)', concept: 'issuer-call-amount' },
         { text: ' and end' },
       ],
     }
   }
   const { triggerStep, callAmountBasis, callOnFinalReview } = mechanism
-  const stated = isExplicitSchedule(mechanism.schedule) ? statedReviewsPhrase(mechanism.schedule.months) : undefined
   const reviews = stated !== undefined
     ? `On ${stated}${callOnFinalReview ? ' and the final review' : ''}, if `
     : callOnFinalReview
@@ -190,6 +190,9 @@ export function couponFormula(note: Product): FormulaLine[] {
 
 // The reviews on which the autocall can call: the final review is one only when it calls, and otherwise pays the maturity payoff.
 const callDateCount = (autocall: Pick<Autocall, 'callOnFinalReview'>, outcome: RedemptionOutcome) => (autocall.callOnFinalReview ? outcome.reviews : outcome.reviews - 1)
+
+// The reviews on which the issuer can call or the holder can put, counted in the same way: the end of the term is never one.
+const choiceDateCount = (term: Term, mechanism: IssuerCall | HolderPut) => lastCallReview(mechanism, mechanismReviewCount(term, mechanism)!)
 
 
 // One step for each review that was tested, and one for how the product ended. Reviews after a call are not shown: the product had
@@ -330,10 +333,13 @@ function couponEntries(note: Product, outcome: RedemptionOutcome): Array<{ month
 const couponSteps = (note: Product, outcome: RedemptionOutcome) => couponEntries(note, outcome).map(({ step }) => step)
 
 // The coupon paid with a call, for the call's step: that of a coupon review on the date of the call, or none when no coupon review falls on it.
+// A non-contingent coupon is earned day by day, and this reference does not pay what a call between its reviews has accrued, so the step
+// says so. A contingent coupon is earned by the test on its review.
 const callCouponText = (note: Product, outcome: RedemptionOutcome): string => {
   if (note.coupon === undefined || outcome.calledAtReview === undefined) return ''
   const onCall = outcome.coupons.find((test) => test.month === outcome.months)
-  return onCall === undefined ? ', no coupon review on this date' : ` + coupon ${units(onCall.paid)}`
+  const accrues = note.coupon.barrier === undefined && outcome.endedBy !== 'holder-put'
+  return onCall === undefined ? `, no coupon review on this date${accrues ? ', and interest accrued since the last one is not added' : ''}` : ` + coupon ${units(onCall.paid)}`
 }
 
 // A row of the review table: a date, the place of its level among the levels the scenario states for the dates before the last, if it
@@ -510,7 +516,7 @@ function explainIssuerCall(note: Product, outcome: RedemptionOutcome): string {
     const choices = choicesNotMade(note)
     return `${choices.join(' and ').replace(/^t/, 'T')}, so the product ran to the end of its term.`
   }
-  const issuerReviews = mechanismReviewCount(note.term, issuerCallOf(note.redemption)!)
+  const issuerReviews = choiceDateCount(note.term, issuerCallOf(note.redemption)!)
   const onBoth = autocallOf(note.redemption) !== undefined && reviewDates(note).some(({ month, call }) => month === outcome.months && call !== undefined)
   return `The issuer called the product on review ${outcome.calledAtReview} of ${issuerReviews}, after ${monthsPhrase(outcome.months)}, and it pays ${units(outcome.payment)}, ${moreThanPrincipal(note, outcome.payment)}.${onBoth ? ' That date is also an autocall review: the issuer’s call comes first, so the trigger is not tested.' : ''}${putNotReached(note, outcome)}`
 }
@@ -524,7 +530,8 @@ function choiceSteps(note: Product, outcome: RedemptionOutcome): Array<Omit<Calc
   const steps: Array<Omit<CalculationStep, 'n'>> = couponSteps(note, outcome)
   const both = issuerCall !== undefined && holderPut !== undefined
   const firstSteps: Array<Omit<CalculationStep, 'n'>> = []
-  if (issuerCall !== undefined && firstReviewMonthOf(issuerCall) > monthsPerReview[issuerCall.schedule.frequency]) firstSteps.push({ title: both ? 'First call review' : 'First review', how: `The issuer cannot call before month ${firstReviewMonthOf(issuerCall)}`, value: `Month ${firstReviewMonthOf(issuerCall)}`, muted: true, concept: 'issuer-first-review' })
+  if (issuerCall !== undefined && isExplicitSchedule(issuerCall.schedule)) firstSteps.push(statedCallStep(issuerCall.schedule.months))
+  else if (issuerCall !== undefined && hasNonCallPeriod(issuerCall)) firstSteps.push({ title: both ? 'First call review' : 'First review', how: `The issuer cannot call before month ${firstReviewMonthOf(issuerCall)}`, value: `Month ${firstReviewMonthOf(issuerCall)}`, muted: true, concept: 'issuer-first-review' })
   if (holderPut !== undefined && firstReviewMonthOf(holderPut) > monthsPerReview[holderPut.schedule.frequency]) firstSteps.push({ title: both ? 'First put review' : 'First review', how: `The holder cannot put before month ${firstReviewMonthOf(holderPut)}`, value: `Month ${firstReviewMonthOf(holderPut)}`, muted: true, concept: 'put-first-review' })
   steps.unshift(...firstSteps)
   if (issuerCall !== undefined && outcome.endedBy === 'issuer-call') return [...steps, ...issuerCallEnding(note, issuerCall, outcome)]
@@ -532,6 +539,13 @@ function choiceSteps(note: Product, outcome: RedemptionOutcome): Array<Omit<Calc
   const declined = [...(issuerCall ? ['the issuer did not call'] : []), ...(holderPut ? ['the holder did not put'] : [])].join(' and ')
   steps.push({ title: both ? 'Issuer call and holder put' : issuerCall ? 'Issuer call' : 'Holder put', how: `${declined.replace(/^t/, 'T')}, so the product runs to the end of its ${monthsPhrase(outcome.months)} term`, value: both ? 'Neither' : issuerCall ? 'Not called' : 'Not put', concept: 'redemption' })
   return steps
+}
+
+// The months an issuer call is limited to, in place of its first review.
+const statedCallStep = (months: number[]): Omit<CalculationStep, 'n'> => {
+  const one = months.length === 1
+  const list = one ? `${months[0]}` : `${months.slice(0, -1).join(', ')} and ${months.at(-1)}`
+  return { title: one ? 'Call review' : 'Call reviews', how: `The issuer can call in ${one ? 'this month' : 'these months'} only`, value: `${one ? 'Month' : 'Months'} ${list}`, muted: true, concept: 'issuer-schedule' }
 }
 
 // The holder's put that ended the product: the payment at maturity at the level on the put review, and what follows. The payoff is a

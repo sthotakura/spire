@@ -101,7 +101,7 @@ A range can also have a **lower bound**. Two more public notes count a day only 
 
 A contingent coupon and an autocall test different levels. The call trigger is usually higher, such as 100% of the initial level, and the coupon barrier lower, such as 70%. A review at or above the barrier and below the trigger pays its coupon and the product continues. A review at or above the trigger calls the product, which repays principal plus that review's coupon, and with memory any remembered coupons, and ends. No later coupon is paid.
 
-When the two have different reviews, the dates are taken in order of month. A coupon review that falls on the date of a call pays with the call. A call on a date that is not a coupon review pays principal and any call amount, and the coupons tested before it have been paid on their own dates. With a monthly coupon and a quarterly call, a call in month 6 pays the month 6 coupon with it; with a quarterly coupon and a monthly call, a call in month 4 pays no coupon, the month 3 coupon having been paid already.
+When the two have different reviews, the dates are taken in order of month. A coupon review that falls on the date of a call pays with the call. A call on a date that is not a coupon review pays principal and any call amount, and the coupons tested before it have been paid on their own dates. Beside a fixed, floating or range accrual coupon, interest accrued since the last coupon review is not added. With a monthly coupon and a quarterly call, a call in month 6 pays the month 6 coupon with it; with a quarterly coupon and a monthly call, a call in month 4 pays no coupon, the month 3 coupon having been paid already.
 
 In the public notes read for this chapter a call pays principal and the coupon and nothing more, so the call amount described in [Reviews and early redemption](17-reviews-and-early-redemption.md) is zero. The reference still allows a call amount beside a coupon, since the two are coherent together.
 
@@ -327,6 +327,9 @@ modelled on, on synthetic indices:
   an issuer call on any quarterly review from month 24, and principal at
   maturity. It has no underlier, and nor do the range accrual notes below. The reference rate for each floating quarter is set in the review
   table.
+- [Callable fixed rate note](https://sthotakura.github.io/spire/?example=callable-fixed-rate-note):
+  a JPMorgan note with no underlier. Four years, a fixed coupon of 5% paid
+  once a year, an issuer call in month 24 only, and principal at maturity.
 - [Worst-of autocallable floating contingent coupon note](https://sthotakura.github.io/spire/?example=worst-of-autocallable-floating-contingent-coupon-note):
   the Barclays note. Five years on the worst of two funds, a coupon each half
   year at the reference rate + 2.75% a year, at least 0%, paid at or above 65%

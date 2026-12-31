@@ -533,6 +533,16 @@ export const sampleGroups: SampleGroup[] = [
           coupon: { schedule: { frequency: 'quarterly' }, initialFixedPeriod: { rate: 0.041, months: 12 }, rate: { reference: 'Synthetic overnight rate', spread: 0.0075, floor: 0 } },
         }),
       },
+      // The filing has one redemption date, two years in, and none after it, so the call is reviewed on one stated month.
+      {
+        slug: 'callable-fixed-rate-note',
+        name: 'Callable fixed rate note',
+        source: { title: 'JPMorgan Chase callable fixed rate notes, due 2030', url: 'https://www.sec.gov/Archives/edgar/data/19617/000121390026089327/ea0301996-01_424b2.htm', note: 'The issuer may redeem the note on one date only, two years in, at principal plus accrued interest. That date is also an interest payment date, so a call pays principal and that year’s coupon.' },
+        product: withoutUnderlier(48, {
+          redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { months: [24] }, callAmount: 0, callAmountBasis: 'flat' }] },
+          coupon: { schedule: { frequency: 'annual' }, rate: 0.05 },
+        }),
+      },
     ],
   },
   {

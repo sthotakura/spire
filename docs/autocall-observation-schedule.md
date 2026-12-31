@@ -189,7 +189,7 @@ Agreed on 2 December 2026:
 ## Open questions
 
 1. **A bounded recurring call**, such as monthly from month 6 to month 18. It would be a list of 13 months. No source needs a shorter form yet.
-2. **Explicit months for the issuer call and the holder put.** Not needed by any source read.
+2. **Explicit months for the holder put.** Not needed by any source read. The issuer call takes them since 31 December 2026 ([issuer-call-stated-months.md](issuer-call-stated-months.md)).
 3. **A second sample from the JPMorgan note.** Its maturity payoff can be expressed; whether to add it is open.
 
 Related: [observation-dates.md](observation-dates.md), [non-call-period.md](non-call-period.md), [contingent-autocall.md](contingent-autocall.md), [issuer-call.md](issuer-call.md).

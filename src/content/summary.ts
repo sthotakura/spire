@@ -4,9 +4,12 @@ import { amortizationOf, autocallOf, issuerCallOf, holderPutOf, downsideOf, firs
 import type { ConceptId } from './concepts'
 
 // The stated months of a call's reviews, as the sentence and the rule name them: "the review in month 12", or "the reviews in months 6,
-// 12 and 30".
-export const statedReviewsPhrase = (months: number[]): string =>
-  months.length === 1 ? `the review in month ${months[0]}` : `the reviews in months ${months.slice(0, -1).join(', ')} and ${months.at(-1)}`
+// 12 and 30". The sentence is shown while the list is being typed, so an entry that is not a number yet is left out.
+export const statedReviewsPhrase = (listed: number[]): string => {
+  const months = listed.filter(Number.isFinite)
+  if (!months.length) return 'the stated months'
+  return months.length === 1 ? `the review in month ${months[0]}` : `the reviews in months ${months.slice(0, -1).join(', ')} and ${months.at(-1)}`
+}
 
 export interface SummarySegment {
   text: string
@@ -127,7 +130,7 @@ function redemptionPhrase(note: Product, underlier: SummarySegment[]): SummarySe
   if (note.redemption.kind === 'bullet') return [{ text: ' that redeems ' }, { text: 'at maturity', concept: 'redemption' }]
   const reviewing = (terms: ReviewedMechanism): SummarySegment[] => isExplicitSchedule(terms.schedule) ? [
     { text: ' on ' },
-    { text: statedReviewsPhrase(terms.schedule.months), concept: 'schedule' },
+    { text: statedReviewsPhrase(terms.schedule.months), concept: terms.kind === 'issuer-call' ? 'issuer-schedule' : 'schedule' },
   ] : [
     { text: ' on any ' },
     { text: terms.schedule?.frequency ?? 'monthly', concept: terms.kind === 'issuer-call' ? 'issuer-schedule' : terms.kind === 'holder-put' ? 'put-schedule' : 'schedule' },
@@ -153,7 +156,7 @@ function redemptionPhrase(note: Product, underlier: SummarySegment[]): SummarySe
     ...(autocall.triggerStep ? [{ text: ', the trigger ' }, { text: `${autocall.triggerStep < 0 ? 'falling' : 'rising'} ${percent(Math.abs(autocall.triggerStep))} on each later review`, concept: 'trigger-step' as const }] : []),
     ...paying(autocall),
   ]
-  const issuer: SummarySegment[] = issuerCall === undefined ? [] : [{ text: autocall === undefined ? ' that the issuer may call early' : ' and that the issuer may call early' }, ...reviewing(issuerCall), { text: ' before maturity' }, ...paying(issuerCall)]
+  const issuer: SummarySegment[] = issuerCall === undefined ? [] : [{ text: autocall === undefined ? ' that the issuer may call early' : ' and that the issuer may call early' }, ...reviewing(issuerCall), { text: isExplicitSchedule(issuerCall.schedule) ? ' only' : ' before maturity' }, ...paying(issuerCall)]
   const holderPut = holderPutOf(note.redemption)
   const putting: SummarySegment[] = holderPut === undefined ? [] : [
     { text: autocall === undefined && issuerCall === undefined ? ' that the holder may put early' : ' and that the holder may put early' },

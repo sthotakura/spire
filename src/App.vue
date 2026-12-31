@@ -21,7 +21,7 @@ import { isHighlighted } from './content/selection'
 import { structureLines } from './content/structure-json'
 import { firstMonthsPhrase, rankNames, summarize } from './content/summary'
 import { finalCallLevel, paymentAtEnd, redemptionOutcome } from './domain/autocall'
-import { type Settlement, type CouponRate, couponRateOn, couponPerReview, floatingRateOf, inInitialFixedPeriod, referenceRateLimits, amortizationOf, deliverable, autocallOf, issuerCallOf, holderPutOf, isExplicitSchedule, barrierLevelAt, basketBreakdown, deliveryFrom, basketLevelFrom, monthsPerReview, suggestedFrequency, triggerAtReview, reviewCount, reviewDates, scheduleReviews, type ReviewedMechanism, type ReviewDate, type ReviewFrequency, basketStartingLevel, equalWeights, cliquetOf, cliquetBreakdown, cliquetPeriodsOf, highestCliquetReturn, singleFinalLevel, initialLevelFrom, initialObservationCountOf, isObservationCount, productIssues, underlierReaders, observationCountOf, paymentBreakdown, upsideOf, withSubFeatures, type BarrierObservation, type BasketReturn, type Determination, type DownsideParticipation, type FinalDetermination, type LevelDetermination, type InitialDetermination, type NoLevels, type ProductIssueField, type ParticipationDirection, type Product, type Underlier, type AssetKind, type Wrapper } from './domain/note'
+import { type Settlement, type CouponRate, couponRateOn, couponPerReview, floatingRateOf, inInitialFixedPeriod, referenceRateLimits, amortizationOf, deliverable, autocallOf, issuerCallOf, holderPutOf, isExplicitSchedule, barrierLevelAt, basketBreakdown, deliveryFrom, basketLevelFrom, monthsPerReview, suggestedFrequency, triggerAtReview, reviewCount, reviewDates, scheduleReviews, type ReviewedMechanism, type ReviewDate, type ReviewFrequency, basketStartingLevel, equalWeights, cliquetOf, cliquetBreakdown, cliquetPeriodsOf, highestCliquetReturn, singleFinalLevel, initialLevelFrom, initialObservationCountOf, isObservationCount, productIssues, underlierReaders, observationCountOf, paymentBreakdown, upsideOf, withSubFeatures, type BarrierObservation, type BasketReturn, type CallSchedule, type Determination, type DownsideParticipation, type FinalDetermination, type LevelDetermination, type InitialDetermination, type NoLevels, type ProductIssueField, type ParticipationDirection, type Product, type Underlier, type AssetKind, type Wrapper } from './domain/note'
 import { inReturnWords } from './content/cliquet'
 import { fitLookbackObservations, fitObservations, shiftReturns, shiftToAverage } from './domain/observations'
 import { firstFeatureValues, firstLookbackMoves, firstObservationCount, startingFinalLevel, startingInitialLevel, startingProduct } from './domain/starting-note'
@@ -38,16 +38,17 @@ const hints = {
   term: 'The length of the product, stated as a duration such as 3 years. Principal is repaid at the end of the term. The issue and maturity dates that put the term on a calendar are set when the product is issued.',
   underlier: 'What the payoff reads: the asset it tracks and how its change is measured, from where it starts. A single underlier tracks one asset. A basket tracks several and combines their changes into one return. A rate is read as a level itself, not as a change. A product whose terms read none of these, such as a floating rate note, has none: a coupon’s reference rate is a term of the coupon, not an underlier.',
   'rate-underlier': 'An interest rate, read as a rate a year on the final observation date. It has no initial level: a rate can be zero or negative, so the payoff reads the rate itself, and only a tiered range return reads one. Moves before the final date do not count.',
-  schedule: 'How often the product is reviewed through its term. Reviews are evenly spaced and numbered from 1, and the last is the end of the term. The term must hold a whole number of periods. It starts at semi-annual for a term over a year, quarterly from six months to a year, and monthly below that, and follows the term until you choose one. Notes can be reviewed more often, even weekly or daily; this reference offers monthly to annual. Public notes call these dates observation dates or review dates; here they are reviews, to keep them apart from the observations that set the initial and final levels. An autocall can instead be reviewed on stated months, for a note whose call dates are listed one by one.',
+  schedule: 'How often the product is reviewed through its term. Reviews are evenly spaced and numbered from 1, and the last is the end of the term. The term must hold a whole number of periods. It starts at semi-annual for a term over a year, quarterly from six months to a year, and monthly below that, and follows the term until you choose one. Notes can be reviewed more often, even weekly or daily; this reference offers monthly to annual. Public notes call these dates observation dates or review dates; here they are reviews, to keep them apart from the observations that set the initial and final levels. An autocall or an issuer call can instead be reviewed on stated months, for a note whose call dates are listed one by one.',
   'stated-months': 'The months of the call reviews, counted from the start of the term, separated by commas: 12 for a single call a year in. They are whole months, rising, and before the end of the term, which is always the final review after them. The months before the first are a non-call period. A trigger that steps moves once per review, however many months lie between them.',
+  'issuer-stated-months': 'The months of the call reviews, counted from the start of the term, separated by commas: 12 for a single call a year in. They are whole months, rising, and before the end of the term, which is always the final review after them. The months before the first are a non-call period.',
   trigger: 'The level, as a share of the initial level, at or above which the product is called on the first review. A later review has the same trigger unless it steps down.',
   'mechanism-autocall': 'The product is called early when the underlier is at or above a trigger on a review.',
   'mechanism-issuer-call': 'The issuer may redeem the product early, on a review it chooses. With an autocall too, whichever comes first ends the product, and on a date that is on both schedules the issuer’s call comes first.',
   'mechanism-puttable': 'The holder may require the issuer to redeem the product early, on a review the holder chooses, whatever the underlier does. The put pays the payment at maturity worked out at the level on that review: what the product is worth under its own terms. That holds only for a tracker, which moves one for one with the underlier both ways, so here a put needs one. Real puts also set a minimum amount, whether part of a holding can be put, and a notice period, which are not modelled. With a call too, on a date that is on both schedules the issuer’s call comes first, then the holder’s put, then the autocall.',
   'mechanism-amortizing': 'Principal is repaid in instalments during the term, so each coupon is interest on the principal still outstanding. With a level payment, every instalment of interest and principal is the same amount, and the principal reaches zero at the end of the term.',
   'first-review': 'The month of the first review on which the product can be called. Later reviews follow it at the review frequency to the end of the term, so the months before it are a non-call period, with no review in it. It starts one period in and follows the frequency until you choose a month. A trigger that steps moves from the first review.',
-  'issuer-choice': 'Whether and when the issuer calls is its own choice, so a scenario states it. The issuer can call on any review except the last, which is the end of the term. A call ends the product and pays principal plus the call amount.',
-  'holder-choice': 'Whether and when the holder puts is the holder’s own choice, so a scenario states it. The holder can put on any review except the last, which is the end of the term, whatever the underlier does. A put ends the product and pays the payment at maturity at the level on that review.',
+  'issuer-choice': 'Whether and when the issuer calls is its own choice, so a scenario states it. The issuer can call on any of its call reviews. The end of the term is not one. A call ends the product and pays principal plus the call amount.',
+  'holder-choice': 'Whether and when the holder puts is the holder’s own choice, so a scenario states it. The holder can put on any of its put reviews, whatever the underlier does. The end of the term is not one. A put ends the product and pays the payment at maturity at the level on that review.',
   'put-level': 'A hypothetical level of the underlier on the review the holder puts on. It is read only to work out what the put pays, not to decide whether the holder may put. On a review that is also an autocall or coupon review, the review table’s level is used.',
   'trigger-step': 'How much the trigger changes on each review after the first, as a share of the initial level. −5% on a trigger of 100% steps it down to 95% on review 2, 90% on review 3, and so on. A positive value steps it up. Zero keeps one trigger for every review.',
   'adjustment-factor': 'A number the final level is multiplied by before the maturity payment is worked out. Below 100% the return the payoff reads is lower than the underlier’s own; above 100% it is higher. At 99%, a final level of 110 counts as 108.9. At 100% it changes nothing.',
@@ -184,7 +185,7 @@ const reviewFrequency = computed<ReviewFrequency>({
 // kept as typed, so a half-written list stays in the field; each entry that is not a number reaches validation as one that is not whole.
 const statedSchedule = ref(false)
 const statedMonthsText = ref('12')
-const statedMonths = computed(() => statedMonthsText.value.split(/[\s,]+/).filter(Boolean).map(Number))
+const statedMonths = computed(() => monthsFrom(statedMonthsText.value))
 const reviewChoice = computed<ReviewFrequency | 'stated'>({
   get: () => (statedSchedule.value ? 'stated' : reviewFrequency.value),
   set: (choice) => {
@@ -208,6 +209,18 @@ const issuerFirstReviewMonth = computed<number>({
   get: () => chosenIssuerFirstReviewMonth.value ?? monthsPerReview[issuerFrequency.value],
   set: (month) => { chosenIssuerFirstReviewMonth.value = month },
 })
+// The issuer call's reviews can be on listed months too, kept apart from the autocall's (docs/issuer-call-stated-months.md).
+const issuerStatedSchedule = ref(false)
+const issuerStatedMonthsText = ref('12')
+const monthsFrom = (text: string) => text.split(/[\s,]+/).filter(Boolean).map(Number)
+const issuerReviewChoice = computed<ReviewFrequency | 'stated'>({
+  get: () => (issuerStatedSchedule.value ? 'stated' : issuerFrequency.value),
+  set: (choice) => {
+    issuerStatedSchedule.value = choice === 'stated'
+    if (choice !== 'stated') issuerFrequency.value = choice
+  },
+})
+const issuerSchedule = computed<CallSchedule>(() => (issuerStatedSchedule.value ? { months: monthsFrom(issuerStatedMonthsText.value) } : { frequency: issuerFrequency.value }))
 // The first call review starts one period in and follows the frequency until the reader chooses a month.
 const chosenFirstReviewMonth = ref<number | null>(null)
 const firstReviewMonth = computed<number>({
@@ -291,8 +304,8 @@ const scheduled = computed(() => autocalled.value || issuerCalled.value)
 // Any mechanism that can end the product before maturity in whole: a call, or the holder's put.
 const endsEarly = computed(() => scheduled.value || puttable.value)
 // The calls the coupon can copy its reviews from: the autocall's when there is one.
-// Months an autocall states are not a frequency, so with them the coupon copies the issuer call's, or nothing.
-const callFrequency = computed<ReviewFrequency | undefined>(() => (autocalled.value ? (statedSchedule.value ? (issuerCalled.value ? issuerFrequency.value : undefined) : reviewFrequency.value) : issuerFrequency.value))
+// Stated months are not a frequency, so a call on them is passed over, and with no other call there is nothing to copy.
+const callFrequency = computed<ReviewFrequency | undefined>(() => (autocalled.value && !statedSchedule.value ? reviewFrequency.value : issuerCalled.value && !issuerStatedSchedule.value ? issuerFrequency.value : undefined))
 // The issuer's choice in a scenario: the number of the review it calls on, or null when it does not call.
 const issuerCallsOn = ref<number | null>(null)
 // The holder's choice in a scenario: the number of the put review it puts on, or null when it does not put, and the level on that review,
@@ -870,7 +883,7 @@ const note = computed<Product>(() => ({
             callAmountBasis: callAmountBasis.value,
             callOnFinalReview: callOnFinal.value,
           }] : []),
-          ...(issuerCalled.value ? [{ kind: 'issuer-call' as const, schedule: { frequency: issuerFrequency.value }, firstReviewMonth: issuerFirstReviewMonth.value, callAmount: fractionFrom(issuerAmountPercent.value), callAmountBasis: issuerAmountBasis.value }] : []),
+          ...(issuerCalled.value ? [{ kind: 'issuer-call' as const, schedule: issuerSchedule.value, ...(issuerStatedSchedule.value ? {} : { firstReviewMonth: issuerFirstReviewMonth.value }), callAmount: fractionFrom(issuerAmountPercent.value), callAmountBasis: issuerAmountBasis.value }] : []),
           ...(puttable.value ? [{ kind: 'holder-put' as const, schedule: { frequency: putFrequency.value }, firstReviewMonth: putFirstReviewMonth.value }] : []),
         ],
         adjustmentFactor: adjustmentFactor.value,
@@ -1066,11 +1079,8 @@ const setReviewAssetLevel = (index: number, asset: number, level: number) => {
 const reviewError = computed(() => (isBasket.value ? reviewAssetLevels.value.flat() : reviewLevels.value).every((level) => Number.isFinite(level) && level >= 0) ? '' : 'Each review level must be zero or greater.')
 // The review the issuer calls on in the scenario, when it is one the issuer can call on. A choice that the schedule or the first review
 // has since ruled out is no call, so the outcome never reads a review that cannot call.
-const issuerCallableReviews = computed(() => {
-  const count = reviewCount({ term: { months: termMonths.value }, schedule: { frequency: issuerFrequency.value }, firstMonth: issuerFirstReviewMonth.value })
-  return issuerCalled.value && count !== undefined ? Array.from({ length: Math.max(0, count - 1) }, (_, index) => index + 1) : []
-})
-const issuerCallChoice = computed(() => issuerCallsOn.value !== null && issuerCallableReviews.value.includes(issuerCallsOn.value) ? issuerCallsOn.value : undefined)
+const issuerCallableReviews = computed(() => issuerCalled.value ? (scheduleReviews({ months: termMonths.value }, issuerSchedule.value, issuerFirstReviewMonth.value) ?? []).slice(0, -1) : [])
+const issuerCallChoice = computed(() => issuerCallableReviews.value.find(({ review }) => review === issuerCallsOn.value)?.review)
 // The review the holder puts on in the scenario, when it is one the holder can put on, in the same way.
 const puttableReviews = computed(() => {
   const count = reviewCount({ term: { months: termMonths.value }, schedule: { frequency: putFrequency.value }, firstMonth: putFirstReviewMonth.value })
@@ -1093,7 +1103,6 @@ const redemption = computed(() => (endsEarly.value || couponSelected.value) && v
     })
   : null)
 const issuerCallSelection = computed({ get: () => issuerCallChoice.value ?? null, set: (review: number | null) => { issuerCallsOn.value = review } })
-const issuerCallMonths = (review: number) => issuerFirstReviewMonth.value + (review - 1) * monthsPerReview[issuerFrequency.value]
 const pathOptions = computed(() => initialValid.value ? pathScenarios(note.value, determinedInitialLevel.value) : [])
 const loadPath = (event: Event) => {
   const choice = event.target as HTMLSelectElement
@@ -1871,9 +1880,12 @@ function loadProduct(product: Product, finalLevels?: number[]) {
   amortizeTicked.value = amortization !== undefined
   const statedReviews = autocall !== undefined && isExplicitSchedule(autocall.schedule) ? autocall.schedule.months : undefined
   statedSchedule.value = statedReviews !== undefined
-  if (statedReviews !== undefined) statedMonthsText.value = statedReviews.join(', ')
+  statedMonthsText.value = statedReviews?.join(', ') ?? '12'
   chosenFrequency.value = autocall === undefined || isExplicitSchedule(autocall.schedule) ? null : autocall.schedule.frequency
-  chosenIssuerFrequency.value = issuerCall?.schedule.frequency ?? null
+  const issuerStatedReviews = issuerCall !== undefined && isExplicitSchedule(issuerCall.schedule) ? issuerCall.schedule.months : undefined
+  issuerStatedSchedule.value = issuerStatedReviews !== undefined
+  issuerStatedMonthsText.value = issuerStatedReviews?.join(', ') ?? '12'
+  chosenIssuerFrequency.value = issuerCall === undefined || isExplicitSchedule(issuerCall.schedule) ? null : issuerCall.schedule.frequency
   chosenPutFrequency.value = holderPut?.schedule.frequency ?? null
   triggerPercent.value = autocall ? percent(autocall.trigger) : 100
   triggerStepPercent.value = percent(autocall?.triggerStep ?? 0)
@@ -2163,11 +2175,17 @@ const chooseSample = (event: Event) => {
                         <li :class="['node', { sel: highlighted('issuer-schedule') }]" :style="conceptStyle('issuer-schedule')">
                           <div class="nrow" @click="select('issuer-schedule')" @focusin="focusRow('issuer-schedule')">
                             <span class="nlabel">Reviews<HintToggle id="issuer-schedule" about="the issuer call’s reviews" :text="hints['schedule']" :active="activeHint === 'issuer-schedule'" @toggle="toggleHint('issuer-schedule')" /></span>
-                            <span class="ctrl pick"><select id="issuer-review-frequency" v-model="issuerFrequency" aria-label="Issuer call: review frequency"><option v-for="option in reviewFrequencyOptions" :key="option.id" :value="option.id">{{ option.label }}</option></select></span>
+                            <span class="ctrl pick"><select id="issuer-review-frequency" v-model="issuerReviewChoice" aria-label="Issuer call: review frequency"><option v-for="option in reviewFrequencyOptions" :key="option.id" :value="option.id">{{ option.label }}</option><option value="stated">On stated months</option></select></span>
                           </div>
                           <ul v-if="issuerIssuesFor('schedule').length" class="errors" role="alert"><li v-for="message in issuerIssuesFor('schedule')" :key="message">{{ message }}</li></ul>
                         </li>
-                        <li :class="['node', { sel: highlighted('issuer-first-review') }]" :style="conceptStyle('issuer-first-review')">
+                        <li v-if="issuerStatedSchedule" :class="['node', { sel: highlighted('issuer-schedule') }]" :style="conceptStyle('issuer-schedule')">
+                          <div class="nrow" @click="select('issuer-schedule')" @focusin="focusRow('issuer-schedule')">
+                            <span class="nlabel">Months<HintToggle id="issuer-stated-months" about="the issuer call’s stated months" :text="hints['issuer-stated-months']" :active="activeHint === 'issuer-stated-months'" @toggle="toggleHint('issuer-stated-months')" /></span>
+                            <span class="ctrl"><input id="issuer-stated-months" v-model="issuerStatedMonthsText" class="num months-list" type="text" inputmode="numeric" aria-label="Issuer call: stated months of the call reviews, from the start of the term, separated by commas" @focus="beginGesture" /><span class="unit">months in</span></span>
+                          </div>
+                        </li>
+                        <li v-else :class="['node', { sel: highlighted('issuer-first-review') }]" :style="conceptStyle('issuer-first-review')">
                           <div class="nrow" @click="select('issuer-first-review')" @focusin="focusRow('issuer-first-review')">
                             <span class="nlabel">First review<HintToggle id="issuer-first-review" about="the issuer call’s first review" :text="hints['first-review']" :active="activeHint === 'issuer-first-review'" @toggle="toggleHint('issuer-first-review')" /></span>
                             <span class="ctrl"><NumberInput id="issuer-first-review" v-model="issuerFirstReviewMonth" class="num rate" aria-label="Issuer call: first review, months from the start of the term" /><span class="unit">months in</span></span>
@@ -2764,7 +2782,7 @@ const chooseSample = (event: Event) => {
               <p v-if="referenceRateError" class="errors" role="alert">{{ referenceRateError }}</p><p v-if="accrualShareError" class="errors" role="alert">{{ accrualShareError }}</p>
             </div>
             <div v-if="puttable && puttableReviews.length" class="hint-field">
-              <div class="field-heading"><label for="holder-put-review" class="observed-heading">The holder’s choice in this scenario</label><HintToggle id="holder-choice" about="the holder’s choice" :text="hints['holder-choice']" :active="activeHint === 'holder-choice'" @toggle="toggleHint('holder-choice')" /><select id="holder-put-review" v-model="putSelection" class="path-select"><option :value="null">The holder does not put</option><option v-for="review in puttableReviews" :key="review" :value="review">Puts on review {{ review }} of {{ puttableReviews.length + 1 }}, after {{ putMonths(review) }} {{ putMonths(review) === 1 ? 'month' : 'months' }}</option></select></div>
+              <div class="field-heading"><label for="holder-put-review" class="observed-heading">The holder’s choice in this scenario</label><HintToggle id="holder-choice" about="the holder’s choice" :text="hints['holder-choice']" :active="activeHint === 'holder-choice'" @toggle="toggleHint('holder-choice')" /><select id="holder-put-review" v-model="putSelection" class="path-select"><option :value="null">The holder does not put</option><option v-for="review in puttableReviews" :key="review" :value="review">Puts on review {{ review }} of {{ puttableReviews.length }}, after {{ putMonths(review) }} {{ putMonths(review) === 1 ? 'month' : 'months' }}</option></select></div>
             </div>
             <div v-if="putChoice !== undefined && putReadIndex === -1" class="hint-field">
               <div class="field-heading"><label for="put-level">Put level: hypothetical level of {{ underlierLabel }} in month {{ putMonths(putChoice) }}</label><HintToggle id="put-level" about="the put level" :text="hints['put-level']" :active="activeHint === 'put-level'" @toggle="toggleHint('put-level')" /></div>
@@ -2772,7 +2790,7 @@ const chooseSample = (event: Event) => {
               <p v-if="putLevelError" class="errors" role="alert">{{ putLevelError }}</p>
             </div>
             <div v-if="issuerCalled && issuerCallableReviews.length" class="hint-field">
-              <div class="field-heading"><label for="issuer-call-review" class="observed-heading">The issuer’s choice in this scenario</label><HintToggle id="issuer-choice" about="the issuer’s choice" :text="hints['issuer-choice']" :active="activeHint === 'issuer-choice'" @toggle="toggleHint('issuer-choice')" /><select id="issuer-call-review" v-model="issuerCallSelection" class="path-select"><option :value="null">The issuer does not call</option><option v-for="review in issuerCallableReviews" :key="review" :value="review">Calls on review {{ review }} of {{ issuerCallableReviews.length + 1 }}, after {{ issuerCallMonths(review) }} {{ issuerCallMonths(review) === 1 ? 'month' : 'months' }}</option></select></div>
+              <div class="field-heading"><label for="issuer-call-review" class="observed-heading">The issuer’s choice in this scenario</label><HintToggle id="issuer-choice" about="the issuer’s choice" :text="hints['issuer-choice']" :active="activeHint === 'issuer-choice'" @toggle="toggleHint('issuer-choice')" /><select id="issuer-call-review" v-model="issuerCallSelection" class="path-select"><option :value="null">The issuer does not call</option><option v-for="{ review, month } in issuerCallableReviews" :key="review" :value="review">Calls on review {{ review }} of {{ issuerCallableReviews.length }}, after {{ month }} {{ month === 1 ? 'month' : 'months' }}</option></select></div>
             </div>
             <div class="formula" role="group" aria-label="Payment rule"><div v-for="(line, index) in formula" :key="index" :class="['fline', { limit: !line.lead }]"><span class="flead">{{ line.lead }}</span><span class="feq">{{ line.lead ? '=' : '' }}</span><span class="fexpr"><template v-for="(segment, part) in line.segments" :key="part"><span v-if="segment.concept" :class="['fterm', { on: highlighted(segment.concept) }]" :style="conceptStyle(segment.concept)">{{ segment.text }}</span><template v-else>{{ segment.text }}</template></template></span></div><p class="fwords"><b>In words:</b> {{ formulaWords }}</p></div>
             <ol class="calc-steps" aria-live="polite"><li v-for="step in calculation" :key="`${step.n}-${step.title}`" :class="{ hl: !step.heading && step.concept && highlighted(step.concept), muted: step.muted, result: step.result, heading: step.heading, traceable: !step.heading && stageOfStep.has(step.title), current: currentStage?.step === step.title }" :tabindex="!step.heading && stageOfStep.has(step.title) ? 0 : undefined" :aria-current="currentStage?.step === step.title ? 'step' : undefined" :title="!step.heading && stageOfStep.has(step.title) ? 'Show this step on the chart' : undefined" @click="jumpToStep(step.title)" @keydown.enter.prevent="jumpToStep(step.title)" @keydown.space.prevent="jumpToStep(step.title)"><template v-if="step.heading"><b>{{ step.title }}</b><span class="calc-how">{{ step.how }}</span></template><template v-else><span class="calc-n">{{ step.n }}</span><b>{{ step.title }}</b><span class="calc-value">{{ step.value }}</span><span class="calc-how">{{ step.how }}</span></template></li></ol>

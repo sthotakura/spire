@@ -231,7 +231,7 @@ A term added later must be added to `underlierReaders` and to the schema conditi
 
 - **This reverses a scope decision.** PLAN section 21 and [deposit.md](deposit.md) left out the fixed deposit because it is not a structured product, and because an optional underlier would have served that one case. The second reason no longer holds: five samples now need it. The first still does. A plain fixed-rate or floating-rate note, or a deposit, becomes something the model can state. The book should say that it is ordinary debt, and that a call, a range accrual or amortization is what makes such a product worth showing here.
 - **A minimum return with no underlier** is a fixed amount at maturity under another name. It is accepted, because it reads nothing and is valid today beside an unread underlier. No sample shows it.
-- **An issuer call on stated months is not included.** The fixed-rate note needs it, and an autocall already has it, but it is a separate gap: it is the same with an underlier or without. Until it is built, that filing is evidence for this change and not a sample.
+- **An issuer call on stated months is not included.** The fixed-rate note needs it, and an autocall already has it, but it is a separate gap: it is the same with an underlier or without. It was built afterwards, on the same day, and the filing is now a sample ([issuer-call-stated-months.md](issuer-call-stated-months.md)).
 - **Not included either:** payoffs linked to a rate beyond the tiered range return, any wider holder put (including a put at a stated price, which would read no underlier), a term above 120 months, and any new coupon.
 
 ## Details to settle while building
