@@ -41,12 +41,15 @@ const escapeHtml = (value: string) => value
   .replaceAll('"', '&quot;')
   .replaceAll("'", '&#39;')
 
+// A link to a chapter can name one of its headings: 05-underliers.md#a-rate.
 const inlineMarkdown = (value: string) => escapeHtml(value)
-  .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, text: string, href: string) => /^[\w-]+\.md$/.test(href)
-    ? `<a href="${router.resolve(chapterPath(href.replace(/\.md$/, ''))).href}" data-chapter="${href.replace(/\.md$/, '')}">${text}</a>`
-    : sampleSlugIn(href)
-    ? `<a href="${router.resolve(samplePath(sampleSlugIn(href)!)).href}" data-sample="${sampleSlugIn(href)}">${text}</a>`
-    : `<a href="${href}">${text}</a>`)
+  .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, text: string, href: string) => {
+    const [, chapter, hash = ''] = href.match(/^([\w-]+)\.md(#[\w-]+)?$/) ?? []
+    if (chapter) return `<a href="${router.resolve(chapterPath(chapter) + hash).href}" data-chapter="${chapter}" data-hash="${hash}">${text}</a>`
+    return sampleSlugIn(href)
+      ? `<a href="${router.resolve(samplePath(sampleSlugIn(href)!)).href}" data-sample="${sampleSlugIn(href)}">${text}</a>`
+      : `<a href="${href}">${text}</a>`
+  })
   .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
   .replace(/`([^`]+)`/g, '<code>$1</code>')
 
@@ -117,7 +120,7 @@ const renderedChapter = computed(() => renderMarkdown(selectedChapter.value.sour
 // A link to another chapter's file, as GitHub shows it, opens that chapter here, and a link to a sample opens it in the builder.
 const followChapterLink = (event: MouseEvent) => {
   const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('a[data-chapter], a[data-sample]')
-  const { chapter: slug, sample } = link?.dataset ?? {}
+  const { chapter: slug, hash, sample } = link?.dataset ?? {}
   if (sample) {
     event.preventDefault()
     router.push(samplePath(sample))
@@ -125,7 +128,7 @@ const followChapterLink = (event: MouseEvent) => {
   }
   if (!slug || !chapters.some(chapter => chapter.slug === slug)) return
   event.preventDefault()
-  router.push(chapterPath(slug))
+  router.push({ path: chapterPath(slug), hash })
 }
 
 const sections = chapters.flatMap(chapter => sectionsOf(chapter.slug, chapter.title, chapter.source))

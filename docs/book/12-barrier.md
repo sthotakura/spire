@@ -211,7 +211,7 @@ Assumptions and limits of this version:
   payoff that carries its own daily barriers, described in the
   [Absolute return chapter](13-absolute-return.md).
 - A daily downside barrier can be combined with an autocall and with a contingent
-  coupon, as [Reviews and early redemption](17-reviews-and-early-redemption.md)
+  coupon, as [Reviews and early redemption](17-reviews-and-early-redemption.md#a-barrier-on-every-close-and-a-call)
   explains. It is not combined with an issuer call, and no other daily barrier is
   combined with a call or a contingent coupon: no public note was found with
   either.
