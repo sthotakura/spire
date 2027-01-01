@@ -341,6 +341,18 @@ export const sampleGroups: SampleGroup[] = [
           coupon: { schedule: { frequency: 'quarterly' }, rate: 0.153, barrier: 0.6, memory: false },
         }),
       },
+      // The filing's "trigger value" is read on every close, and its call dates are its coupon dates but the first and the last, so the call
+      // is reviewed from month 6 and the end of the term is not one.
+      {
+        slug: 'autocallable-contingent-coupon-note-with-a-daily-barrier',
+        name: 'Autocallable contingent coupon note with a daily barrier',
+        source: { title: 'JPMorgan auto callable contingent interest notes on one stock, due 2019', url: 'https://www.sec.gov/Archives/edgar/data/19617/000089109217007413/e76088_424b2.htm' },
+        product: product(15, { participations: [{ direction: 'downside', barrier: { level: 0.7, observation: 'daily-close' }, rate: 1 }] }, {
+          redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { frequency: 'quarterly' }, trigger: 1, firstReviewMonth: 6, triggerStep: 0, callAmount: 0, callAmountBasis: 'flat', callOnFinalReview: false }] },
+          coupon: { schedule: { frequency: 'quarterly' }, rate: 0.0635, barrier: 0.7, memory: false },
+          underlier: { kind: 'single', components: [{ asset: { kind: 'equity', name: 'Synthetic Stock' } }], determination: { initial: { kind: 'given', level: 100 }, final: { kind: 'final-date' } } },
+        }),
+      },
       // The filing's coupon barrier, 70%, is below its buffer threshold, 85%, so a final level between them pays the last coupon beside a
       // loss. Its call dates are its valuation dates from month 6 to month 59, so month 60 is not a call. Its coupon is 1.1667% a month,
       // which this takes as 12 × 1.1667% a year, so that its examples are paid to the cent.

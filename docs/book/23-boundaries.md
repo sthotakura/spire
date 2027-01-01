@@ -29,8 +29,10 @@ fixed rate for an initial period first. A range accrual is at a fixed
 rate, and the scenario states the share of each period's days in range. Reviews are numbered, and evenly spaced unless a call
 lists its months, not dated, and a payment is made at its review. An issuer call is the issuer's choice
 and a holder put the holder's, each stated by a scenario. A barrier can be observed on every close, but only through the
-one lowest or highest close a scenario states. It is not combined with an
-autocall, an issuer call, a holder put or a contingent coupon. Many contracts instead observe a barrier
+one lowest or highest close a scenario states, which does not say when it was reached. A downside
+barrier observed that way can be combined with an autocall and a contingent coupon. An issuer call and
+a holder put take none, and no other barrier observed that way is combined with an autocall or a
+contingent coupon. Many contracts instead observe a barrier
 continuously, on every level traded during the day, so a level touched and
 recovered before the close reaches it; that is not modelled. A product pays in cash, or
 delivers stocks where the holder bears a fall, as [Settlement](19-settlement.md)

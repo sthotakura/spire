@@ -193,7 +193,8 @@ export function scenarioAside(note: Product, levels: DeterminedLevels, outcome?:
   // The line reads every level but the closes: the last review's rate or share of days in range, and a rate underlier's final rate.
   const { lowestClose, highestClose, ...lineLevels } = levels
   const onLine = paymentAtEnd(note, lineLevels)
-  const withCloses = paymentAtEnd(note, levels)
+  // A level on a review is a close too, so the lowest close the outcome read can be lower than any these levels state.
+  const withCloses = paymentAtEnd(note, outcome?.maturity?.lowestClose === undefined ? levels : { ...levels, lowestClose: outcome.maturity.lowestClose })
   const reasons = [
     ...(Math.abs(withCloses - onLine) > 1e-9 ? ['a close reached a barrier'] : []),
     ...(outcome && Math.abs(outcome.payment - withCloses) > 1e-9 ? ['it adds coupons remembered from earlier reviews'] : []),

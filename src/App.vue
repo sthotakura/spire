@@ -84,7 +84,7 @@ const hints = {
   buffer: 'The fall the holder does not bear, as a percentage of the initial level. A fall within it leaves principal unchanged, unless absolute return pays it as a gain. A larger fall reduces principal by the amount beyond it, at the downside participation rate.',
   barrier: 'A level of the underlier below the initial level, as a percentage of it. A knock-in barrier: once the level is below it, downside participation switches on and applies to the whole fall; otherwise a fall leaves principal unchanged, unless absolute return pays it as a gain. Observed on the final date, it reads the final level. Observed daily, it reads every closing level from pricing to the final date, so one close below it is enough, even if the underlier later recovers.',
   'upside-barrier': 'A level of the underlier above the initial level, as a percentage of it. A knock-out barrier: while the level stays at or below it, upside participation applies as usual; once it goes above it, upside participation ends and the rebate, if there is one, is paid instead. Observed on the final date, it reads the final level. Observed daily, it reads every closing level from pricing to the final date, so one close above it is enough, even if the underlier later falls back.',
-  'lowest-close': 'A hypothetical lowest closing level of the underlier from pricing to the final date, for this scenario. A daily downside barrier is reached if it is below the barrier, and a daily digital barrier is met while it is at or above the barrier. On a basket it is a basket level: on a worst-of basket the worst asset’s lowest close, on a weighted basket the lowest weighted close. It cannot be above the initial level or any level observed on the final date or the averaging dates. Changing it does not change the product’s terms.',
+  'lowest-close': 'A hypothetical lowest closing level of the underlier from pricing to the final date, for this scenario. A daily downside barrier is reached if it is below the barrier, and a daily digital barrier is met while it is at or above the barrier. On a basket it is a basket level: on a worst-of basket the worst asset’s lowest close, on a weighted basket the lowest weighted close. It cannot be above the initial level or any level observed on the final date, the averaging dates or the reviews. Changing it does not change the product’s terms.',
   'highest-close': 'A hypothetical highest closing level of the underlier from pricing to the final date, for this scenario. A daily upside barrier is reached if it is above the barrier. It cannot be below the initial level or any level observed on the final date or the averaging dates. Changing it does not change the product’s terms.',
   'tiered-range': 'Pays a fixed return on principal that depends on which of several nested ranges the final level is in. The narrowest range that holds the final level pays its return, and outside every range the payment is principal. Each range is listed narrowest first, as a percentage of the initial level, and a level on either bound is inside it. Each range must contain the one before it and pay less. Principal is repaid in full in every case.',
   'absolute-both': 'Pays a share of the absolute value of the underlier’s return, a rise or a fall alike, so a 10% fall pays like a 10% rise, until either barrier is reached. Once one is, the absolute return ends on both sides and the conditional return, if there is one, is paid instead, whatever the final level. The payment never falls below principal.',
@@ -501,12 +501,16 @@ const dailyDigital = computed(() => digitalSelected.value && digitalObservation.
 const lowestCloseWanted = computed(() => dailyDownside.value || dailyDigital.value || (bothWaysSelected.value && lowerObservation.value === 'daily-close'))
 const highestCloseWanted = computed(() => dailyUpside.value || (bothWaysSelected.value && upperObservation.value === 'daily-close'))
 const dailySelected = computed(() => lowestCloseWanted.value || highestCloseWanted.value)
+// A daily barrier other than the downside one, which an autocall and a contingent coupon cannot be beside.
+const otherDailySelected = computed(() => dailyUpside.value || dailyDigital.value || bothWaysSelected.value)
 // Why a barrier cannot be observed daily, or null when it can: the same rules productIssues enforces.
 // A barrier read on the lowest close, downside or digital, may be observed daily on a worst-of or a weighted basket too.
 const dailyBlockedReason = (barrier: ParticipationDirection | 'digital') => {
-  if (scheduled.value) return autocalled.value ? 'Not with an autocall' : 'Not with an issuer call'
-  // A contingent coupon reads levels the closes would have to agree with; a fixed coupon reads none.
-  if (contingentCoupon.value) return 'Not with a contingent coupon'
+  // The downside barrier can be beside an autocall and a contingent coupon: no public note was found with another daily barrier beside
+  // them, or with any beside an issuer call.
+  if (issuerCalled.value) return 'Not with an issuer call'
+  if (barrier !== 'downside' && autocalled.value) return 'Not with an autocall'
+  if (barrier !== 'downside' && contingentCoupon.value) return 'Not with a contingent coupon'
   if (barrier === 'upside' && (lookingBack.value || isBasket.value)) return 'Not with lookback or a basket'
   if (barrier !== 'upside' && (lookingBack.value || (isBasket.value && (basketReturnKind.value === 'best-of' || rankWeighted.value)))) return 'Not with lookback, or a best-of or rank-weighted basket'
   if (barrier === 'downside' && absoluteSelected.value) return 'Not with absolute return'
@@ -569,7 +573,7 @@ const depositExcludes: ReadonlyArray<FeatureId> = ['downside', 'buffer', 'barrie
 const redemptionBlockedReason = (id: string) => {
   if (id === 'early-redemption' && cliquetSelected.value) return 'not with a cliquet'
   if (id === 'early-redemption' && fixedSelected.value) return 'not with a fixed payment'
-  if (id === 'early-redemption' && !scheduled.value && (dailySelected.value || bothWaysSelected.value)) return 'not with a daily barrier'
+  if (id === 'early-redemption' && !scheduled.value && otherDailySelected.value) return 'not with a daily barrier'
   return null
 }
 // Why a holder put cannot be ticked, or null: the same rules productIssues enforces, in short. Once ticked it stays available, and the
@@ -589,9 +593,11 @@ const putBlockedReason = computed(() => {
 })
 // Why an autocall cannot be ticked, or null: its trigger tests an underlier, a rate has no initial level for it, and a rank-weighted basket is read on the final date only.
 const autocallBlockedReason = computed(() => noUnderlier.value ? 'needs an underlier' : isRate.value ? 'not with a rate underlier' : rankWeighted.value ? 'not with a rank-weighted basket' : null)
-// Why a contingent coupon cannot be chosen, or null: a daily barrier, a rate underlier, which has no initial level for its barrier, or a
+// Why a contingent coupon cannot be chosen, or null: a daily barrier other than the downside one, a rate underlier, which has no initial level for its barrier, or a
 // rank-weighted basket, which is read on the final date only.
-const couponBlockedReason = computed(() => cliquetSelected.value ? 'not with a cliquet' : dailySelected.value || bothWaysSelected.value ? 'not with a daily barrier' : autocallBlockedReason.value)
+const couponBlockedReason = computed(() => cliquetSelected.value ? 'not with a cliquet' : otherDailySelected.value ? 'not with a daily barrier' : autocallBlockedReason.value)
+// Why an issuer call cannot be ticked, or null: no public note was found with one beside a daily barrier. Once ticked it stays available.
+const issuerBlockedReason = computed(() => !issuerCalled.value && dailySelected.value ? 'not with a daily barrier' : null)
 // Early redemption with no underlier, on a rate or on a rank-weighted basket starts with an issuer call, since an autocall cannot read any of them.
 watch(redemptionKind, (kind) => {
   // A put ticked before is dropped with no underlier and on a rank-weighted basket too, which take none.
@@ -600,6 +606,11 @@ watch(redemptionKind, (kind) => {
     autocallTicked.value = false
     if (takesNoPut) putTicked.value = false
     issuerTicked.value = true
+  }
+  // An issuer call ticked before is dropped beside a daily barrier, which takes an autocall only.
+  if (kind === 'early-redemption' && dailySelected.value && issuerTicked.value) {
+    issuerTicked.value = false
+    autocallTicked.value = true
   }
 })
 // Why Contingent cannot be chosen, or null: an initial fixed period too, which no contingent coupon read has.
@@ -1042,8 +1053,9 @@ const cliquetPhrase = computed(() => `the sum of ${observations.value.length} ${
 const signedTwoDecimal = (value: number) => `${value < 0 ? '−' : value > 0 ? '+' : ''}${twoDecimalPercent(Math.abs(value))}`
 // The closes a barrier observed daily reads. A close is a level on a date in the period, so none can be beyond the initial level
 // or any level observed on the final or averaging dates; the reader's level is moved in to stay within them.
-// A basket's lowest close is a basket level, so it stays within the starting level and the basket's final level.
-const lowestClose = computed(() => lowestCloseWanted.value && initialValid.value ? Math.min(Number.isFinite(lowestCloseInput.value) ? Math.max(0, lowestCloseInput.value as number) : Infinity, determinedInitialLevel.value, ...(isBasket.value ? [finalLevel.value] : observations.value)) : undefined)
+// A basket's lowest close is a basket level, so it stays within the starting level and the basket's final level. The levels on the
+// reviews are closes too, so the lowest close stays within them; one that is not a level yet, such as a blank, is left to its own error.
+const lowestClose = computed(() => lowestCloseWanted.value && initialValid.value ? Math.min(Number.isFinite(lowestCloseInput.value) ? Math.max(0, lowestCloseInput.value as number) : Infinity, determinedInitialLevel.value, ...(isBasket.value ? [finalLevel.value] : observations.value), ...reviewLevels.value.filter((level) => Number.isFinite(level) && level >= 0)) : undefined)
 const highestClose = computed(() => highestCloseWanted.value && initialValid.value ? Math.max(Number.isFinite(highestCloseInput.value) ? highestCloseInput.value as number : -Infinity, determinedInitialLevel.value, ...observations.value) : undefined)
 // What the scenario gives the last coupon review, which is all it states at the end of the term for a product with no underlier.
 const couponInputs = computed<NoLevels>(() => ({ ...(floatingCoupon.value ? { lastReferenceRate: lastReferenceRate.value } : {}), ...(rangeAccrualCoupon.value ? { lastAccrualShare: lastAccrualShare.value } : {}) }))
@@ -1114,6 +1126,8 @@ const loadPath = (event: Event) => {
   // A path is a basket level, so every asset moves by the same share of its initial level, which gives that level under any basket rule.
   reviewAssetInputs.value = Object.fromEntries(path.reviewLevels.map((level, index) => [months[index], basketAssets.value.map(({ initialLevel }) => Math.round(initialLevel * level / basketStartingLevel * 100) / 100)]))
   if (path.finalLevel !== undefined) setFinalLevel(path.finalLevel)
+  // A path pays what its own levels give, so a lowest close set before it is cleared.
+  lowestCloseInput.value = undefined
 }
 // The reviews of a floating coupon. Each takes a reference rate a year from the scenario, which the reader sets in the review table; the
 // last is read with the final level. Rates on reviews after a call stay set but are not read. A review in an initial fixed period takes none.
@@ -1215,6 +1229,8 @@ const finalUnused = computed(() => {
   if (!outcome || outcome.calledAtReview === undefined || (outcome.endedBy !== 'holder-put' && outcome.calledAtReview >= outcome.reviews)) return ''
   return `Not used for the payment: the product was ${outcome.endedBy === 'holder-put' ? 'put' : 'called'} on review ${outcome.calledAtReview}, before the final date. It still sets the chart's dot and the comparison under "If it had run to maturity".`
 })
+// A called product does not read its downside barrier, on the final review too, where the final level is still read.
+const lowestCloseUnused = computed(() => redemption.value?.calledAtReview === undefined ? '' : `Not used for the payment: the product was called on review ${redemption.value.calledAtReview}, and the barrier is read only at maturity. It still sets the comparison under "If it had run to maturity".`)
 // What the holder receives in shares at the end of the term. A product called earlier has paid in cash.
 const delivery = computed(() => breakdown.value && redemption.value?.calledAtReview === undefined
   ? deliveryFrom(note.value, breakdown.value, scenarioLevels.value.final, basketMeasure.value ?? undefined)
@@ -2169,7 +2185,7 @@ const chooseSample = (event: Event) => {
                     </li>
                     <li :class="['node', { sel: highlighted('issuer-call') }]" :style="conceptStyle('issuer-call')">
                       <div class="nrow" @click="select('issuer-call')" @focusin="focusRow('issuer-call')">
-                        <span class="nlabel"><label class="mechanism-check"><input id="mechanism-issuer-call" type="checkbox" :checked="issuerCalled" :disabled="onlyMechanism('issuer')" :title="onlyMechanism('issuer') ? 'Choose Bullet for no early redemption' : undefined" @click.stop @change="setCall('issuer', ($event.target as HTMLInputElement).checked)">Issuer callable</label><HintToggle id="mechanism-issuer-call" about="issuer callable redemption" :text="hints['mechanism-issuer-call']" :active="activeHint === 'mechanism-issuer-call'" @toggle="toggleHint('mechanism-issuer-call')" /></span>
+                        <span class="nlabel"><label :class="['mechanism-check', { unavailable: issuerBlockedReason }]"><input id="mechanism-issuer-call" type="checkbox" :checked="issuerCalled" :disabled="onlyMechanism('issuer') || !!issuerBlockedReason" :title="onlyMechanism('issuer') ? 'Choose Bullet for no early redemption' : undefined" @click.stop @change="setCall('issuer', ($event.target as HTMLInputElement).checked)">Issuer callable{{ issuerBlockedReason ? ` (${issuerBlockedReason})` : '' }}</label><HintToggle id="mechanism-issuer-call" about="issuer callable redemption" :text="hints['mechanism-issuer-call']" :active="activeHint === 'mechanism-issuer-call'" @toggle="toggleHint('mechanism-issuer-call')" /></span>
                       </div>
                       <ul v-if="issuerCalled">
                         <li :class="['node', { sel: highlighted('issuer-schedule') }]" :style="conceptStyle('issuer-schedule')">
@@ -2772,7 +2788,7 @@ const chooseSample = (event: Event) => {
             <div v-else-if="averaging" :class="['hint-field', { unused: finalUnused }]"><div class="field-heading"><span id="observed-levels-label" class="observed-heading">Final level: hypothetical levels of {{ underlierLabel }} on the averaging dates</span><button type="button" class="hint-button" aria-label="About the averaged final level" aria-controls="observed-levels-hint" :aria-expanded="activeHint === 'observed-levels'" @click="toggleHint('observed-levels')">ⓘ</button><p v-if="activeHint === 'observed-levels'" id="observed-levels-hint" class="hint-text" role="tooltip">{{ finalUnused }} Hypothetical levels on each averaging date, earliest first. Their average is the final level. Changing them does not change the {{ wrapper }}'s terms.</p></div><div class="observed-levels" role="group" aria-labelledby="observed-levels-label" :style="conceptStyle('final-level')"><template v-for="(level, index) in observations" :key="index"><span v-if="index > 0" class="observed-op" aria-hidden="true">+</span><span class="observed-cell"><label :for="`observation-${index}`" class="observed-name">Obs {{ index + 1 }}<template v-if="index === observations.length - 1"> · final date</template></label><NumberInput :id="`observation-${index}`" :model-value="level" class="observed-input" @update:model-value="setObservation(index, $event)" /></span></template><span class="observed-op" aria-hidden="true">÷ {{ observations.length }} =</span><span class="observed-cell"><span class="observed-name">Final level</span><output class="observed-result" aria-live="polite">{{ Number.isFinite(finalLevel) ? formatAmount(finalLevel) : '—' }}</output></span></div></div>
             <div v-else :class="['hint-field', { unused: finalUnused }]"><div class="field-heading"><label for="final-level">Final level: hypothetical level of {{ underlierLabel }} on the final date</label><button type="button" class="hint-button" aria-label="About the final level" aria-controls="final-level-hint" :aria-expanded="activeHint === 'final-level'" @click="toggleHint('final-level')">ⓘ</button><p v-if="activeHint === 'final-level'" id="final-level-hint" class="hint-text" role="tooltip">{{ finalUnused }} A hypothetical level for this scenario. Changing it does not change the {{ wrapper }}'s terms.</p></div><NumberInput id="final-level" :model-value="observations[0]" :title="finalUnused || undefined" class="final-input" @update:model-value="setObservation(0, $event)" /></div>
             <p v-if="finalError" class="errors" role="alert">{{ finalError }}</p>
-            <div v-if="lowestCloseWanted && lowestClose !== undefined" class="hint-field"><div class="field-heading"><label for="lowest-close">Lowest close: hypothetical lowest close of {{ underlierLabel }}</label><button type="button" class="hint-button" aria-label="About the lowest close" aria-controls="lowest-close-hint" :aria-expanded="activeHint === 'lowest-close'" @click="toggleHint('lowest-close')">ⓘ</button><p v-if="activeHint === 'lowest-close'" id="lowest-close-hint" class="hint-text" role="tooltip">{{ hints['lowest-close'] }}</p></div><NumberInput id="lowest-close" :model-value="lowestClose" class="final-input" @update:model-value="lowestCloseInput = $event" /></div>
+            <div v-if="lowestCloseWanted && lowestClose !== undefined" :class="['hint-field', { unused: lowestCloseUnused }]"><div class="field-heading"><label for="lowest-close">Lowest close: hypothetical lowest close of {{ underlierLabel }}</label><button type="button" class="hint-button" aria-label="About the lowest close" aria-controls="lowest-close-hint" :aria-expanded="activeHint === 'lowest-close'" @click="toggleHint('lowest-close')">ⓘ</button><p v-if="activeHint === 'lowest-close'" id="lowest-close-hint" class="hint-text" role="tooltip">{{ lowestCloseUnused }} {{ hints['lowest-close'] }}</p></div><NumberInput id="lowest-close" :title="lowestCloseUnused || undefined" :model-value="lowestClose" class="final-input" @update:model-value="lowestCloseInput = $event" /></div>
             <div v-if="highestCloseWanted && highestClose !== undefined" class="hint-field"><div class="field-heading"><label for="highest-close">Highest close: hypothetical highest close of {{ underlierLabel }}</label><button type="button" class="hint-button" aria-label="About the highest close" aria-controls="highest-close-hint" :aria-expanded="activeHint === 'highest-close'" @click="toggleHint('highest-close')">ⓘ</button><p v-if="activeHint === 'highest-close'" id="highest-close-hint" class="hint-text" role="tooltip">{{ hints['highest-close'] }}</p></div><NumberInput id="highest-close" :model-value="highestClose" class="final-input" @update:model-value="highestCloseInput = $event" /></div>
             </template>
             <div v-if="datesBeforeLast.length || floatingCoupon || rangeAccrualCoupon" class="hint-field">

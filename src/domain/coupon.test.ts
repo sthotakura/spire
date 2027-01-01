@@ -45,13 +45,14 @@ describe('validation of a contingent coupon', () => {
     expect(validateProduct(withCoupon({ redemption: { kind: 'bullet' }, coupon: coupon({ schedule: { frequency: 'annual' } }) }))).toEqual([])
   })
 
-  it('can be combined with lookback, measuring its barrier from the lookback level, but not with a barrier observed on every close', () => {
+  it('can be combined with lookback, measuring its barrier from the lookback level, and with a downside barrier observed on every close, but not an upside one', () => {
     const lookback: Product['underlier'] = { ...startingProduct.underlier, determination: { initial: { kind: 'lookback', observationCount: 3 }, final: { kind: 'final-date' } } }
     const product = withCoupon({ redemption: { kind: 'bullet' }, underlier: lookback })
     expect(fieldsOf(product)).toEqual([])
     // A lookback level of 90: the 70% barrier is 63.
     expect(redemptionOutcome(product, Array.from({ length: 11 }, () => 64), { initial: 90, final: 100 }).coupons[0]).toMatchObject({ barrierLevel: 63, met: true })
-    expect(fieldsOf(withCoupon({ redemption: { kind: 'bullet' }, payoff: { participations: [{ direction: 'downside', rate: 1, barrier: { level: 0.6, observation: 'daily-close' } }] } }))).toEqual(['couponSchedule'])
+    expect(fieldsOf(withCoupon({ redemption: { kind: 'bullet' }, payoff: { participations: [{ direction: 'downside', rate: 1, barrier: { level: 0.6, observation: 'daily-close' } }] } }))).toEqual([])
+    expect(fieldsOf(withCoupon({ redemption: { kind: 'bullet' }, payoff: { participations: [{ direction: 'upside', rate: 1, barrier: { level: 1.3, observation: 'daily-close' } }] } }))).toEqual(['couponSchedule'])
   })
 
   it('is optional, and memory defaults to off', () => {

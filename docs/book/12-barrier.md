@@ -198,8 +198,10 @@ Assumptions and limits of this version:
 - Only closing levels count. Intraday levels, and monitoring on other schedules
   such as weekly, are not modelled.
 - The lowest and highest close are hypothetical scenario inputs, not terms of
-  the product. A close cannot be below the lowest of the initial level and the
-  levels the final level is read from, or above the highest of them.
+  the product. Every level the scenario states is a close: the initial level, the
+  levels the final level is read from, and the levels on any reviews. So the
+  lowest close cannot be above any of them, nor the highest close below the
+  initial level or a level the final level is read from.
 - A daily barrier is available on a single underlier with a fixed initial level.
   A daily downside barrier is also available on a worst-of or a weighted basket;
   a daily upside barrier is not available on any basket. Neither is combined with
@@ -208,6 +210,11 @@ Assumptions and limits of this version:
   reads on the final date. Absolute return in both directions is a separate
   payoff that carries its own daily barriers, described in the
   [Absolute return chapter](13-absolute-return.md).
+- A daily downside barrier can be combined with an autocall and with a contingent
+  coupon, as [Reviews and early redemption](17-reviews-and-early-redemption.md)
+  explains. It is not combined with an issuer call, and no other daily barrier is
+  combined with a call or a contingent coupon: no public note was found with
+  either.
 - A daily upside barrier may be combined with downside participation, and each
   side keeps its own rule. An upside barrier reached on any close ends the upside,
   and pays the rebate if there is one, whatever the final level. The downside

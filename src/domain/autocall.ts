@@ -1,5 +1,5 @@
 import { amortizationSchedule, type Instalment } from './amortization'
-import { autocallOf, holderPutOf, barrierLevelAt, callAmountAtReview, callReviewCount, callReviewMonth, couponAtRate, couponPerReview, couponRateOn, floatingRateOf, inInitialFixedPeriod, issuerCallOf, referenceRateLimits, lastCallReview, maturityPayment, mechanismReviewCount, reviewDates, scheduleReviews, triggerAtReview, paymentBreakdown, refuseLevels, repaymentOf, validateProduct, type DeterminedLevels, type NoLevels, type PaymentBreakdown, type Product } from './note'
+import { autocallOf, holderPutOf, barrierLevelAt, callAmountAtReview, callReviewCount, callReviewMonth, couponAtRate, couponPerReview, couponRateOn, downsideOf, floatingRateOf, inInitialFixedPeriod, issuerCallOf, referenceRateLimits, lastCallReview, maturityPayment, mechanismReviewCount, reviewDates, scheduleReviews, triggerAtReview, paymentBreakdown, refuseLevels, repaymentOf, validateProduct, type DeterminedLevels, type NoLevels, type PaymentBreakdown, type Product } from './note'
 
 // The level at or above which the final review calls the product, from the determined initial level. Undefined when the final review
 // is not a call.
@@ -169,6 +169,10 @@ export interface ScenarioChoices {
 // maturity payment; the ones before pay on their own. A non-contingent coupon reads no level, so its reviews are not among reviewDates:
 // each pays.
 //
+// A downside barrier observed daily is read at maturity only, so a call pays the same whether or not it was reached. The review levels are
+// closes in the period it is observed over, so the lowest close is no higher than any of them, those after a call included: a scenario
+// describes the whole term. When none is stated it is the lowest level the scenario states (docs/daily-observation.md).
+//
 // A product with no underlier states no level: `reviewLevels` is empty, and `levels` holds only what its coupon reads.
 //
 // A floating coupon's rate on each review comes from its reference rate. `referenceRates` are the reference rates a year for each coupon
@@ -205,7 +209,7 @@ export function redemptionOutcome(note: Product, reviewLevels: number[], levels:
     const payments = instalments.map(({ month, coupon, principal, amount }): Payment => ({ month, coupon, redemption: principal, amount }))
     return { reviews, tests: [], months: note.term.months, payment: payments.at(-1)!.amount, coupons, totalPaid: payments.reduce((sum, { amount }) => sum + amount, 0), payments, instalments }
   }
-  const maturity = note.underlier === undefined ? undefined : paymentBreakdown(note, levels as DeterminedLevels)
+  const maturity = note.underlier === undefined ? undefined : paymentBreakdown(note, withLowestReview(note, reviewLevels, levels as DeterminedLevels))
   // Only a call, a put or a coupon that reads the underlier uses these, so with none they are undefined and unread.
   const { initial, final } = levels as DeterminedLevels
   const levelOn = (index: number) => (index < before ? reviewLevels[index] : final)
@@ -276,6 +280,14 @@ export function redemptionOutcome(note: Product, reviewLevels: number[], levels:
     totalPaid: payments.reduce((sum, { amount }) => sum + amount, 0),
     payments,
   }
+}
+
+// The levels at the end of the term, with the lowest close no higher than any review level, for a downside barrier observed daily.
+function withLowestReview(note: Product, reviewLevels: number[], levels: DeterminedLevels): DeterminedLevels {
+  if (downsideOf(note)?.barrier?.observation !== 'daily-close' || !reviewLevels.length) return levels
+  const lowestReview = Math.min(...reviewLevels)
+  if (levels.lowestClose !== undefined && levels.lowestClose > lowestReview) throw new Error('Lowest close must be no higher than any review level.')
+  return { ...levels, lowestClose: levels.lowestClose ?? Math.min(levels.initial, levels.final, lowestReview) }
 }
 
 // Every coupon review's reference rate, in order, for a floating coupon: those before the last and the last. A review in an initial fixed

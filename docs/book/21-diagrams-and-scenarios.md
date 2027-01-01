@@ -43,7 +43,10 @@ earlier. For a downside barrier it runs between the barrier and the initial
 level, where a recovered underlier still pays the whole fall. For an upside
 barrier it runs below the barrier, where an earlier close has already earned the
 rebate. The final-level marker sits on whichever line the scenario's lowest or
-highest close puts it on, so it can sit on the dashed line.
+highest close puts it on, so it can sit on the dashed line. On a product with
+reviews, a level below the barrier on a review puts it there too, and with a
+contingent coupon both lines include the last coupon where the final level earns
+it.
 
 ![The same barrier observed on every close: after a close at 65, a final level of 80 still pays the whole fall](charts/barrier-daily.svg)
 

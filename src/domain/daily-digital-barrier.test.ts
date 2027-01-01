@@ -128,12 +128,12 @@ describe('validation of a barrier observed on every close on a basket', () => {
     expect(productIssues(lookback)).toEqual([{ field: 'digitalReturn', message: 'A digital barrier cannot be observed daily with lookback, or with a best-of or rank-weighted basket.' }])
   })
 
-  it('refuses a daily digital barrier with a call or a coupon, as the other daily barriers are', () => {
+  it('refuses a daily digital barrier with a call or a contingent coupon, which a daily downside barrier is not', () => {
     const digitalOnly: Product = { ...digitalBarrierNote, payoff: { participations: [{ direction: 'downside', rate: 1 }], digitalReturn: { amount: 0.1625, barrier: { level: 0.7, observation: 'daily-close' } } } }
     const called: Product = { ...digitalOnly, redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { frequency: 'quarterly' }, trigger: 1, callAmount: 0.08 }] } }
-    expect(productIssues(called).map(({ message }) => message)).toContain('A barrier observed on every close cannot be combined with an autocall: a called product ends before the observation period does.')
+    expect(productIssues(called).map(({ message }) => message)).toContain('An autocall can be combined with a downside barrier observed on every close, but not with another barrier observed that way: no public note was found with one.')
     const withCoupon: Product = { ...digitalOnly, coupon: { schedule: { frequency: 'quarterly' }, rate: 0.08, barrier: 0.7 } }
-    expect(productIssues(withCoupon).map(({ message }) => message)).toContain('A barrier observed on every close cannot be combined with a coupon: the levels on the coupon reviews are closes that the lowest and highest close would have to agree with.')
+    expect(productIssues(withCoupon).map(({ message }) => message)).toContain('A contingent coupon can be combined with a downside barrier observed on every close, but not with another barrier observed that way: no public note was found with one.')
   })
 
   it('refuses a daily digital barrier beside upside participation measured from the digital return, and allows one measured from the initial level', () => {

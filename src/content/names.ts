@@ -408,7 +408,7 @@ function callAndCouponNames(note: Product): MarketingName[] {
     names.push({
       name: 'Snowball autocall',
       vocabulary: 'Market usage',
-      reason: `A call pays ${percentText(autocall.callAmount)} for each year elapsed, so every review the product is not called adds to what the next call pays, and the payment snowballs. Sellers use the name; some of their snowballs also have a barrier observed on every close, while what this one pays below the trigger at maturity is as its payoff states.`,
+      reason: `A call pays ${percentText(autocall.callAmount)} for each year elapsed, so every review the product is not called adds to what the next call pays, and the payment snowballs. Sellers use the name; ${downsideOf(note)?.barrier?.observation === 'daily-close' ? 'some of their snowballs have a barrier observed on every close, as this one does.' : 'some of their snowballs also have a barrier observed on every close, while what this one pays below the trigger at maturity is as its payoff states.'}`,
       concepts: ['redemption', 'call-amount'],
     })
     // The same call payment under an issuer's title. "Step up" in other titles is a fixed return at maturity, so the reason says which.
@@ -465,7 +465,7 @@ function callAndCouponNames(note: Product): MarketingName[] {
     names.push({
       name: 'Express certificate',
       vocabulary: 'SSPA',
-      reason: 'The return is the coupons, with no share in a rise. The product is called early when the underlier is at or above the trigger on a review, and below the downside barrier at maturity the holder bears the fall. The Swiss taxonomy calls this an Express-Barrier-Certificate.',
+      reason: `The return is the coupons, with no share in a rise. The product is called early when the underlier is at or above the trigger on a review, and ${downside.barrier.observation === 'daily-close' ? 'if it is not called and any close was below the downside barrier, the holder bears a fall at maturity' : 'below the downside barrier at maturity the holder bears the fall'}. The Swiss taxonomy calls this an Express-Barrier-Certificate.`,
       // The autocall is what makes it an Express certificate, so the chip highlights the redemption, not the whole payoff.
       concepts: ['redemption'],
     })

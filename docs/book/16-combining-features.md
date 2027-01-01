@@ -43,6 +43,9 @@ interact.
   rank their assets once, on the final date.
 - A digital barrier observed on every close with upside participation measured
   from the digital return, which would pay the digital return after a breach.
+- An issuer call with a barrier observed on every close, and an autocall or a
+  contingent coupon with an upside or digital barrier observed that way. A
+  downside barrier observed on every close can be combined with both of those.
 - A downside barrier observed on every close with absolute return on a fall,
   which the public trigger note reads on the final date.
 - A digital return with an upside barrier, or with absolute return in both

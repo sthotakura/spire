@@ -29,7 +29,7 @@ const rulesInValidator = [
   'Each early redemption mechanism appears at most once.',
   'The term must hold a whole number of periods of each schedule: at least two for an autocall, an issuer call, a holder put or amortization, and at least one for a coupon.',
   'Stated months, for an autocall or an issuer call only, rise, appear once each and come before the end of the term, and a call on stated months has no first review month.',
-  'An autocall, an issuer call, a holder put or a contingent coupon cannot be combined with a barrier observed on every close.',
+  'An issuer call or a holder put cannot be combined with a barrier observed on every close. An autocall or a contingent coupon can be combined with a downside barrier observed that way, but not with an upside or digital barrier or a barrier of barrier absolute return.',
   'An adjustment factor other than 1 cannot be combined with a buffer, a barrier, a digital return, barrier absolute return, a tiered range return or delivery.',
   'Memory needs a coupon barrier: a non-contingent coupon, which has none, is paid on every review.',
   'A floating rate has no memory, and its cap, if any, is at or above its floor.',

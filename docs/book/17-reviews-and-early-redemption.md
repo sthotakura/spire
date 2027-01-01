@@ -184,7 +184,7 @@ A synthetic note with principal of 1,000, a term of 12 months, an initial level 
 - **Notice and dates.** All three notes state a notice period and a payment date after the review. The reference has no calendar dates.
 - **An issuer call and an autocall on one note** are described below. No public note read has both.
 
-An issuer call is not available with a barrier observed on every close or with barrier absolute return, for the reason an autocall is not: a called product ends before the observation period does. Lookback is allowed, since nothing is read on the reviews. Averaging is allowed, and the final level is read only if the issuer does not call.
+An issuer call is not available with a barrier observed on every close or with barrier absolute return, because no public note was found with both. Lookback is allowed, since nothing is read on the reviews. Averaging is allowed, and the final level is read only if the issuer does not call.
 
 ## A holder put
 
@@ -293,13 +293,35 @@ Amortization needs a fixed coupon on the same reviews, since each instalment pay
 
 Because no payment reads the underlier, an amortizing note on its own is fixed-rate debt, not a structured product. The reference includes it to show the opposite of bullet repayment, and how a coupon depends on what is outstanding.
 
+## A barrier on every close, and a call
+
+A downside barrier can be read on every close from pricing to the final date ([Barrier](12-barrier.md)). Beside an autocall, the two are read at different times. The call is tested on each review. The barrier matters only at the end: if the product was never called and any close was below the barrier, the holder bears the fall. One public note, on a single stock with a contingent coupon, says the loss applies "If the notes have not been automatically called and (i) the Final Value is less than the Initial Value and (ii) a Trigger Event has occurred", where a Trigger Event is a close below 70% of the starting price on any day ([JPMorgan Chase Financial Company LLC, 424B2](https://www.sec.gov/Archives/edgar/data/19617/000089109217007413/e76088_424b2.htm)). Three things follow:
+
+- **A call does not depend on the barrier.** A product that closed below its barrier and recovered to the trigger by a review is called, and pays what it would have paid otherwise.
+- **A recovery short of the initial level does not restore the protection.** The holder bears the whole fall from the initial level, even when the final level is back above the barrier.
+- **A coupon goes by its own review.** After the barrier is reached, a review at or above the coupon barrier still pays, so the last coupon can be paid beside a loss.
+
+Take principal of 1,000, an initial level of 100, 12 months and quarterly reviews. A contingent coupon of 8% a year pays 20 on each review at or above 70. The product is called at or above 100 in months 6 and 9. The downside barrier is at 70 on every close.
+
+| Months 3, 6 and 9 | Final level | Lowest close | Coupons | Redemption | In all |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| 90, 85, 88 | 85 | 85 | 80 | 1,000 | 1,080 |
+| 90, 85, 88 | 85 | 65 | 80 | 850 | 930 |
+| 90, 65, 88 | 85 | 65 | 60 | 850 | 910 |
+| 90, 85, 88 | 105 | 65 | 80 | 1,000 | 1,080 |
+| 90, then 102: called | | 65 | 40 | 1,000 | 1,040 |
+
+The first two rows have the same levels on every review. One close at 65 between two reviews costs 150. A barrier read on the final date only would pay 1,080 in both.
+
+The level on a review is a close too, so a scenario's lowest close cannot be above any of them: in the third row, a review at 65 has already reached the barrier. If no lowest close is set, it is the lowest level the scenario states.
+
 ## Underliers and other features
 
 - **A basket** is read as its basket level. For a worst-of basket that is the worst performing asset's level, so one asset below the trigger holds the call back. The reader states the level of each asset on each review, and the basket level is worked out from them by the basket's rule. A [rank-weighted basket](05-underliers.md#weights-decided-by-rank) is read on the final date only, so it takes no autocall.
 - **Averaging** is allowed. The averaging dates that set the final level are not tied to the review dates, so the final level is an average of the levels a reader states, not of the reviews. When the last review is a call, the averaged final level is the one tested on it.
 - **Lookback** is allowed with an autocall on one assumption: the lookback period ends before the first review. The trigger is a share of the lookback level, which is then known when the first review tests it. A real note would set its dates so; the reference counts the lookback dates without dating them, so it states the assumption rather than checking it.
-- **A barrier observed on every close** is not available with an autocall: a called product ends before the observation period does, and the single lowest or highest close a scenario states cannot say how far the product got. A barrier read on the final date is available.
-- **Barrier absolute return** is not available with an autocall, because its barriers are observed on every close.
+- **A downside barrier observed on every close** is allowed with an autocall, as the section above explains. An upside or digital barrier observed that way is not, because no public note was found with one. Any of them read on the final date is available.
+- **Barrier absolute return** is not available with an autocall. No public note was found with both.
 
 ## In the builder
 
@@ -328,6 +350,11 @@ public notes they are modelled on:
   two years on a synthetic index, with one call, in month 12, at or above the starting level, paying 26.50%.
   Not called, it pays 150% of any rise at maturity, pays a fall down to 70% of the starting level as a gain,
   as the [Absolute return chapter](13-absolute-return.md) describes, and below that loses one for one.
+- [Autocallable contingent coupon note with a daily barrier](https://sthotakura.github.io/spire/?example=autocallable-contingent-coupon-note-with-a-daily-barrier):
+  the note above, 15 months on a synthetic stock. It is called at or above the starting level in months 6, 9 and
+  12. Each quarterly review at or above 70% pays 15.875, and a downside barrier at 70% is read on every close.
+  Ending at 80 with a lowest close of 75 it repays 1,000 at maturity; with a lowest close of 69.99, 800. Either
+  way the last coupon is paid beside it.
 - [Worst-of autocallable floating contingent coupon note](https://sthotakura.github.io/spire/?example=worst-of-autocallable-floating-contingent-coupon-note):
   five years on the worst of two synthetic funds, reviewed every six months, called from month 12 at or above the
   starting levels. Each review at or above 65% pays a coupon at that review's reference rate plus 2.75% a year,

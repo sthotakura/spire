@@ -126,6 +126,13 @@ describe('the calculation path', () => {
     expect(scenarioAside(sample, issuer.levels, issuer.outcome)).toMatch(/^In this scenario the issuer calls it on review 2 and pays [\d,.]+, which the line does not show\./)
   })
 
+  it('names a barrier reached on a review, when no lowest close is stated', () => {
+    const note = sampleProducts.find(({ slug }) => slug === 'autocallable-contingent-coupon-note-with-a-daily-barrier')!.product
+    const levels = { initial: 100, final: 85 }
+    const outcome = redemptionOutcome(note, [90, 65, 88, 88], levels)
+    expect(scenarioAside(note, levels, outcome)).toBe('In this scenario it pays 865.88: a close reached a barrier, which the line does not show. It also pays 47.63 in coupons on earlier reviews.')
+  })
+
   // Synthetic features no sample has: barriers observed on every close, with a rebate and protection, and a deposit's minimum return.
   const single = index
   const daily: Product = {

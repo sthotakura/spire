@@ -377,6 +377,19 @@ describe('names for a call and a coupon', () => {
     for (const { reason } of marketingNames(withTerms({}, { redemption: autocall, coupon }))) expect(reason).not.toContain('The name describes')
   })
 
+  it('says how a barrier observed on every close decides the loss, for an Express certificate and a snowball', () => {
+    const reasonOf = (name: string, observation: 'final' | 'daily-close', callAmount = 0) => marketingNames({
+      ...noteWith({}),
+      payoff: { participations: [{ direction: 'downside', rate: 1, barrier: { level: 0.7, observation } }] },
+      redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { frequency: 'quarterly' }, trigger: 1, callAmount, callAmountBasis: 'per-year' }] },
+      coupon: { schedule: { frequency: 'quarterly' }, rate: 0.08, barrier: 0.7 },
+    }).find((shown) => shown.name === name)?.reason
+    expect(reasonOf('Express certificate', 'final')).toContain('below the downside barrier at maturity the holder bears the fall')
+    expect(reasonOf('Express certificate', 'daily-close')).toContain('if it is not called and any close was below the downside barrier, the holder bears a fall at maturity')
+    expect(reasonOf('Snowball autocall', 'final', 0.1)).toContain('while what this one pays below the trigger at maturity is as its payoff states')
+    expect(reasonOf('Snowball autocall', 'daily-close', 0.1)).toContain('have a barrier observed on every close, as this one does')
+  })
+
   it('calls an unprotected autocall with a coupon and a downside barrier, and no upside, an Express certificate', () => {
     const names = marketingNames(withTerms({ participations: [barrierDown] }, { redemption: autocall, coupon }))
     expect(names.map(({ name }) => name)).toEqual(['Autocallable note', 'Contingent coupon note', 'Coupon barrier note', 'Express certificate'])

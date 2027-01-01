@@ -862,6 +862,20 @@ Agreed and built on 31 December 2026. JPMorgan's callable fixed rate notes due 2
 - **Book.** Chapters 17, 18 and 22.
 - **Not done:** interest accrued on a call between coupon dates, and stated months for the holder put.
 
+## 75. Observe a downside barrier on every close beside an autocall and a contingent coupon
+
+Agreed and built on 31 December 2026. JPMorgan's auto callable contingent interest notes on one stock, due 2019, read their 70% barrier on every close. SPIRe had each part and refused them together. Reading the barrier on the final date instead overpays whenever a close was below it and the final level recovers to between it and the initial level. The four filings, the rules, the alternatives and the five decisions are in [docs/daily-observation.md](docs/daily-observation.md).
+
+- **Model.** No new term. A downside barrier with `"daily-close"` can be beside an autocall and beside a contingent coupon, each on its own, on a single, worst-of or weighted underlier.
+- **Payments.** A call does not read the barrier. The lowest close is no higher than any review level, and is the lowest level the scenario states when none is given.
+- **Still refused.** An issuer call with any daily barrier, and an autocall or a contingent coupon with a daily upside or digital barrier or one of barrier absolute return: no note read has them. The messages now say so.
+- **Interface.** The lowest close stays within the review levels, is shown as unread after a call, and is cleared by loading a path. Issuer callable is unavailable beside a daily barrier, with the reason.
+- **Names.** The reasons for Express certificate and Snowball autocall follow the barrier's observation.
+- **Sample.** Autocallable contingent coupon note with a daily barrier, and a schema example.
+- **Verification.** The 17 paths of an independent reading of the filing, and its four examples, are tests.
+- **Book.** Chapters 12, 14, 16, 17, 18, 21, 22 and 23.
+- **Not done:** an issuer call with a daily barrier, and the other daily barriers beside a call, until a source shows one.
+
 ## Later direction: a composable form
 
 Eventually the outline should become a composable form, where the reader builds a note by dragging concepts into place. The model already suits this: the note is composed from small named parts rather than one universal object, the outline has the same shape as the Structure JSON, and each concept has its own row, colour and highlights. The form would be another way to edit the same tree. It is worth building once there are enough concepts to arrange; it is not planned yet.

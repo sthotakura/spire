@@ -325,7 +325,8 @@ export interface DeterminedLevels {
   initial: number
   final: number
   // The lowest and highest closing level from pricing to the final observation date, which a barrier observed daily reads.
-  // Absent means no close went beyond the initial and final levels, so no close in between reached a barrier.
+  // Absent means no close went beyond the levels the scenario states: the initial and final levels, and in redemptionOutcome, for the
+  // lowest close, the levels on the reviews before the last.
   lowestClose?: number
   highestClose?: number
   // For a floating coupon, the reference rate for the last coupon review, at the end of the term, as a rate a year. The rates for the
@@ -1258,7 +1259,8 @@ export function suggestedFrequency(months: number): ReviewFrequency {
 }
 
 // An autocall reads the underlier on the review dates, so it needs a schedule that divides the term, and the observations that are
-// not tied to those dates are left out. A daily barrier reads the period to the final date, which a called product does not reach.
+// not tied to those dates are left out. A downside barrier observed daily can be beside an autocall: it is read at maturity only, so a call
+// does not depend on it (docs/daily-observation.md). No public note read has another daily barrier beside a call, or any beside an issuer's.
 function redemptionIssues(note: Product): ProductIssue[] {
   const { redemption } = note
   if (redemption.kind === 'bullet') return []
@@ -1300,8 +1302,11 @@ function mechanismIssues(note: Product, redemption: EarlyMechanism): ProductIssu
   const { payoff } = note
   // Lookback is allowed with an autocall on the assumption that the lookback period ends before the first review, so the trigger is a
   // share of a level already known when it is first tested. Lookback dates are counted, not dated, so this is not checked.
-  const observations = [downsideOf(note)?.barrier, upsideOf(note)?.barrier, payoff.barrierAbsoluteReturn?.lowerBarrier, payoff.barrierAbsoluteReturn?.upperBarrier, payoff.digitalReturn?.barrier]
-  if (observations.some((barrier) => barrier?.observation === 'daily-close')) issues.push({ field: 'schedule', message: `A barrier observed on every close cannot be combined with ${named.toLowerCase()}: a called product ends before the observation period does.` })
+  if (redemption.kind === 'autocall') {
+    if (otherDailyBarrier(note)) issues.push({ field: 'schedule', message: 'An autocall can be combined with a downside barrier observed on every close, but not with another barrier observed that way: no public note was found with one.' })
+  } else if (otherDailyBarrier(note) || downsideOf(note)?.barrier?.observation === 'daily-close') {
+    issues.push({ field: 'schedule', message: redemption.kind === 'issuer-call' ? 'An issuer call cannot be combined with a barrier observed on every close: no public note was found with both.' : 'A holder put cannot be combined with a barrier observed on every close: it needs a plain tracker.' })
+  }
   return issues
 }
 
@@ -1368,9 +1373,14 @@ function amortizationIssues(note: Product, amortization: Amortization): ProductI
   return issues
 }
 
-// A coupon is paid on the reviews of its own schedule, with any redemption. A contingent coupon reads the underlier on them. Like an
-// autocall, it reads levels on dates that the closes of a daily barrier are not tied to, so it is not combined with one. A fixed coupon
-// reads no level, so it is.
+// Whether a barrier other than the downside one is observed daily: an upside or digital barrier, or one of barrier absolute return.
+const otherDailyBarrier = (note: Product): boolean =>
+  [upsideOf(note)?.barrier, note.payoff.barrierAbsoluteReturn?.lowerBarrier, note.payoff.barrierAbsoluteReturn?.upperBarrier, note.payoff.digitalReturn?.barrier]
+    .some((barrier) => barrier?.observation === 'daily-close')
+
+// A coupon is paid on the reviews of its own schedule, with any redemption. A contingent coupon reads the underlier on them. Those levels
+// are closes, so beside a downside barrier observed daily the lowest close is held within them (redemptionOutcome). No public note read
+// has a contingent coupon beside another daily barrier. A fixed coupon reads no level, so it is combined with any.
 function couponIssues(note: Product): ProductIssue[] {
   const { coupon } = note
   if (coupon === undefined) return []
@@ -1396,8 +1406,7 @@ function couponIssues(note: Product): ProductIssue[] {
   if (!Number.isFinite(coupon.barrier) || coupon.barrier <= 0 || coupon.barrier > 2) issues.push({ field: 'coupon', message: 'Coupon barrier must be greater than 0% and at most 200% of the initial level.' })
   const { payoff } = note
   // Lookback is allowed on the assumption that the lookback period ends before the first coupon review, as for an autocall.
-  const observations = [downsideOf(note)?.barrier, upsideOf(note)?.barrier, payoff.barrierAbsoluteReturn?.lowerBarrier, payoff.barrierAbsoluteReturn?.upperBarrier, payoff.digitalReturn?.barrier]
-  if (observations.some((barrier) => barrier?.observation === 'daily-close')) issues.push({ field: 'couponSchedule', message: 'A barrier observed on every close cannot be combined with a coupon: the levels on the coupon reviews are closes that the lowest and highest close would have to agree with.' })
+  if (otherDailyBarrier(note)) issues.push({ field: 'couponSchedule', message: 'A contingent coupon can be combined with a downside barrier observed on every close, but not with another barrier observed that way: no public note was found with one.' })
   return issues
 }
 

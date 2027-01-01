@@ -266,7 +266,7 @@ The figure also has limits:
 - **A bullet note** with a contingent coupon reads a level on each coupon review and nothing else, and pays the last coupon with its maturity payment. With a fixed coupon it reads no level before the final date.
 - **An issuer call** with a contingent coupon reads a level on each coupon review; the issuer's decision reads none, and neither does a fixed coupon. A call on a coupon review pays principal, any call amount and that review's coupon, as the issuer call notes in [Reviews and early redemption](17-reviews-and-early-redemption.md) do.
 - **Lookback** is allowed, on the assumption that the lookback period ends before the first coupon review, as with an autocall. The coupon barrier is then a share of the lookback level.
-- **A barrier observed on every close** is not available with a contingent coupon, for the reason it is not with an autocall: the levels on the coupon reviews are closes that the one lowest or highest close a scenario states would have to agree with. A fixed coupon reads no level, so a bullet note with one can have such a barrier. No public note with the combination was read; the two parts are each defined, and the coupon is paid whatever the closes do.
+- **A downside barrier observed on every close** is allowed with a contingent coupon. The coupon goes by the level on its own review, before and after the barrier is reached, so a last coupon can be paid beside a loss. The levels on the coupon reviews are closes, so the lowest close a scenario states is never above one of them. [Reviews and early redemption](17-reviews-and-early-redemption.md) works through an example. An upside or digital barrier observed that way is not available with a contingent coupon, because no public note was found with one. A fixed coupon reads no level and is paid whatever the closes do, so a bullet note with one can have any of them.
 
 ## In the builder
 
@@ -296,6 +296,11 @@ modelled on, on synthetic indices:
   16.5% buffer at a rate of 1 ÷ 0.835. The coupon barrier and the buffer
   threshold are both 83.5%: at maturity, a worst index at 83.5% pays 1,010,
   principal and the last coupon, and one just below it pays just under 1,000.
+- [Autocallable contingent coupon note with a daily barrier](https://sthotakura.github.io/spire/?example=autocallable-contingent-coupon-note-with-a-daily-barrier):
+  15 months on a synthetic stock, five quarterly reviews, a coupon of 6.35% a
+  year (15.875 a quarter) at a 70% barrier without memory, a call at 100% in
+  months 6 to 12, and a downside barrier at 70% on every close. If a close was
+  below 70, a final level of 80 pays 815.875: 800 and the last coupon.
 - [Quarterly autocallable contingent coupon note without memory](https://sthotakura.github.io/spire/?example=quarterly-autocallable-contingent-coupon-note-without-memory):
   three years of quarterly coupon reviews, twelve in all, a coupon of 15.3% a
   year (38.25 a quarter) at a 60% barrier without memory, a call at 100% in

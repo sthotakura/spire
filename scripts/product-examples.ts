@@ -100,6 +100,15 @@ export const productExamples: ReadonlyArray<readonly [string, Product]> = [
     }),
   ],
   [
+    'a contingent coupon and an autocall beside a downside barrier observed on every close, on one stock',
+    note({ participations: [{ direction: 'downside', rate: 1, barrier: { level: 0.7, observation: 'daily-close' } }] }, {
+      term: { months: 15 },
+      redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'autocall', schedule: { frequency: 'quarterly' }, trigger: 1, firstReviewMonth: 6, callAmount: 0 }] },
+      coupon: { schedule: { frequency: 'quarterly' }, rate: 0.0635, barrier: 0.7 },
+      underlier: { kind: 'single', components: [{ asset: { kind: 'equity', name: 'Synthetic Stock' } }], determination: { initial: { kind: 'given', level: 100 }, final: { kind: 'final-date' } } },
+    }),
+  ],
+  [
     'a downside barrier observed on every close of an equally weighted basket, beside capped upside participation',
     note({ participations: [{ direction: 'downside', rate: 1, barrier: { level: 0.7443, observation: 'daily-close' } }, { direction: 'upside', rate: 1, cap: 0.2 }] }, {
       term: { months: 12 },

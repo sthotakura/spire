@@ -31,8 +31,8 @@ remain working research and design records. Reader-facing chapters belong in
 | 14. Digital return | Draft | [Read chapter](book/14-digital-return.md) | [Digital return](digital-return.md), [Upside participation above a digital return](participation-above-digital.md), [Wedding cake](wedding-cake.md) |
 | 15. Market-linked deposits | Draft | [Read chapter](book/15-market-linked-deposits.md) | [Deposit](deposit.md) |
 | 16. Combining payoff features | Draft | [Read chapter](book/16-combining-features.md) | [Feature map](feature-map.md) |
-| 17. Reviews and early redemption | Draft | [Read chapter](book/17-reviews-and-early-redemption.md) | [Observation dates](observation-dates.md), [Non-call period](non-call-period.md), [Autocall observation schedule](autocall-observation-schedule.md), [Early redemption rights](early-redemption-rights.md), [Issuer call](issuer-call.md), [Issuer call on stated months](issuer-call-stated-months.md), [Holder put](holder-put.md), [Amortization](amortization.md) |
-| 18. Coupons | Draft | [Read chapter](book/18-coupons.md) | [Fixed coupon](coupon.md), [Contingent coupon](contingent-coupon.md), [Floating coupon](floating-coupon.md), [Range accrual](range-accrual.md), [Cash-flow result](cash-flow-result.md) |
+| 17. Reviews and early redemption | Draft | [Read chapter](book/17-reviews-and-early-redemption.md) | [Observation dates](observation-dates.md), [Non-call period](non-call-period.md), [Autocall observation schedule](autocall-observation-schedule.md), [Early redemption rights](early-redemption-rights.md), [Issuer call](issuer-call.md), [Issuer call on stated months](issuer-call-stated-months.md), [Holder put](holder-put.md), [Amortization](amortization.md), [Daily observation](daily-observation.md) |
+| 18. Coupons | Draft | [Read chapter](book/18-coupons.md) | [Fixed coupon](coupon.md), [Contingent coupon](contingent-coupon.md), [Floating coupon](floating-coupon.md), [Range accrual](range-accrual.md), [Cash-flow result](cash-flow-result.md), [Daily observation](daily-observation.md) |
 | 19. Settlement | Draft | [Read chapter](book/19-settlement.md) | [Settlement](settlement.md), [Names for a call and a coupon](call-and-coupon-names.md) |
 | 20. Worked synthetic examples | Draft | [Read chapter](book/20-worked-examples.md) | [Milestone 1](milestone-1.md) |
 | 21. Payoff diagrams and scenarios | Draft | [Read chapter](book/21-diagrams-and-scenarios.md) | [Payoff chart](payoff-chart.md) |
@@ -46,7 +46,8 @@ underliers and wrappers. The Underliers chapter also covers a product with no un
 deposit; a certificate is paid by the same rules as a note, and its worked
 example is a worst-of autocall certificate. The Coupons chapter covers when a coupon is paid and its rate, the fixed,
 contingent, floating and range accrual coupons, a fixed rate before a floating one, and how a return a year reads payments on
-several dates.
+several dates. Reviews and early redemption also covers a downside barrier observed on every close beside a call
+and a contingent coupon.
 
 ## Chapter standard
 

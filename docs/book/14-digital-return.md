@@ -122,8 +122,9 @@ barrier is met at its level, and one exactly at 60 does not reach the trigger,
 which is reached only strictly below it. The fourth row is what daily observation
 adds: the indices ended well above 70, but one close at 65 lost the digital return.
 
-A daily digital barrier is not combined with a call or a coupon, as no barrier
-observed on every close is. Nor is it combined with upside participation measured
+A daily digital barrier is not combined with a call or a contingent coupon,
+because no public note was found with one. A daily downside barrier can be
+combined with an autocall and a contingent coupon. Nor is a daily digital barrier combined with upside participation measured
 from the digital return, described in the next section: that rise pays the digital
 return once it passes it, without testing the barrier, and no public note shows
 what is paid after a breach.

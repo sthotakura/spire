@@ -38,11 +38,10 @@ describe('validation of a fixed coupon', () => {
     expect(fieldsOf(withFixedCoupon({ redemption: { kind: 'bullet' }, coupon: fixed({ schedule: { frequency: 'annual' } }) }))).toEqual(['couponSchedule'])
   })
 
-  it('can be combined with a barrier observed on every close on a bullet note, since it reads no level, but not with a call', () => {
+  it('can be combined with a downside barrier observed on every close, on a bullet note and beside an autocall, but not beside an issuer call', () => {
     expect(validateProduct(withFixedCoupon({ redemption: { kind: 'bullet' }, payoff: dailyBarrier }))).toEqual([])
-    expect(fieldsOf(withFixedCoupon({ payoff: dailyBarrier }))).toEqual(['schedule'])
-    // A contingent coupon reads a level on each review, so it is still not combined with one.
-    expect(fieldsOf(withFixedCoupon({ redemption: { kind: 'bullet' }, coupon: fixed({ barrier: 0.7 }), payoff: dailyBarrier }))).toEqual(['couponSchedule'])
+    expect(fieldsOf(withFixedCoupon({ payoff: dailyBarrier }))).toEqual([])
+    expect(fieldsOf(withFixedCoupon({ redemption: { kind: 'early-redemption', mechanisms: [{ kind: 'issuer-call', schedule: { frequency: 'quarterly' }, callAmount: 0 }] }, payoff: dailyBarrier }))).toEqual(['schedule'])
   })
 })
 

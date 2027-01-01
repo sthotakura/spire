@@ -146,7 +146,7 @@ On a 36-month term:
 
 - **Schema.** `schedule` becomes a `oneOf` with two named variants, Recurring and Explicit months, each allowing no other keys. Months are `@asType integer` with `@minimum 1`. The other rules above (rising, unique, before the end of the term, no `firstReviewMonth` with explicit months) tie fields together, so they stay in `validateProduct` and are listed in `scripts/product-schema.ts` among the rules only the validator checks.
 - **The trigger** must stay above 0% and at most 200% on every review that can call, after its step, as now.
-- **Combinations** are unchanged: a barrier observed on every close stays unavailable with an autocall, whichever schedule form it has.
+- **Combinations** are unchanged: a barrier observed on every close stays unavailable with an autocall, whichever schedule form it has. *On 31 December 2026* a downside barrier observed that way was allowed, on either form ([daily-observation.md](daily-observation.md)).
 
 ## Tests
 

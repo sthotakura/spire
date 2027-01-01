@@ -125,4 +125,144 @@ All five steps are done. The model, the worked examples (each row is a domain te
 2. **Closing levels.** Both cited notes compare closing levels on any day in the period, not intraday levels. Decided on 7 December 2026: continuous (intraday) monitoring will not be modelled. Other notes may monitor differently (one product supplement allows intraday or weekly monitoring, per [barrier.md](barrier.md)).
 3. **Rebate with a fall and a downside feature.** Allowed, with the consequence stated in the scope above: the rebate and the downside term are added. No public note shows it, so the combination rests on each part being defined on its own.
 4. **Lookback and basket.** Whether the period and the extreme apply to a lookback level or a basket level, and how. *Basket settled on 12 December 2026* for the lowest close: a downside or digital barrier observed daily on a worst-of or a weighted basket reads the basket's lowest level, from two JPMorgan notes ([digital-return.md](digital-return.md), rule 2). Best-of, the highest close on a basket, and lookback stay open.
-5. **Dates.** A coupon or call observed on stated dates still needs [observation-dates.md](observation-dates.md); the extreme close does not replace it.
+5. **Dates.** A coupon or call observed on stated dates still needs [observation-dates.md](observation-dates.md); the extreme close does not replace it. *Settled on 31 December 2026*, below, for a daily downside barrier beside an autocall and a contingent coupon: the reviews already have levels, and the lowest close is held within them.
+
+## A daily barrier beside an autocall and a contingent coupon
+
+**Status: agreed and built on 31 December 2026,** all five decisions as recommended; see *As built* at the end. It lifts two refusals for the downside barrier. It adds no product term.
+
+### What the product is
+
+An autocallable contingent coupon note whose downside barrier is observed on every close. On each review it can pay a coupon, and on some reviews it can be called. If it is never called, the barrier decides whether the holder bears a fall at maturity, and one close below it at any time is enough. A recovery afterwards does not restore the protection.
+
+SPIRe had each part, and refused them together for two reasons that were stated in `src/domain/note.ts`: a called product ends before the observation period does, and the levels on the coupon reviews are closes the lowest close would have to agree with.
+
+### Established terms
+
+Four final pricing supplements were read:
+
+| Note | Underlier | Coupon | Call | Barrier, on every close |
+| :--- | :--- | :--- | :--- | :--- |
+| [JPMorgan, due January 2019](https://www.sec.gov/Archives/edgar/data/19617/000089109217007413/e76088_424b2.htm) | one stock | contingent, 6.35% a year, quarterly, at or above 70% | quarterly from month 6, at or above 100% | below 70% |
+| [JPMorgan, due July 2020](https://www.sec.gov/Archives/edgar/data/19617/000161577419005864/s117449_424b2.htm) | one stock | contingent, 6.60% a year, monthly, at or above 65% | quarterly from month 6, at or above 100% | below 65% |
+| [Barclays, due December 2027](https://www.sec.gov/Archives/edgar/data/312070/000191870426025945/form424b2.htm) | worst of three indices | contingent, 12.00% a year, monthly, at or above 65% | monthly from month 6, at or above 100% | below 65% |
+| [JPMorgan, due April 2023](https://www.sec.gov/Archives/edgar/data/19617/000182912622001139/jpm_424b2.htm) | worst of two indices and a fund | non-contingent, 10.55% a year, monthly | quarterly from month 6, at or above 100% | below 55% |
+
+- **The barrier.** The first note: "A Trigger Event occurs if, on any day during the Monitoring Period, the closing price of one share of the Reference Stock is less than the Trigger Value". The period runs "from but excluding the Pricing Date to and including the final Review Date". The other three say the same, and on a basket "any" asset's close is enough.
+- **The barrier is read at maturity only.** The loss applies "If the notes have not been automatically called and (i) the Final Value is less than the Initial Value and (ii) a Trigger Event has occurred". After a call, "No further payments will be made on the notes". So a call pays the same whether or not the barrier was reached before it. This answers the first reason for the refusal.
+- **Reviews are inside the period.** A review level is a close in it, so a review level below the barrier has reached it. The second reason is right, and is a rule for the scenario rather than a reason to refuse the product.
+- **The coupon does not read the barrier.** Each review pays by its own level, before and after the barrier is reached. The loss is paid "in addition to any Contingent Interest Payment", so after an earlier close below the barrier the holder can bear a loss and still receive the last coupon. No example in the first filing shows this. Barclays' Example 3 does: after a Knock-In Event, final values of 140, 90 and 105 pay "$900.00" and "any Contingent Coupon that may otherwise be payable on the Maturity Date", and all three are above its 65% coupon barrier.
+
+### Rules
+
+1. **A downside barrier with `"daily-close"` may be combined with an autocall, and with a contingent coupon.** The two are lifted independently, so an autocall with a non-contingent coupon or none, and a contingent coupon on a bullet product, are allowed too. The fourth note shows the first of these; no note read shows the other two. *What else becomes valid*, below, lists the rest.
+2. **A call does not read the barrier.** A called product pays principal, any call amount and the coupons due on that review, with memory the remembered ones too.
+3. **The lowest close is no higher than any level the scenario states:** the initial level, the final level, and the level on every review before the last. A lowest close stated above one of them is an error. When none is stated, it is the lowest of them.
+4. **The levels of a scenario describe the whole term, called or not.** A review after a call keeps its level, as it does today, and rule 3 reads it. This changes no payment, since a called product does not read the lowest close.
+5. **Only the downside barrier.** A daily upside barrier, a daily digital barrier, and barrier absolute return with a daily barrier stay refused beside an autocall and a contingent coupon, because no note read shows them.
+6. **An issuer call stays refused,** alone or beside an autocall. Its payment would follow rule 2, but no note read has one with a daily barrier. A holder put needs a plain tracker, so it takes no barrier at all.
+7. **The underliers are those a daily downside barrier already takes:** a single underlier with a given initial level, and a worst-of or weighted basket. A basket's review levels are levels of the basket, and so is its lowest close, so rule 3 reads the same.
+
+```json
+{
+  "redemption": { "kind": "early-redemption", "mechanisms": [{ "kind": "autocall", "schedule": { "frequency": "quarterly" }, "firstReviewMonth": 6, "trigger": 1, "callAmount": 0 }] },
+  "coupon": { "schedule": { "frequency": "quarterly" }, "rate": 0.08, "barrier": 0.7 },
+  "payoff": { "participations": [{ "direction": "downside", "rate": 1, "barrier": { "level": 0.7, "observation": "daily-close" } }] }
+}
+```
+
+### What else becomes valid
+
+Validation refuses only the pairs named above, so lifting them also admits these beside a daily downside barrier with an autocall, a contingent coupon or both. Each was checked against `productIssues`: the two refusals are its only issues today.
+
+- **Delivery**, on one stock or fund or a worst-of basket of them. A public note has it: JPMorgan's 2014 note on one stock, with a 60% barrier on every close, a fixed coupon, an autocall and delivery ([settlement.md](settlement.md); a preliminary filing). After a breach, any final level below the initial one is delivered, so shares can be delivered above the barrier. A called product pays cash.
+- **On the coupon:** memory and a floating rate; and beside an autocall, a range accrual, and a floating rate after an initial fixed period.
+- **On the call:** stated months, a call amount above zero, a stepped trigger, and a call on the final review.
+- **On the payoff:** upside participation with or without a cap or a final-date upside barrier, a final-date digital return, principal protection, and averaging.
+- **On the product:** a certificate, and a weighted basket.
+
+Apart from delivery, no note read shows these with a daily barrier. They are allowed on the principle this document already uses: each part is defined, none reads the lowest close or the date the barrier was reached, and each keeps its own rule. All are valid today with the barrier read on the final date. An adjustment factor other than 100% stays refused beside any barrier, by a rule of its own.
+
+### Synthetic worked examples
+
+Principal 1,000, initial level 100, 12 months, the terms above: a coupon of 20 on each quarterly review at or above 70, a call at or above 100 in months 6 and 9.
+
+| Path | Months 3, 6, 9 | Final | Lowest close | Coupons | Redemption | Total | Total if read on the final date |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A. Never reached | 90, 85, 88 | 85 | 85 | 80 | 1,000 | 1,080 | 1,080 |
+| B. Reached between reviews | 90, 85, 88 | 85 | 65 | 80 | 850 | 930 | 1,080 |
+| C. Reached on a review | 90, 65, 88 | 85 | 65 | 60 | 850 | 910 | 1,060 |
+| D. Reached, then a full recovery | 90, 85, 88 | 105 | 65 | 80 | 1,000 | 1,080 | 1,080 |
+| E. Reached, then called in month 6 | 90, 102, 88 | 85 | 65 | 40 | 1,000 | 1,040 | 1,040 |
+| F. Ends below the barrier | 90, 85, 88 | 60 | 60 | 60 | 600 | 660 | 660 |
+
+A and B have the same levels on every review and differ only by one close between them. In C, a stated lowest close above 65 is an error.
+
+### Alternatives
+
+1. **Keep the refusal and read the barrier on the final date.** It pays too much on paths B and C, and the filing's own four examples do not show it.
+2. **State "barrier reached" as yes or no.** Rejected when daily observation was first built, because it can contradict the levels. Review levels add more ways to contradict it.
+3. **State the lowest close of each period between reviews.** It would show when the barrier was reached. No payment reads that, so it is more inputs for the same result.
+4. **Require only the levels before a call to agree.** Closer to the contract, but the lowest close allowed would then depend on whether the path is called, for no change in any payment.
+5. **A single underlier only.** Smaller to explain, but it needs an extra rule to refuse the baskets a daily barrier already takes.
+
+### Consequences
+
+- **Validation.** `mechanismIssues` stops refusing a daily downside barrier for an autocall only, and `couponIssues` stops refusing it. Every daily-barrier refusal that remains gives its real reason in place of the two this proposal answers: no public note read shows the combination, or, for a holder put, it needs a plain tracker. The comments beside them change too.
+- **Calculation.** `redemptionOutcome` applies rule 3, since it alone has the review levels, and passes the lowest close to the maturity breakdown. `paymentBreakdown` and `paymentAtEnd` are unchanged. A product with no barrier read on the lowest close is calculated as it is today. The comment on `DeterminedLevels.lowestClose` says what an absent value now means.
+- **Interface, the lowest close.**
+  - It stays within the review levels too, basket or not, so the breakdown and the outcome read one number. Its hint says so.
+  - Only a review level that is a number and not negative bounds it. A blank or negative one shows its own error, as now, and must not make the breakdown throw.
+  - Loading a path clears it, so a path pays what its own levels give.
+  - It is shown as unread whenever the product is called, including on the final review, where the final level is still read.
+- **Interface, the choices.**
+  - With a daily downside barrier, Early redemption, Autocallable and Contingent become available, and Daily close does beside them. A daily upside or digital barrier, and barrier absolute return, block them as today.
+  - Issuer callable has no blocked reason today, because the whole of Early redemption is blocked. It gains one: "not with a daily barrier". An issuer call ticked earlier is dropped when Early redemption is chosen beside a daily barrier, and the autocall is ticked, as the opposite is done today where an autocall cannot be used.
+  - For the downside barrier, Daily close is blocked by the issuer call itself and names it, also when an autocall is ticked beside it.
+- **Chart.** No change to what it draws: the solid line is the end of the term with the barrier not reached and the dashed line with it reached, each with the last coupon where the final level earns it.
+- **Words.** For a called product the calculation and the outcome must not say that the barrier decided the payment. The path's sentence (`scenarioAside` in `src/content/path.ts`) takes the lowest close from the outcome's maturity breakdown, or it could explain a breach on a review as remembered coupons.
+- **Names.** No new name. Two reasons in `src/content/names.ts` depend on the observation: "Express certificate" says the holder bears the fall below the barrier at maturity, and "Snowball autocall" sets this product apart from snowballs with a daily barrier. Neither is true of a daily barrier.
+- **Schema.** No field changes. The rule in `scripts/product-schema.ts` that lists this refusal is narrowed, and an example is added.
+- **Sample.** The first note: 15 months, one stock, 6.35% a year, 70% for both barriers, calls from month 6, no call on the final review.
+- **Book.** Chapters 12 (the limits on a close), 14 (a daily digital barrier is refused "as no barrier observed on every close is" combined, which stops being true), 16, 17, 18, 21, 22 and 23, and `docs/book-outline.md`.
+- **Working documents.** [coupon.md](coupon.md), [issuer-call.md](issuer-call.md), [autocall-observation-schedule.md](autocall-observation-schedule.md), [digital-return.md](digital-return.md), [call-and-coupon-names.md](call-and-coupon-names.md), [sample-products.md](sample-products.md) and [PLAN.md](../PLAN.md).
+- **Existing products.** Every product valid today stays valid and pays the same. The tests that expect the refusal are rewritten to the narrower rule.
+
+One mismatch exists already and is left alone: barrier absolute return with both barriers on the final date is accepted beside an autocall and a contingent coupon by validation, and blocked by the builder.
+
+### Tests
+
+- The six paths above, and the first filing's four examples.
+- The paths of an independent reading of the first filing: 14 on an initial level of 100, and three on the filing's own initial level, 156.99. One of the 14 is a low during the day, which SPIRe cannot state; it tests only that a lowest close just above the barrier does not reach it.
+- Edges: a lowest close at the barrier and just below it; a final level at the initial level and just below it, and at the coupon barrier, after the barrier was reached.
+- Rule 3: a lowest close above a review level is refused, and with none stated a review below the barrier reaches it.
+- Rule 2: the same call payment for any lowest close, on an early review and on the final review.
+- What stays refused, one test each: an issuer call, an autocall beside an issuer call, a daily upside barrier, a daily digital barrier, barrier absolute return with a daily barrier, lookback, a best-of basket, and an adjustment factor other than 100%.
+- Each combination listed under *What else becomes valid* passes the schema and validation, as one table.
+- A worst-of basket through a call, a breach on a review and a breach between reviews.
+- Delivery after a breach and a recovery above the barrier, with the final level below the initial level; and cash when the same product is called.
+- Memory, with a breach on a review whose coupon is missed and later paid.
+- The two name reasons under each observation, and `scenarioAside` with a breach on a review and no lowest close stated.
+
+The interface has no component tests, so its choices and a blank review level are checked in the running app.
+
+### Assumptions
+
+- The combinations under *What else becomes valid*, apart from delivery, rest on their parts and not on a note.
+- On a call on the final review the call is tested first, as today, so a final level that calls pays the call and the barrier is not read.
+- With averaging, the final level is the average, and keeping the lowest close within the averaged levels stays the interface's job. It does so for a single underlier; for a basket it uses only the average, a gap that exists today and is left alone.
+- One lowest close for the whole term is enough only while no payment reads when the barrier was reached.
+- Postponed dates and share adjustments are outside the product model. The filings place them in product supplements that were not read.
+
+### Decisions agreed
+
+1. Allow a daily downside barrier beside an autocall, and beside a contingent coupon, each on its own, with the combinations listed under *What else becomes valid* (rule 1). Agreed.
+2. Hold the lowest close within every review level, including those after a call (rules 3 and 4). Agreed.
+3. Underliers: those a daily downside barrier already takes, or a single underlier first. Agreed: the first. Two of the four filings are worst-of; the weighted basket is an assumption.
+4. Keep the issuer call, the daily upside and digital barriers, and barrier absolute return with a daily barrier refused until a source shows them (rules 5 and 6). Agreed.
+5. The first note as the sample. Agreed.
+
+### As built
+
+- `otherDailyBarrier` in `src/domain/note.ts` names the barriers that stay refused, and `withLowestReview` in `src/domain/autocall.ts` applies rule 3.
+- The sample is "Autocallable contingent coupon note with a daily barrier". The tests for the paths and the combinations are in `src/domain/daily-barrier-with-reviews.test.ts`.

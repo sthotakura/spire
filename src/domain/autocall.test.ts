@@ -134,10 +134,10 @@ describe('validation of a schedule and an autocall', () => {
     expect(outcome.tests[0].triggerLevel).toBe(92)
   })
 
-  it('cannot be combined with a barrier observed on every close, on either side', () => {
+  it('can be combined with a downside barrier observed on every close, but not with an upside one', () => {
     const down: Product['payoff'] = { participations: [{ direction: 'downside', barrier: { level: 0.7, observation: 'daily-close' }, rate: 1 }] }
     const up: Product['payoff'] = { participations: [{ direction: 'upside', barrier: { level: 1.3, observation: 'daily-close' }, rate: 1 }] }
-    expect(fieldsOf(callable({ payoff: down }))).toEqual(['schedule'])
+    expect(fieldsOf(callable({ payoff: down }))).toEqual([])
     expect(fieldsOf(callable({ payoff: up }))).toEqual(['schedule'])
   })
 

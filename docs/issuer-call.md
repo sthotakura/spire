@@ -32,7 +32,7 @@ Built: the thin version recommended below, since joined by coupons. The model is
 - **The payment on a call is principal plus the call amount**, and, once coupons exist, plus that review's coupon, as in both notes.
 - **The result** reuses the redemption outcome: the review called on, the months it lasted, the payment, and the annualised return over the months it lasted. A call with no call amount annualises to 0% over the months it lasted, which is honest and is explained; with a call amount it is positive.
 - **No level test**, so the review table of levels is not needed to decide the call. The interface needs a control for the call review, not a level for each review.
-- **Constraints.** A barrier observed on every close and barrier absolute return are unavailable, for the reason they are with an autocall: a called product ends before the observation period does, and a scenario states only one lowest or highest close. Lookback does not conflict, since nothing is read on the reviews. Averaging is allowed, with the final level read only if the note is not called.
+- **Constraints.** A barrier observed on every close and barrier absolute return are unavailable, for the reason they are with an autocall: a called product ends before the observation period does, and a scenario states only one lowest or highest close. *On 31 December 2026* a daily downside barrier was allowed beside an autocall, which answers that reason; an issuer call still takes none, because no note read has both ([daily-observation.md](daily-observation.md)). Lookback does not conflict, since nothing is read on the reviews. Averaging is allowed, with the final level read only if the note is not called.
 
 ## Alternatives
 
