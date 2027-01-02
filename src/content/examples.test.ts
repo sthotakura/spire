@@ -436,3 +436,170 @@ describe('the capped buffered note', () => {
     expect(paymentBreakdown(product, { initial: 100, final }).payment / product.principalAmount * 100).toBeCloseTo(percent, 3)
   })
 })
+
+// Samples that pay once, at maturity, against the payments their filings state. A final level given as a list is each asset's, in the
+// basket's order where the filing names them; one number is the level of the single asset, or of the one that decides a worst-of basket.
+// Every filing's hypothetical initial level is 100, except the trend index CD's, 200, whose levels are halved.
+describe('payments at maturity stated in the filings', () => {
+  interface Row { final: number | number[]; lowestClose?: number; highestClose?: number; pays: number }
+  const rows = (pairs: Array<[number | number[], number]>, closes: Pick<Row, 'lowestClose' | 'highestClose'> = {}): Row[] =>
+    pairs.map(([final, pays]) => ({ final, ...closes, pays }))
+
+  const filings: Record<string, Row[]> = {
+    // The summary's table, at the 30% maximum.
+    'capped-market-linked-deposit': rows([[160, 1300], [130, 1300], [120, 1200], [110, 1100], [105, 1050], [100, 1000], [90, 1000], [50, 1000]]),
+    // The disclosure supplement's table, at 265%.
+    'leveraged-market-linked-deposit': rows([[170, 2855], [150, 2325], [120, 1530], [110, 1265], [100, 1000], [90, 1000], [30, 1000]]),
+    // Examples 1 to 3, at the least maximum return.
+    'capped-principal-protected-note': rows([[105, 1050], [150, 1200], [95, 1000]]),
+    // Examples 1 to 4, at the least maximum return.
+    'capped-barrier-note': rows([[105, 1050], [150, 1112.5], [95, 1000], [30, 300]]),
+    // The term sheet's table, without and then with a knock-out event.
+    'capped-basket-note-with-a-daily-barrier': [
+      ...rows([[190, 1200], [120, 1200], [115, 1150], [102.5, 1025], [100, 1000], [95, 1000], [74.43, 1000]], { lowestClose: 74.43 }),
+      ...rows([[190, 1200], [120, 1200], [115, 1150], [100, 1000], [95, 950], [74.43, 744.3]], { lowestClose: 74.42 }),
+      ...rows([[74.42, 744.2], [50, 500], [0, 0]]),
+    ],
+    // The table of payments, from a lookback value of 100.
+    'lookback-barrier-note': rows([[165, 2105], [150, 1850], [110, 1170], [101, 1017], [100, 1000], [80, 1000], [70, 1000], [69.99, 699.9], [50, 500], [0, 0]]),
+    // Examples 1 to 3.
+    'worst-of-leveraged-barrier-note': rows([[[105, 120, 130], 1070.75], [[110, 95, 110], 1000], [[90, 105, 30], 300]]),
+    // The scenarios, and the 15% the terms say a fall can earn at most.
+    'dual-directional-buffered-note': rows([[105, 1050], [200, 1690], [95, 1050], [85, 1150], [5, 200]]),
+    // The scenarios, and the 20% the terms say a fall can earn at most.
+    'worst-of-dual-directional-buffered-note': rows([[105, 1069.5], [95, 1050], [80, 1200], [5, 250]]),
+    // The scenarios, and the 15% the terms say a fall can earn at most.
+    'worst-of-dual-directional-barrier-note': rows([[105, 1062.5], [95, 1025], [70, 1150], [15, 150]]),
+    // Examples 1 to 4.
+    'worst-of-barrier-digital-note': rows([[[105, 120, 120], 1260], [[160, 150, 170], 1500], [[120, 105, 90], 1260], [[30, 180, 120], 300]]),
+    // The table's three columns: no digital barrier event, one without a trigger event, and a trigger event.
+    'worst-of-daily-digital-barrier-note': [
+      ...rows([[180, 1162.5], [116.25, 1162.5], [100, 1162.5], [70, 1162.5]], { lowestClose: 70 }),
+      ...rows([[180, 1000], [100, 1000], [95, 1000], [69.99, 1000], [60, 1000]], { lowestClose: 60 }),
+      ...rows([[180, 1000], [100, 1000], [95, 950], [70, 700], [60, 600], [59.99, 599.9]], { lowestClose: 59.99 }),
+      ...rows([[50, 500], [0, 0]]),
+    ],
+    // The table of payments.
+    'worst-of-fixed-return-barrier-note': rows([[200, 1080.8], [100, 1080.8], [90, 1080.8], [71, 1080.8], [70.99, 709.9], [40, 400], [0, 0]]),
+    // The table of payments without a barrier event. After one it pays principal and the conditional return: the table assumes 1.00%, so
+    // the payment is from the formula and the final term, 2.00%. The barriers are 23.75% either side.
+    'barrier-absolute-return-note': [
+      ...rows([[115, 1150], [102, 1020], [100, 1000], [99, 1010], [95, 1050], [85, 1150]], { lowestClose: 76.25, highestClose: 123.75 }),
+      ...rows([[115, 1020], [100, 1020], [85, 1020]], { lowestClose: 76.24, highestClose: 123.75 }),
+      ...rows([[115, 1020], [85, 1020], [200, 1020]], { lowestClose: 76.25, highestClose: 200 }),
+    ],
+    // The table of payments, without and then with a barrier event.
+    'barrier-absolute-return-note-without-conditional-return': [
+      ...rows([[116, 1160], [110, 1100], [100, 1000], [95, 1050], [84, 1160]], { lowestClose: 84, highestClose: 116 }),
+      ...rows([[116, 1000], [95, 1000], [84, 1000]], { lowestClose: 83.99, highestClose: 116 }),
+      ...rows([[180, 1000], [110, 1000], [90, 1000]], { lowestClose: 84, highestClose: 180 }),
+      ...rows([[50, 1000], [0, 1000]]),
+    ],
+  }
+
+  it.each(Object.entries(filings).flatMap(([slug, list]) => list.map((row) => [slug, row] as const)))('%s: %o', (slug, { final, pays, ...closes }) => {
+    const { product } = sampleBySlug(slug)!
+    const level = Array.isArray(final) ? basketLevelFrom(product.underlier as BasketUnderlier, final) : final
+    expect(paymentBreakdown(product, { initial: 100, final: level, ...closes }).payment).toBeCloseTo(pays, 6)
+  })
+})
+
+// Samples with reviews, against the filings' examples on an initial level of 100. Where an example only says a review was below the coupon
+// barrier, or between it and the trigger, the level here is one that is. Filings round a coupon to four decimals, so amounts are to a cent.
+describe('payments with reviews stated in the filings', () => {
+  const run = (slug: string, reviews: number[], final: number, choices = {}) =>
+    redemptionOutcome(sampleBySlug(slug)!.product, reviews, { initial: 100, final }, choices)
+  const times = (count: number, level: number) => Array<number>(count).fill(level)
+
+  it.each<[string, string, number[], number, number, number, number]>([
+    // Slug, example, review levels before the last, final level, month it ends, last payment, total.
+    ['autocallable-contingent-coupon-note', '1', [105, 110, 105, 105, 105, 115, ...times(29, 100)], 100, 6, 1014.4583, 1086.75],
+    ['autocallable-contingent-coupon-note', '2', [90, 85, ...times(33, 45)], 90, 36, 1491.5833, 1520.5],
+    ['autocallable-contingent-coupon-note', '3', [95, 80, ...times(33, 45)], 45, 36, 1000, 1028.9167],
+    ['autocallable-contingent-coupon-note', '4', [40, 45, ...times(33, 45)], 30, 36, 300, 300],
+    ['worst-of-autocallable-contingent-coupon-note', '1', [105, 110, 105, 105, 105, 115, ...times(5, 100)], 100, 6, 1011.7917, 1070.75],
+    ['worst-of-autocallable-contingent-coupon-note', '2', [95, 85, ...times(9, 75)], 90, 12, 1117.9167, 1141.5],
+    ['worst-of-autocallable-contingent-coupon-note', '3', [40, 45, ...times(9, 75)], 40, 12, 500, 500],
+    ['worst-of-autocallable-contingent-coupon-note-without-memory', '1', [105, 115, ...times(3, 100)], 100, 2, 1010, 1020],
+    ['worst-of-autocallable-contingent-coupon-note-without-memory', '2', [95, 85, ...times(3, 80)], 90, 6, 1010, 1030],
+    ['worst-of-autocallable-contingent-coupon-note-without-memory', '3', [40, 45, ...times(3, 80)], 40, 6, 479.0397, 479.0397],
+    ['autocallable-contingent-coupon-note-with-a-daily-barrier', '1', [105, 110, 100, 100], 100, 6, 1015.875, 1031.75],
+    ['autocallable-contingent-coupon-note-with-a-daily-barrier', '2', [95, 85, 65, 65], 105, 15, 1015.875, 1047.625],
+    ['autocallable-contingent-coupon-note-with-a-daily-barrier', '3', [95, 95, 90, 90], 70, 15, 1015.875, 1079.375],
+    ['autocallable-contingent-coupon-note-with-a-daily-barrier', '4', [65, 60, 65, 65], 50, 15, 500, 500],
+    ['worst-of-callable-contingent-coupon-note', '1', [95, 85, ...times(21, 72)], 90, 24, 1009.4167, 1028.25],
+    ['worst-of-callable-contingent-coupon-note', '2', [95, 85, ...times(21, 72)], 70, 24, 1000, 1018.8333],
+    ['worst-of-callable-contingent-coupon-note', '3', [55, 60, ...times(21, 72)], 40, 24, 400, 400],
+  ])('%s, example %s', (slug, _, reviews, final, months, payment, total) => {
+    const outcome = run(slug, reviews, final)
+    expect(outcome.months).toBe(months)
+    expect(outcome.payment).toBeCloseTo(payment, 2)
+    expect(outcome.totalPaid).toBeCloseTo(total, 2)
+  })
+
+  // The call dates run from October 2024, month 6, to January 2027, month 33; the last payment is from the table.
+  it.each([[160, 1006.834], [100, 1006.834], [70, 1006.834], [69.99, 699.9], [50, 500], [0, 0]])('callable-contingent-coupon-note: a final level of %s pays %s', (final, pays) => {
+    expect(run('callable-contingent-coupon-note', times(35, 60), final).payment).toBeCloseTo(pays, 2)
+  })
+
+  // Called on its first call date, it pays principal and that month's coupon.
+  it.each([['callable-contingent-coupon-note', 35, 1006.834], ['worst-of-callable-contingent-coupon-note', 23, 1009.4167]])('%s: the issuer can call first in month 6', (slug, count, pays) => {
+    const outcome = run(slug, times(count, 80), 100, { issuerCallsOnReview: 1 })
+    expect(outcome.months).toBe(6)
+    expect(outcome.payment).toBeCloseTo(pays, 2)
+  })
+
+  // The examples in 2019's filing add the $29.30 coupon to the amounts they state. Levels are the worst stock's, as percentages.
+  it('worst-of-fixed-coupon-autocallable-note: its two hypothetical determination dates and five examples', () => {
+    const slug = 'worst-of-fixed-coupon-autocallable-note'
+    const { product } = sampleBySlug(slug)!
+    const worst = (...levels: number[]) => basketLevelFrom(product.underlier as BasketUnderlier, levels)
+    // The redemption threshold of each date calls it, and a hair below does not.
+    for (const [date, threshold] of [[1, 95], [2, 90], [3, 85], [4, 80]]) {
+      const at = (level: number) => run(slug, [...times(date - 1, 70), level, ...times(4 - date, 70)], 100).months
+      expect(at(threshold)).toBe(3 + 3 * date)
+      expect(at(threshold - 0.01)).toBe(18)
+    }
+    const called = run(slug, [worst(97.5, 295 / 3, 85), worst(92.75, 280 / 3, 95), 70, 70], 100)
+    expect(called.months).toBe(9)
+    expect(called.payment).toBeCloseTo(1029.3, 6)
+    for (const [levels, pays] of [[[125, 350 / 3, 150], 1000], [[55, 200 / 3, 75], 550], [[86.25, 55, 50], 500], [[50, 55, 85], 500], [[40, 55, 50], 400]] as Array<[number[], number]>) {
+      expect(run(slug, times(4, 70), worst(...levels)).payment).toBeCloseTo(pays + 29.3, 6)
+    }
+  })
+
+  it.each([[160, 1012.084], [100, 1012.084], [50, 1012.084], [49.99, 511.984], [0, 12.084]])('monthly-worst-of-fixed-coupon-autocallable-note: a final level of %s pays %s', (final, pays) => {
+    const { product } = sampleBySlug('monthly-worst-of-fixed-coupon-autocallable-note')!
+    const reviews = times(reviewDates(product).length - 1, 60)
+    expect(run('monthly-worst-of-fixed-coupon-autocallable-note', reviews, final).payment).toBeCloseTo(pays, 2)
+  })
+
+  // The filing's own call table, at the final rate of 37.50% a year: call threshold, and call price.
+  it.each([[1, 100, 1187.5], [2, 95, 1375], [3, 90, 1562.5], [4, 85, 1750], [5, 80, 1937.5], [6, 75, 2125]])('worst-of-step-down-autocallable-note: on date %s, %s calls it at %s', (date, threshold, price) => {
+    const levels = [...times(date - 1, 60), threshold, ...times(6 - date, 60)]
+    const outcome = run('worst-of-step-down-autocallable-note', levels.slice(0, 5), levels[5])
+    expect(outcome.months).toBe(date * 6)
+    expect(outcome.payment).toBeCloseTo(price, 6)
+    const below = levels.map((level) => (level === threshold ? threshold - 0.01 : level))
+    expect(run('worst-of-step-down-autocallable-note', below.slice(0, 5), below[5]).payment).toBeCloseTo(1000, 6)
+  })
+
+  // Examples 4 and 5: never called, the worst asset ending at 50% and at 40%.
+  it.each([[50, 1000], [40, 400]])('worst-of-step-down-autocallable-note: not called, a final level of %s pays %s', (final, pays) => {
+    expect(run('worst-of-step-down-autocallable-note', times(5, 60), final).payment).toBeCloseTo(pays, 6)
+  })
+
+  // The table of coupons, for $10.00 of principal to four decimals, and Examples 2 and 3: 70% repays principal, and 30% pays $3.00 of it.
+  it('worst-of-callable-floating-coupon-note: its table of coupons and examples', () => {
+    const { product } = sampleBySlug('worst-of-callable-floating-coupon-note')!
+    const at = (final: number, lastReferenceRate: number, choices = {}) =>
+      redemptionOutcome(product, [], { initial: 100, final, lastReferenceRate }, { referenceRates: times(7, lastReferenceRate), ...choices })
+    for (const [reference, coupon] of [[0.05, 0.1938], [0.03, 0.1438], [0, 0.0688], [-0.02, 0.0188], [-0.03, 0], [-0.05, 0]]) {
+      const paid = at(70, reference).coupons[0].paid / 100
+      expect(Math.abs(paid - coupon)).toBeLessThan(0.000051)
+      expect(at(70, reference).payment / 100).toBeCloseTo(10 + paid, 9)
+      expect(at(30, reference).payment / 100).toBeCloseTo(3 + paid, 9)
+    }
+    expect(at(70, 0.03, { issuerCallsOnReview: 1 })).toMatchObject({ months: 3, payment: expect.closeTo(1014.375, 6) })
+  })
+})

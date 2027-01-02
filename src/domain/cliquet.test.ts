@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { sampleBySlug } from '../content/examples'
 import { redemptionOutcome } from './autocall'
 import { cliquetBreakdown, highestCliquetReturn, paymentBreakdown, productIssues, validateProduct, type Product, type SingleUnderlier } from './note'
 
@@ -11,7 +12,8 @@ const underlier = (periodicCap: number, frequency: 'monthly' | 'quarterly'): Sin
 const product = (months: number, over: Partial<Product>): Product => ({ wrapper: 'note', principalAmount: 1000, term: { months }, redemption: { kind: 'bullet' }, payoff: { participations: [] }, underlier: underlier(0.05, 'quarterly'), ...over })
 const both = (buffer: number, rate = 1): Product['payoff'] => ({ participations: [{ direction: 'downside', rate, buffer }, { direction: 'upside', rate: 1 }] })
 const buffered = product(12, { payoff: both(0.1) })
-const barclays = product(60, { underlier: underlier(0.0425, 'quarterly'), payoff: { participations: [{ direction: 'upside', rate: 1 }], principalProtection: 1 }, coupon: { schedule: { frequency: 'annual' }, rate: 0.01 } })
+// The sample, so the filing's amounts are tests of what the builder opens.
+const barclays = sampleBySlug('principal-protected-cliquet-note')!.product
 const creditSuisse = product(13, { underlier: underlier(0.0315, 'monthly'), payoff: both(0.1, 1.1111) })
 
 const pathOf = (percents: number[]) => percents.reduce<number[]>((levels, percent) => [...levels, (levels.at(-1) ?? 100) * (1 + percent / 100)], [])
