@@ -421,3 +421,18 @@ describe('the worst-of autocallable floating contingent coupon note', () => {
     expect(result.coupons.map(({ met }) => met)).toEqual([true, false, false, true, true, false, false, true, false, true])
   })
 })
+
+// The JPMorgan capped buffered note's table of hypothetical payments, as percentages of the initial level and of principal. Its cap level,
+// 122.05%, is an index level; the sample's cap is the return there, after 140% participation.
+describe('the capped buffered note', () => {
+  const { product } = sampleBySlug('capped-buffered-note')!
+
+  it.each([
+    [150, 130.87], [140, 130.87], [130, 130.87], [122.05, 130.87],
+    [120, 128], [110, 114], [105, 107], [102.5, 103.5], [100, 100],
+    [95, 100], [90, 100], [85, 100],
+    [75, 88.235], [50, 58.824], [25, 29.412], [0, 0],
+  ])('at a final level of %s pays the filing\'s %s per 100 of principal', (final, percent) => {
+    expect(paymentBreakdown(product, { initial: 100, final }).payment / product.principalAmount * 100).toBeCloseTo(percent, 3)
+  })
+})

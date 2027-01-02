@@ -104,6 +104,13 @@ Keep `README.md` as the public entry point and `PLAN.md` as the near-term work p
 - The schema describes shape, variants and ranges, and four rules that tie fields together. The other such rules stay in `validateProduct`. Keep both lists in `scripts/product-schema.ts` (the rules written into the schema, and the rules only the validator checks) current, so a reader of the schema knows what it does not say.
 - When you add a term that reads the underlier, add it to `underlierReaders` in `src/domain/note.ts`, to the schema's condition in `scripts/product-schema.ts`, and to the cases in `src/content/no-underlier.fixtures.ts`. No test can notice a reader missing from all three.
 
+### Check samples against their filings
+
+- When you add a sample to `src/content/examples.ts`, or change its terms, test it in `src/content/examples.test.ts` against payments the filing itself states, with at least one in each part of the payoff (for example above the cap, between the initial level and the cap, inside the buffer, and below it). This is part of the definition of done.
+- Copy the expected amounts from the filing; do not calculate them from the sample's terms. If the filing has no table of payments, use its worked examples, or else its formula, and say so in a comment.
+- Check what each of the filing's terms measures before copying its number. A "cap level" is a level of the underlier, while `cap` is the maximum return after participation: a cap level of 122.05% at 140% participation is a cap of 30.87%.
+- Record the filing's own maximum payment, where it states one, in the sample's row of `docs/sample-products.md`.
+
 ## User-facing copy
 
 - Keep option names and descriptions focused on the public financial concept they teach.

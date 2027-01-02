@@ -125,8 +125,8 @@ export const sampleGroups: SampleGroup[] = [
       {
         slug: 'capped-buffered-note',
         name: 'Capped buffered note',
-        source: { title: 'JPMorgan Chase Financial capped buffered enhanced participation equity notes on the S&P 500, due 2028', url: 'https://www.sec.gov/Archives/edgar/data/19617/000121390026107651/ea0308033-01_424b2.htm', note: 'The cap level was set at pricing between 119.04% and 122.39%; this takes 119.04%. The 26 months are about the time from trade date to determination date.' },
-        product: product(26, { participations: [{ direction: 'downside', buffer: 0.15, rate: 1 / 0.85 }, { direction: 'upside', rate: 1.4, cap: 0.1904 }] }),
+        source: { title: 'JPMorgan Chase Financial capped buffered enhanced participation equity notes on the S&P 500, due 2028', url: 'https://www.sec.gov/Archives/edgar/data/1665650/000121390026110256/ea0308893-01_424b2.htm', note: 'The filing states a cap level of 122.05% of the initial level, which at 140% participation is a maximum return of 30.87%. The 26 months are about the time from trade date to determination date.' },
+        product: product(26, { participations: [{ direction: 'downside', buffer: 0.15, rate: 1 / 0.85 }, { direction: 'upside', rate: 1.4, cap: 0.3087 }] }),
       },
       {
         slug: 'lookback-barrier-note',
