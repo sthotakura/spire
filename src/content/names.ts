@@ -16,8 +16,11 @@ const percentText = (fraction: number) => `${(fraction * 100).toFixed(1).replace
 
 export type ProductCategory = 'Capital Protection' | 'Yield Enhancement' | 'Participation'
 
+// "at least 90% of the nominal amount": SSPA Swiss Derivative Map 2026, Definitions. Not a limit on the term itself.
+const sspaMinimumProtection = 0.9
+
 // The Swiss taxonomy's broad category for the note, or none when the model's terms do not place it. One category at most.
-// Protection decides first: any protection above 0% is Capital Protection, so a buffer or a cap does not change it.
+// Protection decides first, so a buffer or a cap does not change it: from 90% the note is Capital Protection, and a lower floor is not placed.
 // A deposit repays principal in full, which is what places it there. The rules are recorded in docs/marketing-names.md.
 export function productCategory(note: Product): ProductCategory | undefined {
   // Every category describes how a payment follows an underlier, so a product with none has no category (docs/no-underlier.md).
@@ -26,7 +29,8 @@ export function productCategory(note: Product): ProductCategory | undefined {
   const upside = upsideOf(note)?.rate
   const downside = downsideOf(note)?.rate
 
-  if (protection !== undefined && Number.isFinite(protection) && protection > 0) return 'Capital Protection'
+  // No SSPA definition read says where a floor below the minimum belongs, so it gets no category rather than the one its other terms suggest.
+  if (protection !== undefined && Number.isFinite(protection) && protection > 0) return protection >= sspaMinimumProtection ? 'Capital Protection' : undefined
   // An amortizing note reads no underlier: it is fixed-rate debt, which the Swiss taxonomy does not place (docs/amortization.md).
   if (amortizationOf(note.redemption) !== undefined) return undefined
   // A range accrual reads a reference, not the underlier, so with a payoff that only repays principal nothing reads the underlier: it is
@@ -101,7 +105,9 @@ export function marketingNames(note: Product): MarketingName[] {
     names.push({
       name: 'Partially principal-protected note',
       vocabulary: 'US descriptive',
-      reason: 'Only part of the principal is protected. The Swiss taxonomy uses "partial capital protection" for 90% to 100% of principal; US investor material uses it for any level below 100%.',
+      reason: `Only part of the principal is protected. ${protection >= sspaMinimumProtection
+        ? 'The Swiss taxonomy uses "partial capital protection" for 90% to 100% of principal; US investor material uses it for any level below 100%.'
+        : 'US investor material uses the name for any level below 100%. The Swiss taxonomy counts a product as capital protected only from 90% of principal, so it does not count this one.'}`,
       concepts: ['protection'],
     })
   }

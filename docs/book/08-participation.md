@@ -23,7 +23,12 @@ that.
 
 At a 100% downside rate, a 20% fall reduces principal by 20%, giving 800
 before any floor. At a 150% downside rate, it reduces principal by 30%, giving
-700. A buffer or barrier can change which fall that rate applies to.
+700. At a 50% downside rate, it reduces principal by only 10%, giving 900.
+A buffer or barrier can change which fall that rate applies to.
+
+A rate below 100% also limits how much can be lost: at 50%, a fall to zero loses
+half of principal. That lowest payment follows from the rate. It is not
+principal protection, which the [next chapter](09-principal-protection.md#the-same-lowest-payment-from-different-terms) compares it with.
 
 ## Where a rise is measured from
 

@@ -10,6 +10,8 @@ Generic, publicly used names appear here, and for a rise shared at more than 100
 - [SEC and FINRA, Structured Notes with Principal Protection](https://www.sec.gov/newsroom/press-releases/2011-118-sec-finra-warn-retail-investors-about-investing-structured-notes-principal-protection) and the SEC Investor Bulletin on structured notes (US regulator's investor education; the bulletin page could not be fetched, so only search excerpts were checked).
 - [Morgan Stanley market-linked CD summary](https://www.morganstanley.com/structuredinvestments/docs/summarysheets/61765QBM0_Summary_Sheet_Only.pdf) (a public US market-linked certificate of deposit) and the MiFID II definition of a structured deposit ([ESMA single rulebook](https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifid-ii/article-4-definitions)); see [deposit.md](deposit.md).
 - [SSPA Swiss Derivative Map](https://sspa.ch/wp-content/uploads/2020/09/map_en.pdf) and [SSPA products overview](https://sspa.ch/en/products/) (European product taxonomy from the Swiss Structured Products Association).
+- [SSPA Swiss Derivative Map 2026](https://sspa.ch/wp-content/uploads/2026/01/en_sspaswissmap_2026.pdf) (v.26/1, January 2026), read as text extracted from the PDF on 2 January 2027, for the categories and the minimum for Capital Protection. Earlier quotations in this document are from the 2020 map.
+- [SSPA, Clearer classification within the Participation category](https://sspa.ch/en/medienmitteilung/clearer-classification-within-the-participation-category-sspa-introduces-two-new-product-types/), 17 December 2026, for the two product types new in 2027; see below.
 - [FINRA, Risk Control Assessment glossary](https://www.finra.org/sites/default/files/RCA_Glossary.pdf), product titles in public US pricing supplements, and the SSPA map's glossary and Yield Enhancement types, for the names of a call and a coupon; see [call-and-coupon-names.md](call-and-coupon-names.md).
 - The same SSPA map's types 1320 (Bonus Certificate), 1330 (Bonus Outperformance Certificate) and 1340 (Twin Win Certificate), read as text extracted from the PDF on 24 October 2026, and the product titles of public US pricing supplements that put "digital" in the name: Citigroup (Enhanced Barrier Digital Plus Securities), Bank of Montreal (Digital Return Barrier Notes), BofA Finance (Digital Return Plus Notes) and The Bank of Nova Scotia (Autocallable Digital Buffer Notes). See [digital-return.md](digital-return.md).
 - [uSMART Securities, Snowball Coupon Notes (SCN)](https://sg.usmartsecurities.com/news/7372096303943270519) (a Singapore broker's product description) and the [ConvexTrade glossary, Snowball Autocallable](https://convextrade.com/glossary/snowball-autocallable), for the snowball autocall; read on 1 November 2026. Neither is a regulator's or an issuer's definition.
@@ -25,6 +27,7 @@ Generic, publicly used names appear here, and for a rise shared at more than 100
 | :--- | :--- |
 | Full principal protection | FINRA: some notes "are designed to provide 100 percent, or full, principal protection if held to maturity". |
 | Partial principal protection | FINRA: "other structured notes offer only partial principal protection, such as 10 percent". SSPA's glossary defines *Partial Capital Protection* as "between 90% and 100% of the nominal value". The two sources draw the line differently. |
+| Capital Protection Certificate | SSPA 2026, Definitions: "Only products with capital protection of at least 90% of the nominal amount are considered Capital Protection Certificates." It does not say where a product with a lower floor belongs. |
 | Participation rate, cap | FINRA lists "participation rates, caps on upside performance or floors on downside performance" as features and defines none of them. SSPA's glossary entry for *Participation* (German text in the English PDF, translated here) says the investor profits from the underlier's performance "1:1, over- or under-proportionally". SSPA groups products that follow the underlier under the category *Participation*. *Capped Participation*: "The product has a maximum yield." |
 | Capital Protection Note with Participation (1100) | SSPA: "Minimum redemption at expiry equivalent to the capital protection", with "Participation in underlying price increase above the strike". Capital protection is "a percentage of the nominal (e.g. 100%)". |
 | Tracker Certificate (1300) | SSPA: "Reflects underlying price moves 1:1". |
@@ -55,7 +58,7 @@ These are example-specific assumptions about when a name fits the model's terms,
 | Rule (model terms) | Shown name | Vocabulary | Note |
 | :--- | :--- | :--- | :--- |
 | Protection is 100% | Principal-protected note | US descriptive | With upside participation, SSPA calls this a Capital Protection Note with Participation. |
-| Protection is above 0% and below 100% | Partially principal-protected note | US descriptive | Any level in between counts as partial, following FINRA's example of 10%. SSPA's narrower 90%–100% definition is noted in the hint. |
+| Protection is above 0% and below 100% | Partially principal-protected note | US descriptive | Any level in between counts as partial, following FINRA's example of 10%. The name does not depend on the SSPA category. The hint says whether SSPA counts the protection, which it does from 90%. |
 | On a bullet note with no coupon: upside rate is 100%, downside rate is 100%, no protection, no buffer, no cap | Tracker | SSPA (Tracker Certificate) | 1:1 in both directions. A note whose only early redemption is a holder put keeps it, since the put pays the same formula at the put review's level, as the Swiss tracker certificates with an investor's termination right do; the reason then says a holder put can end it earlier ([holder-put.md](holder-put.md)). |
 | The same | Delta One | Market usage (the titles of public Morgan Stanley notes and a Barclays update; no regulator or SSPA name) | The same payoff under the name those documents use. The filings read do not define it, so the hint gives the general meaning of delta. An adjustment factor other than 100% keeps both this name and Tracker, and the hint of any name that states a rate says what the factor does to the move. See [adjustment-factor.md](adjustment-factor.md). |
 | On a bullet note with no coupon: upside rate is above 100%, downside rate is 100%, no protection, no buffer; a cap is allowed | Outperformance | SSPA (Outperformance Certificate) | Leveraged or enhanced upside in US descriptive wording. With a cap, the reason states it and also selects the cap. |
@@ -120,17 +123,38 @@ A protection of 0% counts as no protection. The two pay the same, and the docume
 
 ## Categories
 
-The SSPA groups products into four categories: Capital Protection, Yield Enhancement, Participation and Leverage (which holds warrants and similar products). A category is a broad class with one answer per note, unlike the names above, of which several can apply. SPIRe uses the SSPA's word "Capital Protection", not "capital guarantee", since the issuer's credit risk remains.
+The SSPA groups products into five categories: Capital Protection, Yield Enhancement, Participation, Investment products with additional credit risk, and Leverage (which holds warrants and similar products). A category is a broad class with one answer per note, unlike the names above, of which several can apply. SPIRe uses the SSPA's word "Capital Protection", not "capital guarantee", since the issuer's credit risk remains.
 
 | Rule (model terms) | Category | Note |
 | :--- | :--- | :--- |
-| Protection is above 0% | Capital Protection | Partial protection counts, at any level. SSPA's own partial protection is 90%–100%; the hint says so. Protection decides first, so a buffer or a cap does not change it. |
+| Protection is 90% or more | Capital Protection | The minimum in the SSPA's 2026 map. Protection decides first, so a buffer or a cap does not change it. |
+| Protection is above 0% and below 90% | None | No SSPA definition read places such a floor, so the note is not moved to the category its other terms would suggest. The US name still shows. This is a rule about the category only: the term itself may be any level from 0% to 100%. |
 | Deposit with upside participation, no protection term | Capital Protection | The wrapper repays principal in full. Example-specific assumption. |
 | On a note: no protection, a coupon (fixed or contingent), no upside participation | Yield Enhancement | With or without a call. The SSPA puts the Express and reverse convertible types here; both pay a coupon in place of upside. Example-specific assumption for a bullet note with a coupon. |
 | On a note: a fixed payment, downside participation, no upside participation | Yield Enhancement | A fixed amount for bearing the fall, as with a coupon. Example-specific assumption. |
 | On a bullet note with no coupon: no protection, upside or downside participation | Participation | Includes buffered and capped notes. Downside participation alone is a category here although it gets no name. |
 
-Leverage is not shown, since it needs warrants, which the model does not have. Protection decides first, so a protected note with a coupon is Capital Protection, as SSPA's Capital Protection Certificate with Coupon (1140) is. An unprotected note with a call and no coupon, or with a coupon beside upside participation, shows no category. Only the matching category is shown; the others are not listed. Downside participation alone is Participation by the rule but gets no name, so the category is not shown for it. A note with no protection and no participation (for example the barrier absolute return note) shows no category, since placing it is unverified. A product with no underlier shows none either, whatever its coupon or protection: the categories describe how a payment follows an underlier ([no-underlier.md](no-underlier.md)).
+Leverage is not shown, since it needs warrants, which the model does not have, and neither is additional credit risk, since the model has no reference entity. Protection decides first, so a note protected from 90% with a coupon is Capital Protection, as SSPA's Capital Protection Certificate with Coupon (1140) is. An unprotected note with a call and no coupon, or with a coupon beside upside participation, shows no category. Only the matching category is shown; the others are not listed. Downside participation alone is Participation by the rule but gets no name, so the category is not shown for it. A note with no protection and no participation (for example the barrier absolute return note) shows no category, since placing it is unverified. A product with no underlier shows none either, whatever its coupon or protection: the categories describe how a payment follows an underlier ([no-underlier.md](no-underlier.md)).
+
+### Two product types new in 2027
+
+The SSPA announced two Participation types on 17 December 2026. They may be used for new issues from 1 December 2026 and are to be used after 31 March 2027; products already issued need no change. The announcement says the 2027 map will be published on sspa.ch later. On 2 January 2027 the SSPA's products page still linked the 2026 map, and no more detailed guidance was found. SPIRe does not recognise either type.
+
+| Type | What the announcement says | What SPIRe can express |
+| :--- | :--- | :--- |
+| 1300 Tracker Certificate | Refocused on "essentially linear participation". Products that "differ significantly from linear 1:1 participation" had also been placed here. | Yes. The Tracker name already needs 100% both ways. |
+| 1310 Outperformance Certificate | Unchanged, as are Bonus, Bonus Outperformance and Twin-Win | Yes, as now |
+| 1335 Airbag Certificate | "a clearly defined airbag mechanism", with an Upper Strike and a Lower Strike; losses below the lower strike "may be disproportionate" | Yes, with the upper strike at the initial level: a buffer, a downside rate and upside participation ([buffer.md](buffer.md)) |
+| 1350 Enhanced Participation Certificate | Payoffs that "differ materially from linear 1:1 participation", for example by "predefined thresholds" or "different ranges of underlying performance". "Not intended to serve as a general catch-all"; more specific types take precedence. | Some candidates: participation at rates other than 100%, or beside a digital return. Whether each belongs here is not stated. |
+
+The codes are new; the payoffs are not. Airbag certificates were sold before the code: BCV's prospectus of 20 November 2026 lists one among its Participation products with no SSPA code, and the SIX page for [an issue of April 2026](https://www.six-structured-products.com/en/zertifikat/-CH1550415793) titled Airbag Certificate showed code 1320, Bonus Certificate, on 2 January 2027.
+
+What keeps recognition from being automatic:
+
+- Whether 1335 needs a loss rate of 1 ÷ (1 − buffer), or any rate past a buffer. "May be" suggests any, which would make every buffered note with upside participation an airbag.
+- Which type applies to an airbag whose rise is shared at more than 100%, as 1310's is, or is capped.
+- How far from 1:1 is "material": for example 100% of a rise with 90% of a fall.
+- Whether a product with a floor below 90% and a share in a rise belongs in 1350.
 
 ## Interface
 
@@ -138,6 +162,8 @@ The category is not shown on its own. Each name's popup ends with a line "Catego
 
 ## Open questions
 
+- Where the SSPA places a product with a floor above 0% and below 90%. Until a definition is found it shows no category.
+- The 2026 map renames types SPIRe quotes from the 2020 map. 1260 is now Conditional Coupon Barrier Reverse Convertible, where SPIRe shows Express certificate with the vocabulary SSPA, and 1140 is now Capital Protection Note with Coupon, where a reason says Certificate. Whether to follow the new names is undecided.
 - Whether the barrier absolute return note and an unprotected shark fin note belong to Participation, Capital Protection or a category of their own is unverified, so the first shows none and the second shows Participation by the rule above.
 
 - *Settled 2026-11-18:* a capped, leveraged note with a one-for-one fall is called Outperformance too. SSPA describes the Outperformance Certificate without a cap, but the map's glossary lists a cap as an additional feature that can be added to a product type, not a type of its own. Capped leveraged notes such as PLUS are common in US filings. Tracker and Participation note still need no cap.

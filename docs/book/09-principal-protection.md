@@ -19,6 +19,41 @@ The floor is not added to the participated payment. The larger of the two
 amounts is paid. With 100% protection, downside participation cannot reduce
 the maturity payment below principal.
 
+## The same lowest payment from different terms
+
+Four ideas are close to each other and worth keeping apart:
+
+- **Principal protection** is a term: a floor the contract states.
+- **Minimum redemption** is a result: the lowest repayment the whole payoff can produce.
+- **Maximum principal loss** is the same result seen from the other side: principal less the minimum redemption.
+- **Downside participation** is a term: the rate at which the holder shares in a fall.
+
+Take two notes with principal of 1,000, paid once at maturity in cash, with the same upside
+participation and no coupon, buffer or barrier. Note A shares in half of a fall.
+Note B shares in all of it, above an explicit floor.
+
+| | Note A | Note B |
+| :--- | ---: | ---: |
+| Downside participation | 50% | 100% |
+| Explicit principal protection | Absent | 50% |
+| Payment after a 20% fall | 900 | 800 |
+| Payment after a 60% fall | 700 | 500 |
+| Payment after a 100% fall | 500 | 500 |
+| Minimum redemption | 500 | 500 |
+| Maximum principal loss | 500 | 500 |
+
+Both repay at least 500, for different reasons. Note A's payment falls
+slowly and reaches 500 only if the underlier falls to zero: no term says 500, it is what half of a 100% fall leaves. Note B's
+payment falls one for one until the underlier has lost 50%, and then the floor holds it at 500.
+Between no fall and a fall to zero, note A pays more.
+
+So a positive minimum redemption does not show that a note has principal
+protection. SPIRe shows protection only when the note states it, and does not
+work it out from the other terms. Note B is a partially principal-protected note
+in US usage, and note A is not. Note B's 50% is below the 90% the Swiss taxonomy asks
+for, so it is not in that taxonomy's Capital Protection category either
+([Categories and names](01-what-is-a-structured-product.md#categories-and-names)).
+
 ## Protection and buffers
 
 A floor limits the total contractual loss. A buffer removes an initial portion

@@ -41,6 +41,19 @@ When principal protection is not selected, the protection amount in the formula 
 
 The cap is above principal and protection is at most principal, so the order of the two steps cannot change the result.
 
+## Protection and the lowest payment
+
+Decided on 2 January 2027. `principalProtection` stays an optional, explicit contractual term from 0% to 100%. It is never derived from the other payoff features.
+
+| Concept | Kind | Meaning |
+| :--- | :--- | :--- |
+| Principal protection | Term | The redemption floor the contract states |
+| Minimum redemption | Result | The lowest repayment the payoff can produce |
+| Maximum principal loss | Result | Principal less the minimum redemption |
+| Downside participation | Term | The rate at which the holder shares in a fall |
+
+A 50% downside rate with no protection, and a 100% downside rate with 50% protection, both have a minimum redemption of 500 on 1,000, and pay 900 and 800 after a 20% fall. Only the second states a floor. The two results are not modelled; [PLAN.md](../PLAN.md) section 76 lists them as research. Which floors the Swiss taxonomy counts as capital protection is a classification rule, in [marketing-names.md](marketing-names.md), and does not limit the term.
+
 ## Synthetic worked example
 
 Assume a principal amount of 1,000, an initial underlier level of 100, 90% principal protection, 150% upside participation, and 100% downside participation.

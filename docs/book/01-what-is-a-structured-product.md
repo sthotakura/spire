@@ -54,14 +54,17 @@ issuer will pay.
 Two labels sit on top of the parts, and neither is a term of the product.
 
 A **category** is a broad class. The Swiss Structured Products Association
-groups products into Capital Protection, Yield Enhancement, Participation and
-Leverage. A product falls in at most one. SPIRe shows a category only when the
-terms place the note in it: any principal protection above 0% is Capital
-Protection, an unprotected note that pays a coupon, fixed or contingent, in
+groups products into Capital Protection, Yield Enhancement, Participation,
+Leverage, and investment products with additional credit risk. SPIRe shows at
+most one, and only when the terms place the note in it. Principal protection of at least 90% is Capital
+Protection, the minimum in the [association's 2026 map](https://sspa.ch/wp-content/uploads/2026/01/en_sspaswissmap_2026.pdf).
+A floor above 0% and below 90% shows no category, since the map does not say where
+it belongs; US investor material still calls such a note partially
+principal-protected. An unprotected note that pays a coupon, fixed or contingent, in
 place of a share in a rise is Yield Enhancement, and an unprotected bullet note with no
 coupon that follows the underlier is Participation. Other products, such as an
 unprotected note with a call and no coupon, show no category. The model does
-not place a product in Leverage.
+not place a product in the last two.
 
 A **marketing name**, such as “principal-protected note”, is the label a seller
 puts on a product. Several can apply to one note, and no single authority

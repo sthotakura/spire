@@ -46,7 +46,8 @@ underliers and wrappers. The Underliers chapter also covers a product with no un
 deposit; a certificate is paid by the same rules as a note, and its worked
 example is a worst-of autocall certificate. The Coupons chapter covers when a coupon is paid and its rate, the fixed,
 contingent, floating and range accrual coupons, a fixed rate before a floating one, and how a return a year reads payments on
-several dates. Reviews and early redemption also covers a downside barrier observed on every close beside a call
+several dates. The Principal protection chapter compares an explicit floor with a minimum redemption that
+follows from a reduced downside rate, and the Buffer chapter covers the airbag, a buffer with a faster loss past it. Reviews and early redemption also covers a downside barrier observed on every close beside a call
 and a contingent coupon.
 
 ## Chapter standard

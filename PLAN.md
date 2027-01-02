@@ -876,6 +876,25 @@ Agreed and built on 31 December 2026. JPMorgan's auto callable contingent intere
 - **Book.** Chapters 12, 14, 16, 17, 18, 21, 22 and 23.
 - **Not done:** an issuer call with a daily barrier, and the other daily barriers beside a call, until a source shows one.
 
+## 76. Separate protection from the lowest payment, and follow the Swiss minimum for Capital Protection
+
+Agreed and built on 2 January 2027. No change to the product model, the schema or any payment.
+
+- **Protection stays a term.** `principalProtection` is an explicit floor from 0% to 100%, never derived from other features. A reduced downside rate can give the same lowest payment without it ([docs/participation-and-protection.md](docs/participation-and-protection.md)).
+- **Category.** Capital Protection needs protection of at least 90%, as the SSPA's 2026 map states. A floor above 0% and below 90% shows no category, since no definition read places it. The US name Partially principal-protected note is unchanged, and its reason says whether the SSPA counts the protection.
+- **Airbag.** A combination of a buffer, a downside rate of 1 ÷ (1 − buffer) and upside participation, with no type of its own ([docs/buffer.md](docs/buffer.md)).
+- **Book.** Chapters 1, 8, 9 and 11, with a chart of the airbag.
+
+**SSPA 2027.** The SSPA has announced 1335 Airbag Certificate and 1350 Enhanced Participation Certificate, and narrows 1300 Tracker Certificate to essentially linear participation; 1310 Outperformance Certificate is unchanged. The codes are new and the payoffs are not. SPIRe can express the airbag when its upper strike is the initial level, and some candidates for 1350. The 2027 map was not published on 2 January 2027. What the types say, and what is ambiguous, is in [docs/marketing-names.md](docs/marketing-names.md#two-product-types-new-in-2027).
+
+**Research, not built:**
+
+- **Recognise 1335 and 1350.** Wait for the 2027 map or fuller guidance, then agree the rules separately.
+- **Names in the 2026 map.** Decide whether to follow its new names for 1260 and 1140.
+- **Derived minimum redemption.** The lowest repayment the payoff can produce, shown as a result and not stored as a term. To settle: whether coupons, a fixed payment, an early call and delivered shares count.
+- **Derived maximum principal loss.** Principal less the minimum redemption, with the same questions.
+- **Tiered participation rates.** A participation rate that changes by band of the underlier's move, such as one rate for the first 10% of a rise and another beyond it. It needs a verified public product first. It is neither the tiered range return, which pays a fixed return set by the range the final level ends in, nor the range accrual coupon, which pays in proportion to the days a reference is in range.
+
 ## Later direction: a composable form
 
 Eventually the outline should become a composable form, where the reader builds a note by dragging concepts into place. The model already suits this: the note is composed from small named parts rather than one universal object, the outline has the same shape as the Structure JSON, and each concept has its own row, colour and highlights. The form would be another way to edit the same tree. It is worth building once there are enough concepts to arrange; it is not planned yet.

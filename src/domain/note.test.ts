@@ -100,6 +100,20 @@ describe('protected participation note', () => {
     expect(maturityPayment(partiallyProtectedNote, { initial: 100, final: 80 })).toBeCloseTo(900, 8)
   })
 
+  // The comparison in chapter 9 of the book: the same lowest payment from a reduced downside rate and from an explicit floor.
+  it.each([
+    [80, 900, 800],
+    [40, 700, 500],
+    [0, 500, 500],
+  ])('at a final level of %s pays %s at 50%% downside participation, and %s at 100%% with a 50%% floor', (final, reducedRate, floored) => {
+    const paying = (rate: number, principalProtection?: number) => maturityPayment({
+      ...note,
+      payoff: { principalProtection, participations: [{ direction: 'downside', rate }, { direction: 'upside', rate: 1 }] },
+    }, { initial: 100, final })
+    expect(paying(0.5)).toBeCloseTo(reducedRate, 8)
+    expect(paying(1, 0.5)).toBeCloseTo(floored, 8)
+  })
+
   it('allows a zero protection floor', () => {
     const unprotectedNote: SingleProduct = {
       ...note,
@@ -332,6 +346,23 @@ describe('buffer', () => {
     [110, 1150],
   ])('pays %s final level as %s units with a 10% buffer and 100% downside participation', (finalLevel, expected) => {
     expect(maturityPayment(buffered, { initial: 100, final: finalLevel })).toBeCloseTo(expected, 8)
+  })
+
+  // The airbag comparison in chapter 11 of the book: at 1 ÷ (1 − 20%) = 125% past a 20% buffer, a fall to zero loses all of the principal.
+  it.each([
+    [150, 1500, 1500],
+    [90, 1000, 1000],
+    [80, 1000, 1000],
+    [70, 900, 875],
+    [50, 700, 625],
+    [0, 200, 0],
+  ])('at a final level of %s pays %s at 100%% past a 20%% buffer, and %s at 125%%', (final, ordinary, accelerated) => {
+    const paying = (rate: number) => maturityPayment({
+      ...note,
+      payoff: { participations: [{ direction: 'downside', rate, buffer: 0.2 }, { direction: 'upside', rate: 1 }] },
+    }, { initial: 100, final })
+    expect(paying(1)).toBeCloseTo(ordinary, 8)
+    expect(paying(1 / (1 - 0.2))).toBeCloseTo(accelerated, 8)
   })
 
   it('applies the downside rate to the fall beyond the buffer', () => {

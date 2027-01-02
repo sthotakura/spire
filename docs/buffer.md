@@ -56,6 +56,24 @@ Assume a principal amount of 1,000, an initial level of 100, a 10% buffer, 100% 
 
 The 50 row is FINRA's example: a 50% fall with a 10% buffer loses 40%.
 
+## The airbag
+
+Researched on 2 January 2027. An airbag is a combination of existing terms, so it has no type of its own. The conventional example is a 20% buffer, 125% downside participation and 100% upside participation.
+
+**Why 1 ÷ (1 − buffer).** A fall to zero leaves 1 − buffer past the buffer. For that to lose all of the principal, rate × (1 − buffer) = 1. Past the buffer the payment is then principal × final level ÷ lower strike, which is also the value of the shares a [delivering note](settlement.md) refers to.
+
+| Source | What it says |
+| :--- | :--- |
+| [BCV base prospectus, 20 November 2026](https://www.bcv.ch/content/dam/bcv-configuration/applications/structured-products/legal-documents/prospectusdebase_en.pdf), section 3.0.8 | Airbag Certificates "have a Strike, a lower Strike and two Participations". Between the strikes "Investors do not participate in the price losses of the Underlying (Airbag)". Below the lower strike participation "can also be either 1:1 or disproportional or under-proportional". Capped Airbag Certificates limit the rise. |
+| [UBS, Equity Airbag Certificate](https://microsites.ubs.com/spfinder/en/products-detail/airbag-certificate.html) | Strike 100%, loss threshold 90%, upside participation 100%, downside participation 111.11%; a return of −11.11% at 80% and −44.44% at 50%. |
+| [my-structured-products.com](https://www.my-structured-products.com/index.php/know-how/participation/47-airbag-certificates) (educational, not an issuer or regulator) | "The ratio is the inverse of the airbag level": 1 ÷ 0.75 = 1.33 at a 75% level. Protection "typically ranges" from 10% to 30%. |
+| [SSPA announcement, 17 December 2026](https://sspa.ch/en/medienmitteilung/clearer-classification-within-the-participation-category-sspa-introduces-two-new-product-types/) | "Key characteristics include an Upper Strike and a Lower Strike"; below the lower strike "participation in losses on the underlying may be disproportionate". |
+
+- **Established:** two strikes, no loss between them, and a continuous payment at the lower strike. 1 ÷ (1 − buffer) is the conventional rate, not part of every definition.
+- **Mapping:** the upper strike is the initial level, the lower strike is 1 − buffer, and the lower participation is the downside rate. An upper strike away from the initial level cannot be stated here, since a rise and a fall are both measured from the initial level.
+- **Other uses of the word:** search excerpts of US filings from UBS, JPMorgan and Goldman Sachs, not read in full, show "airbag" notes that pay coupons or a digital return in place of upside participation.
+- **The buffer rate:** the downside rate already applies only to the fall past the buffer, so it states this rate without a separate term.
+
 ## Assumptions and limits
 
 - The buffer is measured on the underlier's return from the initial level, point to point at maturity. Moves in between do not count.
@@ -65,5 +83,5 @@ The 50 row is FINRA's example: a 50% fall with a 10% buffer loses 40%.
 
 ## Open questions
 
-- Should a separate buffer rate (downside leverage beyond the buffer) become a term of its own?
+- *Settled 2027-01-02:* a separate buffer rate (downside leverage beyond the buffer) needs no term of its own, since the downside rate already applies only past the buffer.
 - Barriers look like a buffer on the chart until they are breached. Should they come next, so the two can be compared on the same note?

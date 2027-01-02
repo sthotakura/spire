@@ -258,10 +258,34 @@ describe('marketing names with barrier absolute return', () => {
 describe('product category', () => {
   const categoryOf = (payoff: Parameters<typeof noteWith>[0]) => productCategory(noteWith(payoff))
 
-  it('places a note with any protection above 0% in Capital Protection, partial or full', () => {
-    expect(categoryOf({ principalProtection: 1 })).toBe('Capital Protection')
-    expect(categoryOf({ principalProtection: 0.1, participations: [up(1)] })).toBe('Capital Protection')
-    expect(categoryOf({ principalProtection: 0 })).toBeUndefined()
+  // SSPA Swiss Derivative Map 2026: "Only products with capital protection of at least 90% of the nominal amount are considered Capital
+  // Protection Certificates." FINRA calls protection partial at any level below 100%, so the US name and the Swiss category differ below 90%.
+  const partial = 'Partially principal-protected note'
+  it.each([
+    ['absent', undefined, 'Participation', undefined],
+    ['0%', 0, 'Participation', undefined],
+    ['50%', 0.5, undefined, partial],
+    ['just below 90%', 0.8999, undefined, partial],
+    ['90%', 0.9, 'Capital Protection', partial],
+    ['100%', 1, 'Capital Protection', 'Principal-protected note'],
+  ])('with protection %s, places the note and names it by separate rules', (_, principalProtection, category, usName) => {
+    const payoff = { principalProtection, participations: [up(1), down(1)] }
+    expect(categoryOf(payoff)).toBe(category)
+    expect(marketingNames(noteWith(payoff)).find(({ concepts }) => concepts.includes('protection'))?.name).toBe(usName)
+  })
+
+  it('does not place a floor below 90% by the note’s other terms, such as a coupon in place of upside', () => {
+    const coupon: Product['coupon'] = { schedule: { frequency: 'quarterly' }, rate: 0.08 }
+    const withCoupon = (principalProtection?: number): Product => ({ ...noteWith({ principalProtection, participations: [down(1)] }), coupon })
+    expect(productCategory(withCoupon())).toBe('Yield Enhancement')
+    expect(productCategory(withCoupon(0.5))).toBeUndefined()
+    expect(productCategory(withCoupon(0.9))).toBe('Capital Protection')
+  })
+
+  it('says in the partial name’s reason whether the Swiss taxonomy counts the protection', () => {
+    const reasonAt = (principalProtection: number) => marketingNames(noteWith({ principalProtection }))[0].reason
+    expect(reasonAt(0.8999)).toContain('so it does not count this one')
+    expect(reasonAt(0.9)).toContain('"partial capital protection" for 90% to 100%')
   })
 
   it('lets protection decide before a buffer, a cap or the participation', () => {
